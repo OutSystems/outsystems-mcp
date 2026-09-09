@@ -9,7 +9,7 @@ The user typed `/outsystems-feedback $ARGUMENTS`. They want to report something 
 
 Parse and strip leading flags from `$ARGUMENTS` before deciding the mode:
 
-- `--dry-run` -- Show the exact feedback tool call that WOULD be made (name, value, rationale, agent_context, mentor_session_id, mentor_turn_id, experiment_id) as a code block, but do NOT invoke the tool. Reply with the preview and ask the user to confirm ("send it? [y / n]") before firing. On "n" or silence, do not send and say "OK, discarded."
+- `--dry-run` -- Show the exact feedback tool call that WOULD be made (name, value, rationale, agent_context, mentor_session_id, mentor_session_token, mentor_turn_id, experiment_id) as a code block, but do NOT invoke the tool. Reply with the preview and ask the user to confirm ("send it? [y / n]") before firing. On "n" or silence, do not send and say "OK, discarded."
 - `--quiet` -- Fire the feedback call as normal but skip the confirmation narration on success. On `status: "accepted"`, reply with a single-word acknowledgment ("sent.") instead of the full "Thanks..." block. Errors and `not_configured` still surface with their normal text. Useful for CI-driven or scripted callers.
 
 Both flags may be combined (`--dry-run --quiet` shows the preview without narration decoration). Flags are only recognized in direct mode; the guided-form flow ignores them.
@@ -70,10 +70,10 @@ If they skipped, use the Step 2 message alone. This step fires ONLY for bug repo
 - Otherwise: summarize in ONE sentence what you would attach as `agent_context` (e.g., "I'll include: your last three tool calls were an environment lookup, the publish call (error OS-BEW-1234), and an app-traces lookup on app-1"), ask "Attach this context to help the team reproduce? [yes / no]", and build the JSON blob from your actual tool-call history only if yes. If no, omit `agent_context`.
 
 **Step 3b -- progressive disclosure of correlation ids (only when the message hints at them).** After Step 3, scan the user's message for keywords that suggest they know or care about a specific correlation id:
-- "session" / "mentor session" → offer to attach `mentor_session_id` if you have a UUID from a recent mentor tool call in this conversation.
+- "session" / "mentor session" → do NOT offer to attach `mentor_session_id`. A session id the user types carries no matching `mentor_session_token`, so the server would discard it, and the discard would cost them the fallback as well.
 - "trace" / "run" / "runId" / "turn" → offer to attach `mentor_turn_id` from the most recent mentor tool response.
 
-Ask a single terse question ("You mentioned 'session' — want me to attach the current mentor session id (a UUID) so the team can jump straight to that turn?"). Skip the entire step when the user's message contains no such keywords. Skip individual offers when the corresponding id is not available in this session's context. Do NOT invent or guess ids; if you don't have one, don't offer to attach it.
+Ask a single terse question ("You mentioned 'run': want me to attach the id of that mentor turn so the team can jump straight to it?"). Skip the entire step when the user's message contains no such keywords, and skip the offer when the turn id is not available in this session's context. Do NOT invent or guess ids; if you don't have one, don't offer to attach it.
 
 If the message is general, skip this step entirely -- do not attach `agent_context`.
 
@@ -95,29 +95,28 @@ After redacting, tell the user what you replaced. The redacted text is what you 
 
 Applies to BOTH modes. Before or alongside constructing the tool call, scan the redacted message body for these keywords:
 
-- `session`, `mentor session` -> the user hinted they may know the `mentor_session_id`.
 - `turn`, `mentor turn`, `trace`, `runId`, `run` -> the user hinted they may know the `mentor_turn_id`.
 
-If any of these appear, the agent MUST include an offer in its reply. The offer is phrased so the user can act on it (share an id, or say no) and is mandatory even if the submission has already fired -- silently omitting the correlation without acknowledging the hint is not acceptable.
+If any of these appear, the agent MUST include an offer in its reply. The offer is phrased so the user can act on it (share the turn id, or say no) and is mandatory even if the submission has already fired: silently omitting the correlation without acknowledging the hint is not acceptable. A mention of `session` or `mentor session` is NOT such a hint, and you never solicit a `mentor_session_id`: an id the user types carries no matching `mentor_session_token`, so the server would discard it, and the discard would cost them the fallback as well.
 
 Preferred flow (interactive session): ask BEFORE submitting.
 
-> "You mentioned a mentor [session|turn] -- do you have the id you want this tied to? If not, I'll submit without it and the server will auto-correlate to your most-recent one where it can."
+> "You mentioned a mentor turn -- do you have the turn id you want this tied to? If not, I'll submit without it: there is no turn-level fallback, and the server will auto-correlate to your most-recent one where it can, meaning your most-recent mentor session on the pod that served the call, which may not be the one you mean."
 
-Then wait for the user's reply. If they respond with an id, attach it verbatim in the corresponding field (`mentor_session_id` must be a UUID; `mentor_turn_id` is opaque ≤256 bytes). If they say no or reply without an id, submit without and do NOT re-ask this session.
+Then wait for the user's reply. If they respond with a turn id, attach it verbatim as `mentor_turn_id` (opaque, ≤256 bytes). If they say no or reply without an id, submit without and do NOT re-ask this session.
 
 Acceptable alternative when interactive back-and-forth is not possible (fast-path direct mode, scripted callers, one-shot invocations): submit with the id null AND include the offer as an actionable follow-up in the confirmation:
 
-> "Sent. If you have the [session|turn] id you want this tied to, share it and I'll resubmit with correlation attached."
+> "Sent. If you have the turn id you want this tied to, share it and I'll resubmit with it attached. I attached no session id, so the server tied this to your most-recent mentor session on the pod that served the call, which may not be the one you mean."
 
-What is NOT acceptable: submitting without the id AND without an offer, then only explaining post-hoc that no id was available. The user's mention of `session` or `turn` is the hint; the agent must honor it.
+What is NOT acceptable: submitting without the turn id AND without an offer, then only explaining post-hoc that no id was available. The user's mention of `turn` is the hint; the agent must honor it.
 
 Scope rules:
 
-- Only ask about the id-level the user hinted at. `session` in the message does not unlock the `mentor_turn_id` ask, and vice versa.
+- The turn id is the only id to ask about, so there is no id-level left to choose between. Never ask the user for a `mentor_session_id`: an id they type has no matching `mentor_session_token` and would be discarded.
 - Skip the entire step when the message contains NO such keywords -- silent submission is correct.
-- Skip the offer when you already have the id in scope from your current conversation (a mentor tool call earlier in this session gave you a UUID) -- attach it directly without asking, and confirm in the reply which id you attached.
-- Do NOT invent or guess ids. If the user says "yes I have it" but the value they paste is not shaped like an id (e.g. not a UUID for `mentor_session_id`), tell them and skip the field rather than pass junk.
+- Skip the offer when you already have the turn id in scope from your current conversation (a mentor tool call earlier in this session gave you a `runId`), attach it directly without asking, and confirm in the reply which id you attached. A `mentor_session_id` you hold without its `mentor_session_token` is not attachable: omit it, and tell the user the feedback went to their most-recent mentor session on the pod that served the call, which may not be the one they mean.
+- Do NOT invent or guess ids. If the user says "yes I have it" but the value they paste is not shaped like an id (e.g. over 256 bytes for `mentor_turn_id`), tell them and skip the field rather than pass junk.
 
 ## Construct the call
 
@@ -126,7 +125,8 @@ Call the OutSystems feedback tool with:
 - `name`: `"user_feedback"` -- always for this command. `agent_observation` self-reports go through the feedback tool directly per the SKILL.md guidance, not through this command.
 - `value`: a one-word categorical tag: `"bug-report"`, `"feature-request"`, `"thumbs-up"`, `"thumbs-down"`. In guided-form mode this comes from Step 1's pick (the mapping is fixed), or from the skill doc's pre-fill when entering at Step 2 per the Scope section's bounded exception. In direct mode pick the tag that best matches the user's message; default to `"bug-report"` if you cannot tell. **Do NOT** put the user's prose into `value`; the value field is a discrete grouping key. Numeric ratings (`"4"`) and booleans (`"true"`, `"false"`) are accepted by the server for schema flexibility, but do NOT surface them to the user or emit them from this command; users find rating scales less intuitive than named tags. Cap 256 bytes (server rejects longer); single-word tags are well under.
 - `rationale`: the full redacted message body (cap 4096 bytes; truncate the tail and tell the user if it was longer). If the guided-form user replied "skip" / "none" / empty at Step 2, omit `rationale` entirely.
-- `mentor_session_id`: if there is a `mentor_session_id` you have been working with in this conversation, include it so the OutSystems maintainers can co-locate the feedback with the relevant mentor trace. **Must be a UUID** (the server rejects non-UUID strings). Otherwise omit it and the server auto-falls-back to the user's most-recent mentor session on this pod.
+- `mentor_session_id`: include it only when you retained it together with the `mentor_session_token` from the same terminal mentor tool response, the one that carried the finished result rather than a `runId` that was still running, and then send both so the OutSystems maintainers can co-locate the feedback with the relevant mentor trace. **Must be a UUID** (the server rejects non-UUID strings). In every other case, including an id the user typed, omit it: an id that arrives without its matching token is discarded, and the discard also suppresses the server's fallback, so the row ends up with no session at all. With the id omitted, the server auto-falls-back to the user's most-recent mentor session on the pod that served the call, which may not be the one the user has in mind, so say which session the feedback landed on whenever the user named one.
+- `mentor_session_token`: the short opaque proof of session ownership the server returns next to `mentor_session_id` in that same terminal mentor tool response. Send it verbatim whenever you send `mentor_session_id`, and never on its own. Retain the pair as it was handed to you for as long as the conversation lasts; the id alone correlates nothing.
 - `agent_context`: OPTIONAL structured recap of what you were doing when the user invoked `/outsystems-feedback`, or of the failing tool call when entering from the skill doc's bounded exception (Step 3 above). Include it when the message clearly refers to a specific tool-call that misbehaved (e.g., "the deploy failed", "the publish returned garbage") -- the recap makes downstream debug much faster. Shape: JSON string ≤2048 bytes with keys like `recent_tool_calls`, `app_key`, `env_key`, and an `error_details` sub-key (`step`: the tool name, `message`: the verbatim error text including its error code and any pod/build identifier) per `skills/outsystems/SKILL.md`'s `agent_context` convention. Redact secrets / PII (same rule as `rationale`). Skip when the feedback is general ("love the agent", "thumbs-up") -- no tool-call context is relevant.
 
 ## Handle the response
@@ -138,7 +138,7 @@ Call the OutSystems feedback tool with:
 - `status: "not_configured"` → the writer is not enabled on this environment; tell the user "Feedback is not configured on this OutSystems environment yet, so your message was not recorded. If you can share it directly with your OutSystems contact, that will reach the team."
 - Any error (`data.category` of `ValidationError` / `UpstreamError` / `InternalError` / etc., per the SKILL.md error-categories rule) → tell the user in plain language what actually blocked the submission, not just the category name. Map the common cases:
   - `ValidationError` with a byte-cap message → "Your message was too long (over 4096 bytes). Trim it and send again."
-  - `ValidationError` on `mentor_session_id` shape → "The mentor session id needs to be a UUID. Either drop it (the server will auto-correlate) or paste the exact UUID."
+  - `ValidationError` on `mentor_session_id` shape → "The mentor session id needs to be a UUID, so I'll drop it and resend. The server then attaches the feedback to your most-recent mentor session on the pod that served the call, which may not be the one you mean."
   - `ValidationError` on a reserved name → "'server_failure' is a reserved name only the server uses. Pick 'bug-report' instead."
   - `ValidationError` on a value type → "Feedback value must be a short string, number, or true/false — not an object or null."
   - `UpstreamError` (5xx from the downstream store — do NOT name the store to the user) → "The feedback backend is temporarily unreachable. Try again in a minute; if it keeps failing, share the message with your OutSystems contact."
