@@ -101,13 +101,13 @@ If any of these appear, the agent MUST include an offer in its reply. The offer 
 
 Preferred flow (interactive session): ask BEFORE submitting.
 
-> "You mentioned a mentor turn -- do you have the turn id you want this tied to? If not, I'll submit without it: there is no turn-level fallback, and the server will auto-correlate to your most-recent one where it can, meaning your most-recent mentor session on the pod that served the call, which may not be the one you mean."
+> "You mentioned a mentor turn -- do you have the turn id you want this tied to? If not, I'll submit without it: there is no turn-level fallback." Then close on the session with the clause that matches what you are sending: "I'll tie this to mentor session <id>." when you hold a proven `mentor_session_id` / `mentor_session_token` pair, or "I'll attach no session id, so the server ties this to your most-recent mentor session on the pod that served the call, which may not be the one you mean." when you do not.
 
 Then wait for the user's reply. If they respond with a turn id, attach it verbatim as `mentor_turn_id` (opaque, ≤256 bytes). If they say no or reply without an id, submit without and do NOT re-ask this session.
 
 Acceptable alternative when interactive back-and-forth is not possible (fast-path direct mode, scripted callers, one-shot invocations): submit with the id null AND include the offer as an actionable follow-up in the confirmation:
 
-> "Sent. If you have the turn id you want this tied to, share it and I'll resubmit with it attached. I attached no session id, so the server tied this to your most-recent mentor session on the pod that served the call, which may not be the one you mean."
+> "Sent. If you have the turn id you want this tied to, share it and I'll resubmit with it attached." Then close on the session with the clause that matches what you sent: "I tied this to mentor session <id>." when you sent a proven `mentor_session_id` / `mentor_session_token` pair, or "I attached no session id, so the server tied this to your most-recent mentor session on the pod that served the call, which may not be the one you mean." when you did not.
 
 What is NOT acceptable: submitting without the turn id AND without an offer, then only explaining post-hoc that no id was available. The user's mention of `turn` is the hint; the agent must honor it.
 

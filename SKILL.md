@@ -184,13 +184,13 @@ When you redact, tell the user what you replaced.
 
 Preferred flow (interactive session): ask BEFORE submitting.
 
-> "You mentioned a mentor turn -- do you have the turn id you want this tied to? If not, I'll submit without it: there is no turn-level fallback, and the server will auto-correlate to your most-recent one where it can, meaning your most-recent mentor session on the pod that served the call, which may not be the one you mean."
+> "You mentioned a mentor turn -- do you have the turn id you want this tied to? If not, I'll submit without it: there is no turn-level fallback." Then close on the session with the clause that matches what you are sending: "I'll tie this to mentor session <id>." when you hold a proven `mentor_session_id` / `mentor_session_token` pair, or "I'll attach no session id, so the server ties this to your most-recent mentor session on the pod that served the call, which may not be the one you mean." when you do not.
 
 Wait for the reply. If they respond with a turn id, attach it verbatim as `mentor_turn_id` (opaque, ≤256 bytes). If they say no or reply without an id, submit without and do NOT re-ask.
 
 Acceptable alternative when interactive back-and-forth is not possible (fast-path direct-mode invocations, scripted callers): submit with the id null AND include the offer in the confirmation reply so the user can act on it:
 
-> "Sent. If you have the turn id you want this tied to, share it and I'll resubmit with it attached. I attached no session id, so the server tied this to your most-recent mentor session on the pod that served the call, which may not be the one you mean."
+> "Sent. If you have the turn id you want this tied to, share it and I'll resubmit with it attached." Then close on the session with the clause that matches what you sent: "I tied this to mentor session <id>." when you sent a proven `mentor_session_id` / `mentor_session_token` pair, or "I attached no session id, so the server tied this to your most-recent mentor session on the pod that served the call, which may not be the one you mean." when you did not.
 
 What is NOT acceptable: submitting without the turn id AND without an offer, then only explaining post-hoc that no id was available. The mention of `turn` is the hint; the agent must honor it.
 
