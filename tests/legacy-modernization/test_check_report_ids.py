@@ -84,6 +84,51 @@ BUSINESS_SPEC = """# Northwind Orders - Business Specification
 """
 
 
+# The current extractor's section 5: numbered REQ-00001 upward, the spec id in Source id.
+NUMBERED_BUSINESS_SPEC = """# Northwind Orders - Business Specification
+
+## 5. Requirements list
+
+### All requirements
+
+| Req ID | Type | Source id | Description |
+|---|---|---|---|
+| REQ-00001 | business rule | PMODEL-ORD100-0001 | An order over the customer's limit waits for approval |
+| REQ-00002 | functional requirement | REQ-001 | Staff can enter orders |
+
+## 9. Open questions
+
+| ID | Question |
+|---|---|
+| UNK-001 | Who approves? |
+"""
+
+# A split application's overview: the same table with a trailing Domains column on every row.
+NUMBERED_OVERVIEW = """# Northwind Orders - Business Specification
+
+## 5. Requirements list
+
+### All requirements
+
+| Req ID | Type | Source id | Description | Domains |
+|---|---|---|---|---|
+| REQ-00001 | business rule | PMODEL-ORD100-0001 | An order over the customer's limit waits for approval | Orders |
+| REQ-00002 | functional requirement | REQ-001 | Staff can enter orders | Orders |
+"""
+
+# An overview whose only requirements table is the numbered Requirements to confirm one.
+NUMBERED_TO_CONFIRM = """# Northwind Orders - Business Specification
+
+## 9. Open questions
+
+### Requirements to confirm
+
+| Req ID | Type | Source id | Description | Domains |
+|---|---|---|---|---|
+| REQ-00001 | business rule | PMODEL-ORD100-0001 | An order over the customer's limit waits for approval | - |
+"""
+
+
 def renumber(report: str) -> str:
     """Number section 5's requirement rows REQ-00001 upward, in order (a new row may say REQ-?????)."""
     counter = iter(range(1, 10000))
@@ -642,6 +687,121 @@ class CheckReportIdsTest(unittest.TestCase):
         problems = self.run_check(GOOD, business_specs=[spec])
         self.assertFalse(any("Phase-1" in p for p in problems), problems)
         self.assertTrue(any("PMODEL-ORD100-0001" in p for p in problems), problems)
+
+    def test_a_req_id_numbered_business_spec_reads_its_source_ids(self) -> None:
+        # The current extractor numbers section 5 REQ-00001 upward and cites the spec id in Source id.
+        spec = self.dir / "Northwind-Business-Spec.md"
+        spec.write_text(NUMBERED_BUSINESS_SPEC, encoding="utf-8")
+        self.assertEqual(check_report_ids.business_spec_ids(spec, self.requirements),
+                         ["PMODEL-ORD100-0001", "REQ-001"])
+        self.assertEqual(self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[spec]), [])
+        # The Source id is a spec id like any other: the report still needs its rows.
+        problems = self.run_check(GOOD, business_specs=[spec])
+        self.assertTrue(any("no section 5 row: PMODEL-ORD100-0001" in p for p in problems), problems)
+        # The Req ID numbers are the Business Spec's own, never spec ids the report must cite.
+        self.assertFalse(any("REQ-00001" in p or "REQ-00002" in p for p in problems), problems)
+
+    def test_a_split_overview_numbered_by_req_id_reads_its_source_ids(self) -> None:
+        # The overview's table carries a trailing Domains column; the domain specs' tables don't.
+        overview = self.dir / "Northwind-Business-Spec.md"
+        overview.write_text(NUMBERED_OVERVIEW, encoding="utf-8")
+        domain = self.dir / "domains" / "001-orders" / "Northwind-Orders-Business-Spec.md"
+        domain.parent.mkdir(parents=True)
+        domain.write_text(NUMBERED_BUSINESS_SPEC, encoding="utf-8")
+        for spec in (overview, domain):
+            with self.subTest(spec=spec.name):
+                self.assertEqual(check_report_ids.business_spec_ids(spec, self.requirements, split=True),
+                                 ["PMODEL-ORD100-0001", "REQ-001"])
+        self.assertEqual(self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[overview, domain]),
+                         [])
+
+    def test_a_req_id_row_without_a_known_source_id_fails(self) -> None:
+        spec = self.dir / "Northwind-Business-Spec.md"
+        for source in ("", "-", "see rules", "Order total"):
+            with self.subTest(source=source):
+                spec.write_text(NUMBERED_BUSINESS_SPEC.replace("| PMODEL-ORD100-0001 |", "| {} |".format(source)),
+                                encoding="utf-8")
+                problems = self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[spec])
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn("(REQ-00001): the Source id cell", problems[0])
+                self.assertIn("is not a single spec id", problems[0])
+        # No Source id column at all: the table names no spec id, so it fails rather than passing empty.
+        spec.write_text(NUMBERED_BUSINESS_SPEC.replace("| Source id ", "| Origin "), encoding="utf-8")
+        problems = self.run_check(GOOD, business_specs=[spec])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("numbered by Req ID but has no Source id column", problems[0])
+
+    def test_every_bad_source_id_row_is_named_at_once(self) -> None:
+        spec = self.dir / "Northwind-Business-Spec.md"
+        spec.write_text(NUMBERED_BUSINESS_SPEC.replace("| PMODEL-ORD100-0001 |", "| - |")
+                        .replace("| REQ-001 |", "| REQ-001, REQ-002 |"), encoding="utf-8")
+        problems = self.run_check(GOOD, business_specs=[spec])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("(REQ-00001): the Source id cell '-' is not a single spec id", problems[0])
+        self.assertIn("(REQ-00002): the Source id cell 'REQ-001, REQ-002' is not a single spec id", problems[0])
+
+    def test_formatting_cannot_hide_a_req_id_source_id(self) -> None:
+        spec = self.dir / "Northwind-Business-Spec.md"
+        for cell in ("`PMODEL-ORD100-0001`", "_PMODEL-ORD100-0001_", "**PMODEL-ORD100-0001**",
+                     "[PMODEL-ORD100-0001](#rule-1)"):
+            with self.subTest(cell=cell):
+                spec.write_text(NUMBERED_BUSINESS_SPEC.replace("| PMODEL-ORD100-0001 |", "| {} |".format(cell)),
+                                encoding="utf-8")
+                self.assertEqual(check_report_ids.business_spec_ids(spec, self.requirements),
+                                 ["PMODEL-ORD100-0001", "REQ-001"])
+                problems = self.run_check(GOOD, business_specs=[spec])
+                for label in ("section 5", "appendix A", "appendix Z"):
+                    self.assertTrue(any("no {} row: PMODEL-ORD100-0001".format(label) in p for p in problems),
+                                    problems)
+
+    def test_a_numbered_requirements_to_confirm_table_reads_its_source_ids(self) -> None:
+        overview = self.dir / "Northwind-Business-Spec.md"
+        domain = self.dir / "domains" / "001-orders" / "Northwind-Orders-Business-Spec.md"
+        domain.parent.mkdir(parents=True)
+        domain.write_text(NUMBERED_BUSINESS_SPEC.replace(
+            "| REQ-00001 | business rule | PMODEL-ORD100-0001 | An order over the customer's limit waits for approval |\n",
+            "").replace("REQ-00002", "REQ-00001"), encoding="utf-8")
+        # Its only requirements table: the to-confirm rows are spec ids the report must cite.
+        overview.write_text(NUMBERED_TO_CONFIRM, encoding="utf-8")
+        self.assertEqual(check_report_ids.business_spec_ids(overview, self.requirements, split=True),
+                         ["PMODEL-ORD100-0001"])
+        problems = self.run_check(GOOD, business_specs=[overview, domain])
+        self.assertTrue(any("no section 5 row: PMODEL-ORD100-0001" in p for p in problems), problems)
+        self.assertEqual(self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[overview, domain]),
+                         [])
+        # Beside a section-5 table headed ID, both tables' ids count, section 5's first.
+        overview.write_text(BUSINESS_SPEC.replace("| PMODEL-ORD100-0001 | If Order.Total > Customer.Limit | "
+                                                  "ORD100.pmodel:12 |\n", "")
+                            + "\n" + NUMBERED_TO_CONFIRM.split("## 9. Open questions\n\n")[1], encoding="utf-8")
+        found = check_report_ids.business_spec_ids(overview, self.requirements, split=True)
+        self.assertEqual(found[-1], "PMODEL-ORD100-0001")
+        self.assertGreater(len(found), 1, found)
+        # Without its Source id column the table names no spec id, so it fails rather than reading nothing.
+        overview.write_text(NUMBERED_TO_CONFIRM.replace("| Source id ", "| Origin "), encoding="utf-8")
+        problems = self.run_check(GOOD, business_specs=[overview, domain])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("numbered by Req ID but has no Source id column", problems[0])
+
+    def test_a_header_only_req_id_table_without_source_id_fails(self) -> None:
+        spec = self.dir / "Northwind-Business-Spec.md"
+        spec.write_text("# Northwind\n\n## 5. Requirements list\n\n| Req ID | Type | Description |\n|---|---|---|\n",
+                        encoding="utf-8")
+        problems = self.run_check(GOOD, business_specs=[spec])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("numbered by Req ID but has no Source id column", problems[0])
+
+    def test_a_req_id_table_reads_its_columns_in_any_order(self) -> None:
+        spec = self.dir / "Northwind-Business-Spec.md"
+        spec.write_text("# Northwind\n\n## 5. Requirements list\n\n| Type | Req ID | Description | Source id |\n"
+                        "|---|---|---|---|\n| business rule | REQ-00001 | Credit limit | RULE-047 |\n"
+                        "| functional requirement | REQ-00002 | Enter orders | REQ-001 |\n", encoding="utf-8")
+        self.assertEqual(check_report_ids.business_spec_ids(spec, self.requirements), ["RULE-047", "REQ-001"])
+
+    def test_a_business_spec_with_neither_table_names_both_shapes(self) -> None:
+        spec = self.dir / "Northwind-Business-Spec.md"
+        spec.write_text("# Northwind\n\n## 5. Requirements list\n\nNone yet.\n", encoding="utf-8")
+        message = self.run_check(GOOD, business_specs=[spec])[0]
+        self.assertIn("table headed ID or numbered by Req ID", message)
 
     def test_merged_ids_are_covered_by_their_parent(self) -> None:
         parent, folded = "PMODEL-ORD100-0001", ["PMODEL-ORD100-0002", "PMODEL-ORD100-0003"]
