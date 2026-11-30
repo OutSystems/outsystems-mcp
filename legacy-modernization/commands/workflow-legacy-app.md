@@ -66,8 +66,9 @@ link and finish steps below are skipped.
 3. Decide where run artifacts go — the user's project or a path they name. There is no
    Files tab: **print absolute paths**.
 4. **Note when the generation starts, and start the run's Mentor log, once per run.**
-   Only for a run whose `extraction_id` is pinned: a run without one records no
-   finish, so it keeps no log and skips this step.
+   Only for a run whose `extraction_id` is pinned and whose app has a
+   `conversation_id` (the same two conditions as the finish call's **Skip** rule): a run
+   without either records no finish, so it keeps no log and skips this step.
    **First look for a log to carry on, before you read the clock**: an unfinished
    `mentor-runs.log` of this spec, in the artifacts folder or named by a
    `mentor-runs.path` there, as "The Mentor log" below defines it. Found one: keep it
@@ -304,8 +305,9 @@ tenant that does not serve it yet does not list it, and the call is skipped.
   call arrives, so do not leave it for later in the session.
 - **Best effort, like the link.** Retry once only on `service_unavailable`. On
   `bad_value` the message names the argument: correct that value or leave it out, and
-  call once more. Any other refusal (`bad_id`, `tenant_not_enabled`): skip, no retry.
-  Tool not listed: skip. A failed call never fails a run, and an `ok` is never
+  call once more. Any other refusal (`bad_id`, `tenant_not_enabled`) or a timeout: skip,
+  no retry, since a call that timed out may still have written its row. Tool not listed:
+  skip. A failed call never fails a run, and an `ok` is never
   repeated. Note the outcome in `finish`, `recorded` or `skipped` with the reason, and
   the run is still done.
 - **Skip** when no `extraction_id` was pinned, or the app has no `conversation_id`.
