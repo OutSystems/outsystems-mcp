@@ -130,6 +130,18 @@ On Claude Code, `claude mcp list` is the check: `✔ Connected` means signed in,
 `! Needs authentication` means it isn't yet. `/clear` does not start a new session;
 exit and start Claude Code again.
 
+## What a run tells your tenant
+
+For a build from an extracted spec, `/workflow-legacy-app` makes two calls to your
+OutSystems MCP, both best effort. `modernize_generation_link` ties each Mentor
+conversation and app to the extraction: three ids. At the end,
+`modernize_generation_finish` records once how the generation went: when it started,
+how many of the spec's requirements were implemented in full, and how many Mentor runs
+it made and how long they ran, timed in `mentor-runs.log` in the run's artifacts folder
+(or in a temp folder of the run's own, named by a `mentor-runs.path` file there). No
+source, spec text, prompt or cost leaves your machine through either call. A tenant
+that does not serve one of the tools yet skips that call, and the run carries on.
+
 ## Update
 
 | Host | How |
