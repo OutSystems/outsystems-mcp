@@ -129,6 +129,34 @@ NUMBERED_TO_CONFIRM = """# Northwind Orders - Business Specification
 """
 
 
+# The extractor's section 5 now: the Req ID only; requirements.json maps each to its spec id.
+REQ_ID_ONLY_BUSINESS_SPEC = """# Northwind Orders - Business Specification
+
+## 5. Requirements list
+
+### All requirements
+
+| Req ID | Type | Description |
+|---|---|---|
+| REQ-00001 | business rule | An order over the customer's limit waits for approval |
+| REQ-00002 | functional requirement | Staff can enter orders |
+
+## 9. Open questions
+
+| ID | Question |
+|---|---|
+| UNK-001 | Who approves? |
+"""
+
+
+def write_numbered(path: Path, ids) -> None:
+    """A requirements.json whose entries carry their req_number, REQ-00001 upward in order."""
+    rows = [{"id": i, "req_number": "REQ-{:05d}".format(n), "tier": "functional", "text": i}
+            for n, i in enumerate(ids, 1)]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"schema": "spec_projection.v1", "requirements": rows}), encoding="utf-8")
+
+
 def renumber(report: str) -> str:
     """Number section 5's requirement rows REQ-00001 upward, in order (a new row may say REQ-?????)."""
     counter = iter(range(1, 10000))
@@ -725,11 +753,60 @@ class CheckReportIdsTest(unittest.TestCase):
                 self.assertEqual(len(problems), 1, problems)
                 self.assertIn("(REQ-00001): the Source id cell", problems[0])
                 self.assertIn("is not a single spec id", problems[0])
-        # No Source id column at all: the table names no spec id, so it fails rather than passing empty.
+        # No Source id column and a requirements.json that numbers nothing: no spec id, so it fails.
         spec.write_text(NUMBERED_BUSINESS_SPEC.replace("| Source id ", "| Origin "), encoding="utf-8")
         problems = self.run_check(GOOD, business_specs=[spec])
         self.assertEqual(len(problems), 1, problems)
-        self.assertIn("numbered by Req ID but has no Source id column", problems[0])
+        self.assertIn("Northwind-Business-Spec.md: its requirements table shows the Req ID only", problems[0])
+        self.assertIn("has a `req_number`", problems[0])
+
+    def test_a_business_spec_showing_the_req_id_only_reads_its_ids_from_requirements_json(self) -> None:
+        # The table shows REQ-00001 only; requirements.json's req_number says which spec id it is.
+        write_numbered(self.requirements, ["PMODEL-ORD100-0001"] + SPEC_IDS)
+        spec = self.dir / "Northwind-Business-Spec.md"
+        spec.write_text(REQ_ID_ONLY_BUSINESS_SPEC, encoding="utf-8")
+        self.assertEqual(check_report_ids.business_spec_ids(spec, self.requirements),
+                         ["PMODEL-ORD100-0001", "BR-418"])
+        self.assertEqual(self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[spec]), [])
+        problems = self.run_check(GOOD, business_specs=[spec])
+        self.assertTrue(any("no section 5 row: PMODEL-ORD100-0001" in p for p in problems), problems)
+        # The Req ID numbers are the Business Spec's own, never spec ids the report must cite.
+        self.assertFalse(any("REQ-00001" in p or "REQ-00002" in p for p in problems), problems)
+
+    def test_a_domain_spec_showing_the_req_id_only_reads_its_own_requirements_json(self) -> None:
+        # A domain spec numbers its own requirements from REQ-00001, as its own requirements.json does.
+        write_numbered(self.requirements, SPEC_IDS + ["PMODEL-ORD100-0001"])
+        overview = self.dir / "Northwind-Business-Spec.md"
+        overview.write_text(REQ_ID_ONLY_BUSINESS_SPEC.replace("| Description |\n|---|---|---|",
+                                                              "| Description | Domains |\n|---|---|---|---|")
+                            .replace("approval |", "approval | Orders |").replace("orders |", "orders | Orders |"),
+                            encoding="utf-8")
+        domain = self.dir / "domains" / "001-orders" / "Northwind-Orders-Business-Spec.md"
+        domain.parent.mkdir(parents=True)
+        domain.write_text(REQ_ID_ONLY_BUSINESS_SPEC, encoding="utf-8")
+        write_numbered(domain.parent / "requirements.json", ["PMODEL-ORD100-0001", "REQ-001"])
+        self.assertEqual(check_report_ids.business_spec_ids(overview, self.requirements, split=True),
+                         ["BR-418", "RULE-012"])
+        self.assertEqual(check_report_ids.business_spec_ids(domain, self.requirements, split=True),
+                         ["PMODEL-ORD100-0001", "REQ-001"])
+        self.assertEqual(self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[overview, domain]),
+                         [])
+        # A domain spec without its own requirements.json names no spec id.
+        (domain.parent / "requirements.json").unlink()
+        problems = self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[overview, domain])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("Northwind-Orders-Business-Spec.md: its requirements table shows the Req ID only, and there "
+                      "is no requirements.json beside it", problems[0])
+
+    def test_every_req_id_requirements_json_does_not_number_is_named_at_once(self) -> None:
+        write_numbered(self.requirements, SPEC_IDS)
+        spec = self.dir / "Northwind-Business-Spec.md"
+        spec.write_text(REQ_ID_ONLY_BUSINESS_SPEC.replace("| REQ-00001 |", "| REQ-00009 |")
+                        .replace("| REQ-00002 |", "|  |"), encoding="utf-8")
+        problems = self.run_check(GOOD, business_specs=[spec])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("the Req ID 'REQ-00009' is no `req_number` in the requirements.json beside it", problems[0])
+        self.assertIn("the Req ID '' is no `req_number`", problems[0])
 
     def test_every_bad_source_id_row_is_named_at_once(self) -> None:
         spec = self.dir / "Northwind-Business-Spec.md"
@@ -776,19 +853,19 @@ class CheckReportIdsTest(unittest.TestCase):
         found = check_report_ids.business_spec_ids(overview, self.requirements, split=True)
         self.assertEqual(found[-1], "PMODEL-ORD100-0001")
         self.assertGreater(len(found), 1, found)
-        # Without its Source id column the table names no spec id, so it fails rather than reading nothing.
+        # Without its Source id column, a requirements.json that numbers nothing names no spec id: it fails.
         overview.write_text(NUMBERED_TO_CONFIRM.replace("| Source id ", "| Origin "), encoding="utf-8")
         problems = self.run_check(GOOD, business_specs=[overview, domain])
         self.assertEqual(len(problems), 1, problems)
-        self.assertIn("numbered by Req ID but has no Source id column", problems[0])
+        self.assertIn("its requirements table shows the Req ID only", problems[0])
 
-    def test_a_header_only_req_id_table_without_source_id_fails(self) -> None:
+    def test_a_header_only_req_id_table_numbers_nothing(self) -> None:
+        # The current table shows the Req ID only; with no rows it names no id, so nothing is added.
         spec = self.dir / "Northwind-Business-Spec.md"
         spec.write_text("# Northwind\n\n## 5. Requirements list\n\n| Req ID | Type | Description |\n|---|---|---|\n",
                         encoding="utf-8")
-        problems = self.run_check(GOOD, business_specs=[spec])
-        self.assertEqual(len(problems), 1, problems)
-        self.assertIn("numbered by Req ID but has no Source id column", problems[0])
+        self.assertEqual(check_report_ids.business_spec_ids(spec, self.requirements), [])
+        self.assertEqual(self.run_check(GOOD, business_specs=[spec]), [])
 
     def test_a_req_id_table_reads_its_columns_in_any_order(self) -> None:
         spec = self.dir / "Northwind-Business-Spec.md"
