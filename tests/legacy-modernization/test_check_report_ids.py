@@ -774,7 +774,8 @@ class CheckReportIdsTest(unittest.TestCase):
         self.assertFalse(any("REQ-00001" in p or "REQ-00002" in p for p in problems), problems)
 
     def test_a_domain_spec_showing_the_req_id_only_reads_its_own_requirements_json(self) -> None:
-        # A domain spec numbers its own requirements from REQ-00001, as its own requirements.json does.
+        # A domain spec shows the overview's numbers for its own requirements, and so does its requirements.json:
+        # a non-contiguous subset (REQ-00003, REQ-00006), never REQ-00001 upward of its own.
         write_numbered(self.requirements, SPEC_IDS + ["PMODEL-ORD100-0001"])
         overview = self.dir / "Northwind-Business-Spec.md"
         overview.write_text(REQ_ID_ONLY_BUSINESS_SPEC.replace("| Description |\n|---|---|---|",
@@ -783,12 +784,14 @@ class CheckReportIdsTest(unittest.TestCase):
                             encoding="utf-8")
         domain = self.dir / "domains" / "001-orders" / "Northwind-Orders-Business-Spec.md"
         domain.parent.mkdir(parents=True)
-        domain.write_text(REQ_ID_ONLY_BUSINESS_SPEC, encoding="utf-8")
-        write_numbered(domain.parent / "requirements.json", ["PMODEL-ORD100-0001", "REQ-001"])
+        domain.write_text(REQ_ID_ONLY_BUSINESS_SPEC.replace("| REQ-00001 | business rule", "| REQ-00003 | business rule")
+                          .replace("| REQ-00002 |", "| REQ-00006 |"), encoding="utf-8")
+        rows = [{"id": "REQ-001", "req_number": "REQ-00003"}, {"id": "PMODEL-ORD100-0001", "req_number": "REQ-00006"}]
+        (domain.parent / "requirements.json").write_text(json.dumps({"requirements": rows}), encoding="utf-8")
         self.assertEqual(check_report_ids.business_spec_ids(overview, self.requirements, split=True),
                          ["BR-418", "RULE-012"])
         self.assertEqual(check_report_ids.business_spec_ids(domain, self.requirements, split=True),
-                         ["PMODEL-ORD100-0001", "REQ-001"])
+                         ["REQ-001", "PMODEL-ORD100-0001"])
         self.assertEqual(self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[overview, domain]),
                          [])
         # A domain spec without its own requirements.json names no spec id.

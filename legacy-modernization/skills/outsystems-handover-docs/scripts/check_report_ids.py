@@ -47,7 +47,9 @@ table starts `| Req ID | Type | Description |` (the columns may come in another
 order) and is numbered `REQ-00001` upward in Req ID; each Req ID is the
 `req_number` of a `requirements.json` entry, whose `id` is the spec id read: the
 `requirements.json` beside that Business Spec (a domain spec's own, under
-`domains/`). A Business Spec from an earlier extraction cites the spec id in a
+`domains/`). A domain spec shows the overview's numbers for its requirements, an
+ascending subset that need not start at `REQ-00001`, and its `requirements.json`
+carries the same. A Business Spec from an earlier extraction cites the spec id in a
 `Source id` column instead, which is then the id read: each Source id cell is a
 single spec id (`REQ-233`, `RULE-047`, `NFR-001`). An older one still heads the
 table `ID` and the first cell is the id. For
