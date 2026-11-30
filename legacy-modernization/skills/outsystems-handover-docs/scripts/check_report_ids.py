@@ -413,8 +413,8 @@ def numbered_spec_ids(requirements_path: Path, spec_name: str) -> Dict[str, str]
     """Each `req_number` (`REQ-00001`) in a `requirements.json` -> its entry's spec id.
 
     ValueError, with a readable reason naming the Business Spec `spec_name`, when the file is missing,
-    can't be used, or numbers no entry: a Business Spec numbered by Req ID alone names its spec ids only
-    through it.
+    can't be used, numbers no entry, or gives one number to two different ids: a Business Spec numbered by
+    Req ID alone names its spec ids only through it, so an ambiguous number fails rather than picking one.
     """
     if not requirements_path.is_file():
         raise ValueError("{}: its requirements table shows the Req ID only, and there is no {} beside it to "
@@ -427,7 +427,10 @@ def numbered_spec_ids(requirements_path: Path, spec_name: str) -> Dict[str, str]
     for row in rows:
         number = row.get("req_number")
         if isinstance(number, str) and number.strip():
-            numbers.setdefault(number.strip(), row["id"])
+            if numbers.setdefault(number.strip(), row["id"]) != row["id"]:
+                raise ValueError("{}: the {} beside it gives the Req ID {} to both {} and {}, so it can't say which "
+                                 "spec id that row is".format(spec_name, requirements_path.name, number.strip(),
+                                                              numbers[number.strip()], row["id"]))
     if not numbers:
         raise ValueError("{}: its requirements table shows the Req ID only, and no entry of the {} beside it has "
                          "a `req_number`, so no Req ID names a spec id".format(spec_name, requirements_path.name))
@@ -467,9 +470,10 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
             + to_confirm_rows(lines, body_rows, headers) if row.table in id_tables]
     headed = {row.table for row in (section_rows(lines, "5", separators) or []) + to_confirm_rows(lines, separators)}
     # A current table shows the Req ID only; its spec ids are the requirements.json entries it numbers.
+    no_source = {table for table in numbered & {row.table for row in rows}
+                 if column(headers[table], "source id") is None}
     by_number = {}  # type: Dict[str, str]
-    if any(column(headers[table], "source id") is None
-           for table in numbered & {row.table for row in rows}):
+    if no_source:
         by_number = numbered_spec_ids(requirements if where == home else where / "requirements.json", path.name)
     if not rows and id_tables & headed:
         # A header-only requirements table under the right heading: nothing left to confirm, so zero ids.
@@ -493,7 +497,7 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
                          "ID, so it numbers no requirements{}".format(path.name, advice))
     ids, bad = [], []  # type: List[str], List[str]
     for row in rows:
-        if row.table in numbered and column(headers[row.table], "source id") is None:
+        if row.table in no_source:
             number = row.cell(column(headers[row.table], "req id"))
             if number in by_number:
                 ids.append(by_number[number])

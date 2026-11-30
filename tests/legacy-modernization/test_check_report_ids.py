@@ -859,6 +859,19 @@ class CheckReportIdsTest(unittest.TestCase):
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("its requirements table shows the Req ID only", problems[0])
 
+    def test_a_req_id_requirements_json_gives_two_ids_fails(self) -> None:
+        # One Req ID on two entries: the row could be either, so the check fails rather than pick the first.
+        write_numbered(self.requirements, SPEC_IDS)
+        data = json.loads(self.requirements.read_text(encoding="utf-8"))
+        data["requirements"][1]["req_number"] = "REQ-00001"
+        self.requirements.write_text(json.dumps(data), encoding="utf-8")
+        spec = self.dir / "Northwind-Business-Spec.md"
+        spec.write_text(REQ_ID_ONLY_BUSINESS_SPEC, encoding="utf-8")
+        problems = self.run_check(GOOD, business_specs=[spec])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("Northwind-Business-Spec.md: the requirements.json beside it gives the Req ID REQ-00001 to both "
+                      "BR-418 and RULE-012", problems[0])
+
     def test_a_header_only_req_id_table_numbers_nothing(self) -> None:
         # The current table shows the Req ID only; with no rows it names no id, so nothing is added.
         spec = self.dir / "Northwind-Business-Spec.md"
