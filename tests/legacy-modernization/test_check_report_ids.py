@@ -659,6 +659,22 @@ class CheckReportIdsTest(unittest.TestCase):
         self.assertTrue(any("empty-brief.md: section 5 has no requirements rows" in p
                             for p in self.run_check(GOOD, specs=[empty])), self.run_check(GOOD, specs=[empty]))
 
+    def test_a_brief_without_a_section_5_table_fails(self) -> None:
+        brief = self.write_brief(GOOD)
+        good = brief.read_text(encoding="utf-8")
+        table = good.split("## 5. Requirements\n\n")[1]
+        for text in (good.replace("## 5. Requirements", "## 6. Requirements"),
+                     good.replace("## 5. Requirements", "## Requirements"),
+                     good.replace("## 5. Requirements", "### 5. Requirements"),
+                     "# Northwind\n\nNo requirements yet.\n",
+                     "",
+                     good.replace(table, table.splitlines()[0] + "\n" + table.splitlines()[1] + "\n")):
+            with self.subTest(text=text[:60]):
+                brief.write_text(text, encoding="utf-8")
+                problems = self.run_check(GOOD, specs=[brief])
+                self.assertTrue(any("no section-5 requirements table" in p for p in problems), problems)
+
+
     def test_a_brief_table_missing_only_source_id_fails(self) -> None:
         brief = self.write_brief(GOOD)
         text = brief.read_text(encoding="utf-8")
@@ -757,12 +773,33 @@ class CheckReportIdsTest(unittest.TestCase):
                 self.assertEqual(len(problems), 1, problems)
                 self.assertIn("(REQ-00001): the Source id cell", problems[0])
                 self.assertIn("names no spec id", problems[0])
+                self.assertIn("is not a single spec id", problems[0])
         # No Source id column and a requirements.json that numbers nothing: no spec id, so it fails.
         spec.write_text(NUMBERED_BUSINESS_SPEC.replace("| Source id ", "| Origin "), encoding="utf-8")
         problems = self.run_check(GOOD, business_specs=[spec])
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("Northwind-Business-Spec.md: its requirements table shows the Req ID only", problems[0])
         self.assertIn("has a `req_number`", problems[0])
+
+    def test_every_bad_source_id_row_is_named_at_once(self) -> None:
+        spec = self.dir / "Northwind-Business-Spec.md"
+        spec.write_text(NUMBERED_BUSINESS_SPEC.replace("| PMODEL-ORD100-0001 |", "| - |")
+                        .replace("| REQ-001 |", "| REQ-001, REQ-002 |"), encoding="utf-8")
+        problems = self.run_check(GOOD, business_specs=[spec])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("(REQ-00001): the Source id cell '-' is not a single spec id", problems[0])
+        self.assertIn("(REQ-00002): the Source id cell 'REQ-001, REQ-002' is not a single spec id", problems[0])
+
+    def test_every_req_id_requirements_json_does_not_number_is_named_at_once(self) -> None:
+        write_numbered(self.requirements, SPEC_IDS)
+        spec = self.dir / "Northwind-Business-Spec.md"
+        spec.write_text(REQ_ID_ONLY_BUSINESS_SPEC.replace("| REQ-00001 |", "| REQ-00009 |")
+                        .replace("| REQ-00002 |", "|  |"), encoding="utf-8")
+        problems = self.run_check(GOOD, business_specs=[spec])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("the Req ID 'REQ-00009' is no `req_number` in the requirements.json beside it", problems[0])
+        self.assertIn("the Req ID '' is no `req_number`", problems[0])
+
 
     def test_a_business_spec_showing_the_req_id_only_reads_its_ids_from_requirements_json(self) -> None:
         # The table shows REQ-00001 only; requirements.json's req_number says which spec id it is.

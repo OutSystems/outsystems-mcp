@@ -445,9 +445,9 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
     with a Domains column: one written before the extractor added those tables numbers nothing (another
     ID table, a glossary say, doesn't change that), and its domain specs carry the ids. ValueError when
     the file isn't one: a Business Brief (it would turn the reporter's own ids into spec ids), a file
-    outside the spec collection, or any other file with neither table; when a row's Source id cell names
-    no spec id; and when a table numbered by Req ID alone has a Req ID the `requirements.json` beside it
-    doesn't number.
+    outside the spec collection, or any other file with neither table; and when rows of a table numbered
+    by Req ID name no spec id: a Source id cell that is not a single spec id or, with no Source id column,
+    a Req ID the `requirements.json` beside it doesn't number (every such row is named at once).
     """
     home = requirements.resolve().parent
     where = path.resolve().parent
@@ -492,7 +492,7 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
         advice = "; pass each domains/*/ Business Spec" if overview else ""
         raise ValueError("{}: has no section-5 or Requirements to confirm table headed ID or numbered by Req "
                          "ID, so it numbers no requirements{}".format(path.name, advice))
-    ids = []  # type: List[str]
+    ids, bad = [], []  # type: List[str], List[str]
     for row in rows:
         if row.table not in numbered:
             if is_spec_token(visible(row.first)):
@@ -500,18 +500,24 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
             continue
         if row.table in no_source:
             number = row.cell(column(headers[row.table], "req id"))
-            if number not in by_number:
-                raise ValueError("{}:{}: the Req ID {!r} is no `req_number` in the requirements.json beside it, so "
-                                 "the row names no spec id".format(path.name, row.line_no, number))
-            ids.append(by_number[number])
+            if number in by_number:
+                ids.append(by_number[number])
+            else:
+                bad.append("{}:{}: the Req ID {!r} is no `req_number` in the requirements.json beside it, so the "
+                           "row names no spec id".format(path.name, row.line_no, number))
             continue
         source = row.cell(column(headers[row.table], "source id"))
-        if not is_spec_token(source):
-            raise ValueError("{}:{} ({}): the Source id cell {} names no spec id; every row numbered by Req ID "
-                             "cites the requirement's id (REQ-233, RULE-047, NFR-001) there".format(
-                                 path.name, row.line_no, row.cell(column(headers[row.table], "req id")) or "?",
-                                 repr(source) if source else "is empty"))
-        ids.append(source)
+        if is_spec_token(source):
+            ids.append(source)
+        else:
+            bad.append("{}:{} ({}): the Source id cell {!r} is not a single spec id, so the row names no spec "
+                       "id".format(path.name, row.line_no, row.cell(column(headers[row.table], "req id")) or "?",
+                                   source))
+    if bad:
+        # Every bad row at once, so one run names them all.
+        raise ValueError("{}; every row numbered by Req ID names one spec id: the requirements.json entry whose "
+                         "`req_number` it is, or one token such as REQ-233, RULE-047 or NFR-001 in its Source id "
+                         "cell".format("; ".join(bad)))
     return list(dict.fromkeys(ids))
 
 
@@ -730,9 +736,10 @@ def requirement_list(name: str, lines: List[str], body_rows: Dict[int, int], hea
     tables = [t for t in dict.fromkeys(row.table for row in rows or [] if not row.addition)]
     if not tables:
         if required:
-            problems.append("{}: {}; the brief's section 5 is one table, `| Req ID | Type | Source id | "
-                            "Description |`, numbered REQ-00001, REQ-00002, ... in order, and the report maps "
-                            "it one for one".format(
+            # --spec promises the 1:1 mapping: a brief it can't read that from must not pass quietly.
+            problems.append("{}: {}, so no section-5 requirements table (`## 5.` heading, then `| Req ID | Type | "
+                            "Source id | Description |` with rows numbered REQ-00001, REQ-00002, ... in order); "
+                            "the report could not be mapped to it".format(
                                 name, "has no section 5" if rows is None else "section 5 has no requirements rows"))
         return None
     numbered = [t for t in tables if column(headers.get(t, []), "req id") is not None]
