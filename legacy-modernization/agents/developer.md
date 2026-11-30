@@ -30,6 +30,15 @@ a spec folder whose `manifest.json` has one, link each Mentor conversation + app
 `modernize_generation_link` and return them as `mentor_conversations` in the BuildReport
 (build playbook §1, "Linking the build to its extraction").
 
+**Time every Mentor run, on every build from an extracted spec**, and return the log's
+path as `mentor_log`: `app/prompts/developer.md`, "Time every Mentor run". A delegated
+developer, one whose brief comes from an orchestrator (a command that reads its
+BuildReport), never reports the finished generation; whoever delegated does
+(`commands/workflow-legacy-app.md`, "Record that the generation finished"). Only a
+developer the user asked directly, with the user's own message as its brief, reports it,
+by that same section. This file lists no tools of its own, so nothing here has to name
+`modernize_generation_finish`.
+
 ## Tool substitutions
 
 The playbook names in-process `mcp__…` servers that exist only inside the chat UI. Map them:

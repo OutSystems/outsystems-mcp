@@ -1282,6 +1282,43 @@ every 60 s: a finished run can be purged within minutes (`mentor_get_run` then
 says `not_found`), and `mentor_close_session` drops the events at once. `changeApplied: true` doesn't mean the change is clean, so check
 `errorCount` too.
 
+**Time every Mentor run, on every build from an extracted spec collection.** That
+is a build whose brief names a Mentor log, or whose input carries an `extraction_id`;
+any other build keeps no log, since nothing reports it. The rule stands on its own
+and covers every run you start, not only the one re-read above. Right before the call
+that starts a run (`mentor_start`, or `mentor_prompt` on the session-based surface),
+read the clock with `date -u +%s`. Read it again at the first poll that shows a
+terminal status. (`mentor_start_session`, `mentor_create_asset` and `mentor_load_asset`
+start no run: they open the session and pick the app, so they get no line.) Then
+append one line to the build's Mentor log:
+`<runId> <seconds between the two readings>`. One line per run you started, whatever
+its final status. A `Publish` sent as a prompt is a run. `publish_start` and
+`mentor_publish` start a publish, never a Mentor run. A run you could not time still
+gets its line, with `-` for the seconds, never an estimate. The time is wall clock, so
+up to one poll interval more than Mentor's own working time. A run is `working` until
+it is terminal and never waits for a person, so the time someone takes to answer is
+between two lines, never inside one.
+
+The log is the `mentor-runs.log` your brief names. With none named, start a
+`mentor-runs.log` of your own in a folder made for this build alone, as
+`commands/workflow-legacy-app.md`, "The Mentor log", says (`mktemp -d`, never a shared
+temp folder under a name anyone could guess), so that it never carries another build's
+lines and nobody can plant it. With no way to make such a folder, keep no log and
+return `mentor_log: n/a`. Say in `summary` that your brief named no log: the
+orchestrator then adds that file to its tally. **Only append while you build.** Never
+edit the file or empty it, and add it up only at the finish, once, when you are the one
+who reports it (the user asked you directly); a delegated developer never does: other
+delegations of the same build write to it too, a build that resumes keeps the lines it
+has, and whoever reports the finished generation adds it up once
+(`commands/workflow-legacy-app.md`, "Record that the generation finished"). When the
+user asked you directly to build (your brief is the user's own message, not a handoff
+from an orchestrator that reads your BuildReport), the log is yours: before you read
+the clock, look for one to carry on, and with none start `mentor-runs.log` with its
+`# started_at` and `# extraction_id` lines, as "The Mentor log" there says. On a host
+with no shell clock, or no way to append to a file, time nothing: return
+`mentor_log: n/a`, say so in `summary`, and the finish goes out without the Mentor
+figures.
+
 **Bundle the turns that rarely fail.** One UI feature per prompt still holds on
 the session surface (playbook §0 rule 2), but every prompt costs a ~4 min round
 trip, so don't split work that seldom fails. Send a slice's whole data model
@@ -1528,6 +1565,7 @@ still needs attention. Emit it LAST:
   "revision": 42,
   "mentor_session_id": "<from last successful mentor_get_run.result>",
   "mentor_conversations": [{"conversation_id": "<conversationId on that session's mentor_get_run events>", "app_key": "abc123", "link": "ok"}],
+  "mentor_log": "/abs/path/to/mentor-runs.log",
   "built": ["Item list screen", "Item detail screen", "CreateItem action"],
   "pending": ["Export-to-CSV button (left as todo)"],
   "auth": "wired-not-activated",
@@ -1588,6 +1626,19 @@ still needs attention. Emit it LAST:
   timeout or a named refusal such as `bad_id`, since each call writes a line. Record the
   outcome on the entry as `link`: `ok`, `error: <code>` (a timeout is `error: timeout`), or
   `skipped: tool missing`.
+- **`mentor_log` is the path of this build's Mentor log** ("Time every Mentor run"
+  above): the one your brief named, or the one you started when it named none,
+  whether or not you appended a line to it, so the orchestrator can add it up; a
+  delegation that started no Mentor run returns the path it was given. `n/a` means
+  only that you could not time: a host with no clock or no way to append, a folder
+  that could not be made, or a build not from an extracted spec, which keeps no log.
+  Never left out. The handoff carries no Mentor totals: the log is added up once, by
+  whoever reports the finished generation. That is you only when the user asked you
+  directly to build: your brief is the user's own message, and you then make the
+  `modernize_generation_finish` call as `commands/workflow-legacy-app.md`, "Record
+  that the generation finished", says, in the orchestrator's place. A developer that
+  was delegated to, whose brief comes from an orchestrator (a command that reads its
+  BuildReport), never reports it, whatever its brief names or leaves out.
 - **`app_landscape` is required whenever two or more apps are built or planned**
   (omit it for a single-app build). It lists every app in the plan, built or not:
   `app`, `app_key` (`null` when not built), `kind` (`app`, `mobile app`,
