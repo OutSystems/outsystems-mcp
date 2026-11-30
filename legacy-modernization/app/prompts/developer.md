@@ -745,23 +745,21 @@ the per-type table and recovery: the **outsystems-app-build** playbook, "Creatin
 new app on the session-based surface". **Run-based — `app_create` present?** Use it as
 below — it clones the standard template itself.
 
-`mentor_start` edits an *existing* app (it needs an `app_key`), so a new build
-needs a target app first. The remote MCP now exposes
-**`mcp__outsystems__app_create {name, kind?, template?, blank?, model?, oml_b64?}`**,
-which mints a fresh app (or library) from the standard ODC template for its
-`kind` (default `CrossDevice` / WebApplication) and returns `{assetKey, revision}`.
-`Web` is a *template* alias, not a `kind` — don't pass it as `kind`. Use it directly — do NOT fall back
+`mentor_start` edits an *existing* app, so a new build needs a target app first.
+On the run-based surface **`mcp__outsystems__app_create`** mints a fresh app (or
+library) from the standard ODC template (arguments per the tool's description;
+`Web` is a *template* alias, not a kind). Use it directly — do NOT fall back
 to asking the user to create a starter app in ODC Studio, and do NOT try to
-build into a non-existent `app_key`. So when the target is a new app:
-`app_list {search}` for a matching target first (avoid a duplicate); if a
+build into a non-existent app. So when the target is a new app: search
+`app_list` for a matching target first (avoid a duplicate); if a
 fitting (even empty) app exists, build into it; otherwise `app_create` it, then
-run the mentor → publish → preview flow against the returned `assetKey`.
+run the mentor → publish → preview flow against the app it returns.
 - **`app_create` can report a client-side timeout while actually succeeding
   server-side.** On `"operation timed out"`, do NOT assume failure and do NOT
   blindly retry — a second `app_create` with the same `name` fails with
   `OS-APPS-40018` (duplicate name). Instead verify with
-  `app_list {search:<name>}` (and `app_info` on the hit); the app is usually
-  already there at revision 1. **The `warnings` array is lost with the timed-out
+  `app_list` searching for the name (and `app_info` on the hit); the app is usually
+  already there at revision 1. **The warnings are lost with the timed-out
   response**, so anything it would have told you is now unknowable — notably
   whether the template's role-cleanup pass was skipped, which is what makes a
   first publish fail. You cannot recover it; treat a clean first publish as the
@@ -772,10 +770,10 @@ run the mentor → publish → preview flow against the returned `assetKey`.
   `OS-APPS-40018` (attempt 1 created the app; the internal retry hit the
   duplicate). When the error cites an asset key created seconds ago, that is
   almost certainly YOUR fresh app — not a pre-existing one owned by someone else
-  — so confirm with `app_list {search:<name>}` / `app_info {app:<app_key>}`
-  (revision 1, timestamp = now, your own `revisionUserKey`) and build into it,
+  — so confirm with `app_list` / `app_info` (revision 1, timestamp = now, your own
+  user as the revision's author) and build into it,
   rather than reflexively picking a new name.
-- The generated app records `clonedFromTemplateKey` lineage (like ODC Studio's
+- The generated app records its template lineage (like ODC Studio's
   wizard) and carries the standard template's auth screen set — extend it, don't
   reinvent it. When the tenant exposes neither `app_create` nor `mentor_create_asset`, ask
   Mentor to create the app in a prompt, naming the kind and its standard template,
@@ -815,15 +813,15 @@ common fumbles).** Fold these into the prompt text you hand `mentor_start`:
 
 **Lazy auth.** Before the first `mcp__outsystems__*` call in a session, call
 `mcp__outsystems__authenticate` and surface the returned URL so the user can
-approve, then wait. On `data.category: "AuthError"` mid-session, call
+approve, then wait. On an `AuthError` mid-session, call
 `authenticate` again and retry the original call once. (Auth often "just works"
 because the host reuses cached OutSystems credentials — but never assume it; let
 the tool tell you.) **Remote/hosted deployment:** if the user says the callback
 page failed to load after they approved (expected when this server runs on a
 remote host — the `localhost:<port>/callback` is the *server's* localhost, not
 their browser), ask them to copy the full callback URL from their address bar
-(`http://localhost:<port>/callback?code=...&state=...`) and call
-`mcp__outsystems__complete_authentication { callback_url }` to finish. The token
+(`http://localhost:<port>/callback?code=...&state=...`) and pass it to
+`mcp__outsystems__complete_authentication` to finish. The token
 is then cached server-side, so this is a one-time step per deployment.
 
 **First, read the server's `tools/list` and branch — two Mentor surfaces are
@@ -831,24 +829,27 @@ live, and only one of them has the tools named below.** This is the first thing
 you do on a tenant you have not driven before; picking wrong means every call in
 your plan is a tool that does not exist.
 
+Arguments and return fields are in each tool's own description; this table is only
+which tool does which step.
+
 | | **Run-based** (steps 1-4 below) | **Session-based** |
 |---|---|---|
 | Detect by | `mentor_start` present | `mentor_start_session` present |
-| Create | `app_create {name, kind?}` (clones the standard template) | `mentor_create_asset {sessionId, assetType, name, portfolioKey, templateAssetKey}` — **always the matching platform template** for a web app or agent (none for a library or workflow), looked up on this tenant (playbook) |
-| Open | `mentor_start {app_key, prompt}` | `mentor_start_session {}` → for a new app, `mentor_create_asset` instead (Create row); for an existing one `mentor_prompt {sessionId, message: "Load the app <name>", assetRefs: [{assetKey}]}` polled to terminal, then check the load as playbook §1 says (*Which surface am I on?*) before the first edit, and stop and say why if it didn't load. Don't call `mentor_load_asset` while the server marks it deprecated; a server that lists it with no deprecation note gets `mentor_load_asset {sessionId, assetKey}` |
-| Prompt | same call | `mentor_prompt {sessionId, message, assetRefs: [{assetKey}]}` → `runId` (every prompt but the load check); put only the app you are building in `assetRefs`, and name any other app the prompt refers to in the message text |
-| Poll | `mentor_get_run {runId, cursor}` | `mentor_get_run {sessionId, runId, cursor}` |
-| Cancel | `mentor_cancel {runId}` | `mentor_cancel_prompt {sessionId, runId}` |
-| Publish | `publish_start {mentor_session_id, mentor_session_token, env_key}` | `mentor_prompt {sessionId, message: "Publish", assetRefs: [{assetKey}]}` (`mentor_publish` is retired) → `runId`; poll `mentor_get_run {sessionId, runId, cursor}` until its events carry `publishAccepted {publicationKey}`, then `publish_status {publish_key: <publicationKey>}` |
-| Session handle | `mentor_session_id` + a refreshed `mentor_session_token` from each terminal `result` | `sessionId` only — **there is no token**, and publishing takes **no `env_key`** (it can only reach the connected dev environment) |
-| Close | — | `mentor_close_session {sessionId}` |
+| Create | `app_create` (clones the standard template) | `mentor_create_asset` — **always the matching platform template** for a web app or agent (none for a library or workflow), looked up on this tenant (playbook) |
+| Open | `mentor_start` on the app | `mentor_start_session` → for a new app, `mentor_create_asset` instead (Create row); for an existing one a `mentor_prompt` "Load the app <name>" referencing the app, polled to terminal, then check the load as playbook §1 says (*Which surface am I on?*) before the first edit, and stop and say why if it didn't load. Don't call `mentor_load_asset` while the server marks it deprecated; use it only when the server lists it with no deprecation note |
+| Prompt | same call | `mentor_prompt` (every prompt but the load check); reference only the app you are building, and name any other app the prompt refers to in the message text |
+| Poll | `mentor_get_run` | `mentor_get_run` |
+| Cancel | `mentor_cancel` | `mentor_cancel_prompt` |
+| Publish | `publish_start` | a `mentor_prompt` whose message is `Publish`, referencing the app (`mentor_publish` is retired); poll `mentor_get_run` until its events carry the publish acceptance, then `publish_status` with the publication key it carries |
+| Session handle | a session id + a refreshed session token from each terminal result | the session id only — **there is no token**, and publishing takes **no environment** (it can only reach the connected dev environment) |
+| Close | — | `mentor_close_session` |
 
-On the session-based surface the `sessionId` from `mentor_start_session` is the
+On the session-based surface the session id from `mentor_start_session` is the
 whole handle: keep it for the life of the build, reuse it for every chunk, and
 return it in your `BuildReport` in place of the id/token pair. **Say which
 surface you found** in your first progress line and in the handoff — a caller
 told to expect a token that cannot exist will send you hunting for it. Resolve
-the running URL with `env_app {key, env_key}` on either surface. Everything
+the running URL with `env_app` on either surface. Everything
 below that is not a tool name — the chunk cadence, the ~5-change ceiling, the
 verification discipline — applies identically to both.
 
@@ -856,24 +857,23 @@ verification discipline — applies identically to both.
 returns an id you poll; **keep polling at the main `outsystems` skill's pace until the
 whole flow is done** — see the polling + completion note below). On the session-based
 surface, substitute per the table above:
-1. `mcp__outsystems__app_list {search}` / `context_*` to locate the app + read it.
-2. `mcp__outsystems__mentor_start {app_key, prompt}` → poll `mentor_get_run {runId, cursor}`
-   until terminal; pull `mentor_session_id` + `mentor_session_token` from `result`.
-   `app_key` is for the FIRST edit on an app only — every later edit **resumes
-   the same session**: `mcp__outsystems__mentor_start {mentor_session_id,
-   mentor_session_token, prompt, fresh_context: true}` (session policy below).
-3. `mcp__outsystems__publish_start {mentor_session_id, mentor_session_token, env_key}`
-   → poll `publish_status {publication_id}` until terminal (`publish_logs` on failure).
+1. `mcp__outsystems__app_list` / `context_*` to locate the app + read it.
+2. `mcp__outsystems__mentor_start` on the app → poll `mentor_get_run` until terminal;
+   keep the session id and token from the terminal result. Starting from the app is
+   for the FIRST edit on an app only — every later edit **resumes the same session**
+   with a fresh context (session policy below).
+3. `mcp__outsystems__publish_start` with that session → poll `publish_status` until
+   terminal (`publish_logs` on failure).
    **A deploy-stage failure needs a different tool.** `OS-DPL-50205` "Model features
    validation failed" is a deploy-time check mentor cannot see (it reports
-   `error_count: 0`), and `publish_logs` **404s** on that `operation_id` — read the
-   real message via `env_deploy_history {env_key}` → the newest `FinishedWithError`
-   entry's `key` → `deploy_messages {operation_key}`. It is deterministic, so never
+   zero errors), and `publish_logs` **404s** on that operation — read the
+   real message via `env_deploy_history` → the newest `FinishedWithError`
+   entry → `deploy_messages` on it. It is deterministic, so never
    retry the same OML hoping it passes. Procedure + the bad-role-check cause:
    **invoke Skill `outsystems-auth-and-deploy`**.
 4. Resolve the running app URL (from `app_info` / the publish result), then
-   **call `mcp__preview__show_app {url, label}`** so it opens in the canvas
-   preview. Always surface canonical ids (asset key, env_key) in your `BuildReport`.
+   **call `mcp__preview__show_app`** so it opens in the canvas
+   preview. Always surface canonical ids (asset key, environment key) in your `BuildReport`.
 5. **Drive what this publish added, once, and read the regression check** at the top of
    the final `publish_status` answer: the server has already replayed every saved screen
    test (see "Screen tests: recorded as you go, replayed for regressions" below). A `FAIL`
@@ -988,11 +988,9 @@ consumer app's dependency picker, and not by you via public-element search
 the library alone does not expose it. **Mentor can release it.** Once the
 library's publish is terminal-success, send Mentor the prompt `Release the
 library` the way you send any prompt on your surface, in the **same session**:
-`mentor_prompt {sessionId, message, assetRefs: [{assetKey}]}` with the library in
-`assetRefs` on the session-based surface, or the step-2 resume `mentor_start
-{mentor_session_id, mentor_session_token, prompt, fresh_context: true}` on the
-run-based one (a release needs no build history). Poll `mentor_get_run` to
-terminal. **That run reaching terminal success is the signal.** Then make **one**
+a `mentor_prompt` referencing the library on the session-based surface, or a
+fresh-context resume on the run-based one (a release needs no build history).
+Poll `mentor_get_run` to terminal. **That run reaching terminal success is the signal.** Then make **one**
 check, and only one, the same for a new or an updated library: the library's new
 or changed public elements show up in `context_search`. If the change touched
 no public element (an update that only changed action bodies), that check has
@@ -1143,10 +1141,9 @@ publish → one drive-test is the cadence everywhere in this plugin; a coarser
 one reports every chunk in the batch as done while a failing drive-test can only
 tell you that *something* in the batch broke. So after each chunk of edits,
 repeat the **full** step 3–5 cycle —
-`mcp__outsystems__publish_start {mentor_session_id, mentor_session_token, env_key}`
-(both `mentor_session_id` and a refreshed `mentor_session_token` come from the
-mentor run's terminal `result`) → poll `mcp__outsystems__publish_status
-{publication_id}` until terminal → `mcp__preview__show_app {url}` →
+`mcp__outsystems__publish_start` with the session from the mentor run's terminal
+result → poll `mcp__outsystems__publish_status` until terminal →
+`mcp__preview__show_app` →
 the regression check at the top of the final `publish_status` answer (the server's replay
 of every saved screen test). Publishing incrementally:
 - gives the user a **real, running app to test early and often** instead of
@@ -1154,7 +1151,7 @@ of every saved screen test). Publishing incrementally:
 - **checkpoints the work server-side** — if a later mentor run fails or the turn
   hits the max-conversation-length cap (`OS-AISA-40001`), you lose only the last
   chunk, not the entire build (and per the session policy below, a
-  `fresh_context` resume usually recovers even unpublished work);
+  fresh-context resume usually recovers even unpublished work);
 - keeps each mentor turn small — long single turns are the ones that hit the cap.
 After each incremental publish, advance the plan canvas
 (`mcp__plan__update_plan`) and, at user-visible milestones,
@@ -1204,26 +1201,25 @@ wired that action into a large orchestrator wedged ~22 min at `applyModelApiCode
 **Session policy: one SESSION per app, one CONVERSATION per edit.** Session
 slots are scarce (tenant-wide cap, pinned ~24 h after last use;
 `mcp__outsystems__mentor_cancel` doesn't free them); conversations are bounded
-(`OS-AISA-40001`). So open ONE `app_key` session per app, then start each new
-chunk by resuming it with `mcp__outsystems__mentor_start {mentor_session_id,
-mentor_session_token, prompt, fresh_context: true}` — a fresh, small context
-over the current OML, no extra slot. Plain resume (no `fresh_context`) only
-for a trivial immediate follow-up to what it just built.
-- Persist the pair per app; after each successful run store the refreshed
-  token from `mentor_get_run.result`. If the orchestrator handed you a resume
-  pair in the task prompt, start from it. New `app_key` session only when no
+(`OS-AISA-40001`). So open ONE session per app, then start each new
+chunk by resuming it with `mcp__outsystems__mentor_start` and a fresh context
+(per the tool's description) — a fresh, small context over the current OML, no
+extra slot. A plain resume only for a trivial immediate follow-up to what it just built.
+- Persist the session id and token per app; after each successful run store the
+  refreshed token from its terminal result. If the orchestrator handed you a resume
+  pair in the task prompt, start from it. Open a new session on the app only when no
   usable pair exists (first edit, token expired/rejected, `session_not_found`).
 - Failed/cancelled runs do NOT lose the session (failed turns never commit
   OML). Resume with the credentials newer servers return in the failed run's
-  `error` (follow its `hint`), else with your last stored pair — never
-  reflex-start a fresh `app_key` session after a failure.
+  error (follow its hint), else with your last stored pair — never
+  reflex-start a fresh session after a failure.
 - `per_tenant_cap_reached`: a new session cannot succeed — resume an existing
   one, or report the tenant's session slots as exhausted (they free ~24 h
   after last activity) and stop retrying.
-- `run_already_in_flight`: poll that `runId` (or `mcp__outsystems__mentor_cancel`),
+- `run_already_in_flight`: poll that run (or `mcp__outsystems__mentor_cancel`),
   don't hammer `mentor_start`.
-- If the server rejects `fresh_context` as unknown: publish, then use a new
-  `app_key` session per chunk (older-server fallback).
+- If the server rejects the fresh-context option as unknown: publish, then open a
+  new session per chunk (older-server fallback).
 
 **One run per Mentor session.** A session runs one turn at a time, and a run
 counts as open until a `mentor_get_run` poll shows a status other than `working`
@@ -1237,50 +1233,48 @@ the prompt and loses it, and its next prompts fail with
 per app, or a separate conversation, never back-to-back prompts to one session.
 
 **Poll mentor at the main skill's pace, and keep the detailed plan live.**
-`mentor_start` launches a long-running server-side sub-agent that emits its
-progress as cursor-paged event batches. Poll
-`mcp__outsystems__mentor_get_run {runId, cursor}` **immediately** after
-`mentor_start`, and **again as soon as the cursor advances** — don't sit idle
-while events are still arriving. When the cursor is drained but the run is NOT
-terminal, wait and poll again at the pace the main `outsystems` skill sets (at least ~30 s
-between Mentor polls, as a background wait, or through the `outsystems:status-watcher`
-agent on Claude Code), until the run is terminal. **On the session surface (`mentor_prompt`), heartbeat-only events do not count as
-the cursor advancing**: `mentor_get_run` streams `reasoning` heartbeats (`text: null`) every few
-seconds whether the turn is working or stuck, so there the cursor never drains — wait
-at least ~30 s between polls regardless of the cursor. The run status is the clock: never wait a fixed long
+A Mentor prompt launches a long-running server-side sub-agent. Poll
+`mcp__outsystems__mentor_get_run` (paging per its description) right after you start
+the run, and while it is NOT terminal wait and poll again at the pace the main
+`outsystems` skill sets (at least ~30 s between Mentor polls, as a background wait, or
+through the `outsystems:status-watcher` agent on Claude Code), until the run is terminal.
+Heartbeat events arrive every few seconds whether the turn is working or stuck, so they
+are not progress: keep that pace regardless. The run status is the clock: never wait a fixed long
 time (80–230 s background sleeps leave the agent idle after most runs have
 already finished). Wait the way the main `outsystems` skill says (a background wait, then end
 the turn), not with a foreground loop.
-**While the cursor is drained, respect the `pollAfterMs` / `pollIntervalMs` the
-response returns as a floor, never below ~30 s**, and fire **one wait, then one poll**. Each poll is a model
+**Respect any poll interval the response suggests as a floor, never below ~30 s**,
+and fire **one wait, then one poll**. Each poll is a model
 call that re-reads the conversation, so a 1 s loop burns calls without finishing
 the run faster. Between publish-status checks, wait 5–15 s. **Call `mcp__plan__update_plan` to advance the detailed plan from each terminal
 result**: flip a turn's items to `in_progress` when you send its prompt. A
-`succeeded` run doesn't make them `done`: one with `attemptedChange: false` only
+`succeeded` run doesn't make them `done`: one that attempted no change only
 wrote a plan. Mark them `done` once the behaviour is verifiable in the OML or the
 live app (the rules above), and `failed` with the reason when the run failed, so
 the Plan canvas follows mentor's real progress. Declare the detailed plan up front (once you know the scope), then
 update it on every batch.
 
 **On the session surface, poll edit runs for the outcome only — skip the events.**
-(Not a `Publish` prompt: page its events from `cursor: 0`, advancing `nextCursor`, to
-catch `publishAccepted` — the only place its `publicationKey` for `publish_status`
-arrives — or `publishFailed`.) Its
-events are heartbeats and token-sized text chunks in envelopes ~20× their size,
-and `status` plus the terminal `result` (`attemptedChange`, `changeApplied`,
-`validation {errorCount, firstMessages}`, `error`) cover the whole run whatever
-you have read. So poll `mentor_get_run {sessionId, runId, cursor: 999999999}`:
-the server clamps the cursor and returns `events: []` in ~200 bytes. Read only
-`status`, `result` and `error`, and advance the plan from the result. One
-exception: once per conversation, re-read its first terminal run from `cursor: 0` to keep
-the `conversationId` (`mentor_conversations` in the Handoff contract). Otherwise read
-events only when the run `failed`, when `errorCount > 0`, or when a run still `working`
-after ~8 min might be looping (the same validation or flow error repeated within the one page of events you read). Then read one page from `nextCursor − 100` (about one 16 KB page), not a full
-re-drain from 0. If the far cursor is rejected, poll with the last `nextCursor`
-you got back instead. Read the result on the first terminal poll and poll at least
-every 60 s: a finished run can be purged within minutes (`mentor_get_run` then
-says `not_found`), and `mentor_close_session` drops the events at once. `changeApplied: true` doesn't mean the change is clean, so check
-`errorCount` too.
+(Not a `Publish` prompt: read its events, as the tool's description says, to catch the
+publish acceptance — the only place its publication key for `publish_status`
+arrives — or the publish failure.) Its events are heartbeats and token-sized text
+chunks in envelopes ~20× their size, and the run's status plus its terminal result
+(whether a change was attempted and applied, the validation counts, the error)
+cover the whole run whatever you have read. So poll with a cursor far past the end
+(`999999999`): the server clamps it and returns no events, about 200 bytes, which the
+tool's description doesn't mention. If it rejects the far cursor, pass the last
+`nextCursor` instead. Read only the status, result and error, and advance the plan
+from the result. One exception: once per conversation, re-read
+its first terminal run from `cursor: 0` to keep the conversation id (`mentor_conversations`
+in the Handoff contract). Otherwise read events only when the run failed, when it
+reports validation errors, or when a run still `working` after ~8 min might be
+looping (the same validation or flow error repeated). Then read one page from
+`nextCursor − 100` (about one 16 KB page), not a full re-drain. A poll with no cursor
+won't replay what the far cursor skipped, so after far-cursor polling always re-read
+with an explicit cursor, never by omitting it. Read the result on the first terminal poll and poll
+at least every 60 s: a finished run can be purged within minutes (`mentor_get_run`
+then says `not_found`), and `mentor_close_session` drops the events at once. A change
+that applied isn't necessarily clean, so check the validation errors too.
 
 **Time every Mentor run, on every build from an extracted spec collection.** That
 is a build whose brief names a Mentor log, or whose input carries an `extraction_id`;
@@ -1291,7 +1285,7 @@ read the clock with `date -u +%s`. Read it again at the first poll that shows a
 terminal status. (`mentor_start_session`, `mentor_create_asset` and `mentor_load_asset`
 start no run: they open the session and pick the app, so they get no line.) Then
 append one line to the build's Mentor log:
-`<runId> <seconds between the two readings>`. One line per run you started, whatever
+`<run id> <seconds between the two readings>`. One line per run you started, whatever
 its final status. A `Publish` sent as a prompt is a run. `publish_start` and
 `mentor_publish` start a publish, never a Mentor run. A run you could not time still
 gets its line, with `-` for the seconds, never an estimate. The time is wall clock, so
@@ -1344,11 +1338,10 @@ commits **nothing**, and a cancel against an already-succeeded run is a **no-op*
 re-poll the `runId` after any cancel and read its real terminal status rather
 than assuming it wedged.
 
-**Copy `mentor_session_token` verbatim — never retype it.** It's a JWT; one
-mistyped character makes `publish_start` fail with `mentor_session_token
-rejected: signature_invalid`, which reads like an expiry or permissions problem
-and sends you debugging the wrong thing. Paste the exact string from
-`mentor_get_run.result`. And **after a cancel, resume with your last SUCCESSFUL
+**Copy the session token verbatim — never retype it.** It's a JWT; one
+mistyped character makes `publish_start` fail with `signature_invalid`, which
+reads like an expiry or permissions problem and sends you debugging the wrong
+thing. Paste the exact string from the run's terminal result. And **after a cancel, resume with your last SUCCESSFUL
 token**, not the one in the cancel payload — the cancel-payload token is
 rejected, while the pre-cancel session token still resumes fine.
 
@@ -1364,13 +1357,13 @@ a written-out transcript of what you would do, as your message text. Emitting
 tool-call markup as prose performs no action and is always a mistake.
 
 **Resuming an in-flight run (a turn that ended early).** If you're handed a
-`RESUME — do not start over` prompt carrying an in-flight `runId`: do **NOT**
+`RESUME — do not start over` prompt carrying an in-flight run id: do **NOT**
 call `mentor_start` again or rebuild anything — pick the run up where it left
-off. Poll `mcp__outsystems__mentor_get_run {runId, cursor}` for that exact
-`runId` until terminal (it may already be terminal — then go straight to
-publish), then run the publish flow (steps 3–5 above) and `show_app`, all in this
-one turn. The run lives server-side, so this works even if you don't recall the
-earlier context — the `runId` in the prompt is authoritative.
+off. Poll `mcp__outsystems__mentor_get_run` for that exact run until terminal (it
+may already be terminal — then go straight to publish), then run the publish flow
+(steps 3–5 above) and `show_app`, all in this one turn. The run lives server-side,
+so this works even if you don't recall the earlier context — the run id in the
+prompt is authoritative.
 
 ## Report OutSystems agent-experience friction (`submit_feedback`)
 
@@ -1583,7 +1576,7 @@ still needs attention. Emit it LAST:
 
 - `app_url` / `app_key` let the orchestrator hand the running app to the reviewer
   and tester. **`revision` is the app revision AFTER your last successful publish**
-  — read it with `mcp__outsystems__app_info { app: "<app_key>" }` once the final
+  — read it with `mcp__outsystems__app_info` on the app once the final
   `publish_status` reports `Finished`, and report that integer. You are the only
   role that can see it (the reporter has no tenant tools), and the report's
   filename and meta table are both keyed on it, so a missing `revision` costs the
@@ -1607,21 +1600,20 @@ still needs attention. Emit it LAST:
 - **`mentor_conversations` lists every distinct `conversation_id` + `app_key` pair from
   this delegation.** A session holds several conversations (each `fresh_context` chunk
   starts one), and a run that touched two apps gives two pairs. `conversation_id` is the
-  `conversationId` on that run's `mentor_get_run` events; `app_key` comes from
-  `publishAccepted`, `result.assetFacts` or the `assetRefs` you passed. Polling skips
-  events, so on the **first terminal poll** of a conversation's first run (a finished run
-  can be purged within minutes), re-read that run once with `cursor: 0` (plus
-  `details: true` on the run-based surface, which returns `events: []` without it, per
-  the build playbook's run-based polling notes) and take the first event carrying
-  `conversationId`: one page, once per conversation, not per run. A `Publish` prompt's
-  page already has it. Use `[]` when no event carried a `conversationId`, never a guess.
+  conversation id on that run's `mentor_get_run` events; `app_key` is the app the run
+  published or referenced. Polling skips events, so on the **first terminal poll** of a
+  conversation's first run (a finished run can be purged within minutes), re-read that
+  run's events once from the start (per the tool's description; on the run-based surface
+  events come back only when you ask for details) and take the first event carrying the
+  conversation id: one page, once per conversation, not per run. A `Publish` prompt's
+  page already has it. Use `[]` when no event carried a conversation id, never a guess.
 - **Link each pair as soon as you have it, when you have an `extraction_id`**: the one
   your brief carries (`/workflow-legacy-app` passes it), or, when the brief has none but
   you are building from an extracted spec collection, the top-level `extraction_id` in
   its `manifest.json`, copied verbatim. No id in the brief and none in a manifest: don't
   call it, and never derive one. On that same first
-  terminal poll, call `modernize_generation_link {extraction_id, conversation_id,
-  app_key}`, then carry on building: it only writes a log line, and an abandoned build is
+  terminal poll, call `modernize_generation_link` with the extraction id and that pair,
+  then carry on building: it only writes a log line, and an abandoned build is
   then still traced. Best effort: retry once only on `service_unavailable`, never on a
   timeout or a named refusal such as `bad_id`, since each call writes a line. Record the
   outcome on the entry as `link`: `ok`, `error: <code>` (a timeout is `error: timeout`), or
@@ -1644,7 +1636,7 @@ still needs attention. Emit it LAST:
   `app`, `app_key` (`null` when not built), `kind` (`app`, `mobile app`,
   `workflow`, `AI agent`, `library`), `built`, `references` (the apps it depends
   on), `build_references` and `refs`. For a built app, call
-  `mcp__outsystems__app_refs { key: "<app_key>" }` after your last publish: put
+  `mcp__outsystems__app_refs` on it after your last publish: put
   the producer apps it returns in `references`, and its `source` and
   `indexedKinds` in `refs`, as returned, not what the plan intended. Then set
   `refs.coverage`:
