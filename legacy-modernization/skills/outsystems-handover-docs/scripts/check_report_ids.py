@@ -43,9 +43,11 @@ Usage:
 `--business-spec` adds the ids the extractor's Business Spec numbers in its
 section 5 table but `requirements.json` doesn't carry (some stacks number their
 rules only there); they are spec ids like any other and need the same rows. That
-table is numbered `REQ-00001` upward in a `Req ID` column and cites each spec id
-in its `Source id` column, which is the id read; a Business Spec from an older
-extraction heads it `ID` and the first cell is the id. For
+table starts `| Req ID | Type | Source id | Description |` (the columns may come
+in another order), is numbered `REQ-00001` upward in Req ID and cites each spec
+id in Source id, which is the id read: each Source id cell is a single spec id
+(`REQ-233`, `RULE-047`, `NFR-001`). A Business Spec from an older extraction
+heads it `ID` and the first cell is the id. For
 an application split into business domains, pass the overview
 (`<Customer>-Business-Spec.md`, whose section 5 and `Requirements to confirm`
 table list every requirement) and each `domains/*/<...>-Business-Spec.md`. An overview
@@ -367,8 +369,12 @@ def is_spec_token(text: str) -> bool:
     return bool(SPEC_TOKEN.match(text)) and re.search(r"[0-9]", text) is not None
 
 
-def to_confirm_rows(lines: List[str], body_rows: Dict[int, int]) -> List[Row]:
-    """Table body rows under a `Requirements to confirm` heading (any level), up to the next heading at or above it."""
+def to_confirm_rows(lines: List[str], body_rows: Dict[int, int],
+                    headers: Optional[Dict[int, List[str]]] = None) -> List[Row]:
+    """Table body rows under a `Requirements to confirm` heading (any level), up to the next heading at or above it.
+
+    With `headers`, each row's id cell is chosen as `section_rows` chooses it.
+    """
     rows = []  # type: List[Row]
     level = 0  # the level of the open heading, 0 when none is open
     for no, line in enumerate(lines, 1):
@@ -381,7 +387,10 @@ def to_confirm_rows(lines: List[str], body_rows: Dict[int, int]) -> List[Row]:
             level = len(h.group(1)) if title.startswith("requirements to confirm") else 0
         elif level and no in body_rows:
             row_cells = cells(line)
-            rows.append(Row(no, [], False, body_rows[no], row_cells))
+            row = Row(no, [], False, body_rows[no], row_cells)
+            row.id_index = id_column((headers or {}).get(body_rows[no], []))
+            row.first = row_cells[row.id_index] if row.id_index < len(row_cells) else ""
+            rows.append(row)
     return rows
 
 
@@ -398,19 +407,17 @@ def requirement_tables(lines: List[str], body_rows: Dict[int, int]) -> Set[int]:
 
 
 def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Optional[List[str]]:
-    """The spec ids an extractor Business Spec's requirement table rows name, in order.
+    """The spec ids an extractor Business Spec's requirement tables name, in order (the shape is in the module
+    docstring).
 
-    A current Business Spec numbers its rows in a `| Req ID | Type | Source id | Description |` table
-    (`REQ-00001` upward) and cites each spec id (`REQ-233`, `RULE-047`, `NFR-001`) in its `Source id`
-    cell, which is the id read here; an older one heads the table `| ID | ...` and the first cell is the
-    id. Those tables are section 5's and, on a split application's overview, the `Requirements to
-    confirm` one that lists the requirements no domain can claim yet. None for a split application's
-    overview (`split`: domain specs were passed too) with no such table under a requirements heading or
-    with a Domains column: one written before the extractor added those tables numbers nothing (another
-    ID table, a glossary say, doesn't change that), and its domain specs carry the ids. ValueError when
-    the file isn't one: a Business Brief (it would turn the reporter's own ids into spec ids), a file
-    outside the spec collection, or any other file with neither table; and when a table numbered by Req
-    ID has no Source id column or a row whose Source id cell names no spec id.
+    The tables read are section 5's and, on a split application's overview, the `Requirements to confirm`
+    one that lists the requirements no domain can claim yet. None for a split application's overview
+    (`split`: domain specs were passed too) with no such table under a requirements heading or with a
+    Domains column: one written before the extractor added those tables numbers nothing (another ID table,
+    a glossary say, doesn't change that), and its domain specs carry the ids. ValueError when the file
+    isn't one: a Business Brief (it would turn the reporter's own ids into spec ids), a file outside the
+    spec collection, or any other file with neither table; and when a table numbered by Req ID has no
+    Source id column, or has rows whose Source id cell is not a single spec id (all of them are named).
     """
     home = requirements.resolve().parent
     where = path.resolve().parent
@@ -426,8 +433,9 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
     numbered = {table for table, header in headers.items() if column(header, "req id") is not None}
     id_tables = numbered | {table for table, header in headers.items()
                             if header and re.sub(r"[`*_]", "", header[0]).strip() == "id"}
-    rows = [row for row in (section_rows(lines, "5", body_rows) or []) + to_confirm_rows(lines, body_rows)
-            if row.table in id_tables]
+    # `id_column` chooses each row's id cell (`row.first`), as it does for the report's own section 5.
+    rows = [row for row in (section_rows(lines, "5", body_rows, headers) or [])
+            + to_confirm_rows(lines, body_rows, headers) if row.table in id_tables]
     headed = {row.table for row in (section_rows(lines, "5", separators) or []) + to_confirm_rows(lines, separators)}
     for table in sorted(numbered & ({row.table for row in rows} | headed)):
         if column(headers[table], "source id") is None:
@@ -454,19 +462,19 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
         advice = "; pass each domains/*/ Business Spec" if overview else ""
         raise ValueError("{}: has no section-5 or Requirements to confirm table headed ID or numbered by Req "
                          "ID, so it numbers no requirements{}".format(path.name, advice))
-    ids = []  # type: List[str]
+    ids, bad = [], []  # type: List[str], List[str]
     for row in rows:
-        if row.table not in numbered:
-            if is_spec_token(visible(row.first)):
-                ids.append(visible(row.first))
-            continue
-        source = row.cell(column(headers[row.table], "source id"))
-        if not is_spec_token(source):
-            raise ValueError("{}:{} ({}): the Source id cell {} names no spec id; every row numbered by Req ID "
-                             "cites the requirement's id (REQ-233, RULE-047, NFR-001) there".format(
-                                 path.name, row.line_no, row.cell(column(headers[row.table], "req id")) or "?",
-                                 repr(source) if source else "is empty"))
-        ids.append(source)
+        # The missing-column check above means a numbered row's id cell is its Source id.
+        cited = visible(row.first)
+        if is_spec_token(cited):
+            ids.append(cited)
+        elif row.table in numbered:
+            bad.append("{}:{} ({}): the Source id cell {!r} is not a single spec id".format(
+                path.name, row.line_no, row.cell(column(headers[row.table], "req id")) or "?", cited))
+    if bad:
+        # Every bad row at once, so one run names them all.
+        raise ValueError("{}; every row numbered by Req ID cites one spec id (one token such as REQ-233, RULE-047 "
+                         "or NFR-001) in its Source id cell".format("; ".join(bad)))
     return list(dict.fromkeys(ids))
 
 
