@@ -66,9 +66,10 @@ link and finish steps below are skipped.
 3. Decide where run artifacts go — the user's project or a path they name. There is no
    Files tab: **print absolute paths**.
 4. **Note when the generation starts, and start the run's Mentor log, once per run.**
-   Only for a run whose `extraction_id` is pinned and whose app has a
-   `conversation_id` (the same two conditions as the finish call's **Skip** rule): a run
-   without either records no finish, so it keeps no log and skips this step.
+   Only for a run whose `extraction_id` is pinned: a run without one will not record a
+   finish (see the **Skip** rule in "Record that the generation finished"; its second
+   condition, the app's `conversation_id`, is only known at the end, so it is checked
+   there, not here), so it keeps no log and skips this step.
    **First look for a log to carry on, before you read the clock**: an unfinished
    `mentor-runs.log` of this spec, in the artifacts folder or named by a
    `mentor-runs.path` there, as "The Mentor log" below defines it. Found one: keep it
