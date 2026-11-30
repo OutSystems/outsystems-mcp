@@ -43,11 +43,16 @@ Usage:
 `--business-spec` adds the ids the extractor's Business Spec numbers in its
 section 5 table but `requirements.json` doesn't carry (some stacks number their
 rules only there); they are spec ids like any other and need the same rows. That
-table starts `| Req ID | Type | Source id | Description |` (the columns may come
-in another order), is numbered `REQ-00001` upward in Req ID and cites each spec
-id in Source id, which is the id read: each Source id cell is a single spec id
-(`REQ-233`, `RULE-047`, `NFR-001`). A Business Spec from an older extraction
-heads it `ID` and the first cell is the id. For
+table starts `| Req ID | Type | Description |` (the columns may come in another
+order) and is numbered `REQ-00001` upward in Req ID; each Req ID is the
+`req_number` of a `requirements.json` entry, whose `id` is the spec id read: the
+`requirements.json` beside that Business Spec (a domain spec's own, under
+`domains/`). A domain spec shows the overview's numbers for its requirements, an
+ascending subset that need not start at `REQ-00001`, and its `requirements.json`
+carries the same. A Business Spec from an earlier extraction cites the spec id in a
+`Source id` column instead, which is then the id read: each Source id cell is a
+single spec id (`REQ-233`, `RULE-047`, `NFR-001`). An older one still heads the
+table `ID` and the first cell is the id. For
 an application split into business domains, pass the overview
 (`<Customer>-Business-Spec.md`, whose section 5 and `Requirements to confirm`
 table list every requirement) and each `domains/*/<...>-Business-Spec.md`. An overview
@@ -406,6 +411,34 @@ def requirement_tables(lines: List[str], body_rows: Dict[int, int]) -> Set[int]:
     return found
 
 
+def numbered_spec_ids(requirements_path: Path, spec_name: str) -> Dict[str, str]:
+    """Each `req_number` (`REQ-00001`) in a `requirements.json` -> its entry's spec id.
+
+    ValueError, with a readable reason naming the Business Spec `spec_name`, when the file is missing,
+    can't be used, numbers no entry, or gives one number to two different ids: a Business Spec numbered by
+    Req ID alone names its spec ids only through it, so an ambiguous number fails rather than picking one.
+    """
+    if not requirements_path.is_file():
+        raise ValueError("{}: its requirements table shows the Req ID only, and there is no {} beside it to "
+                         "say which spec id each one is".format(spec_name, requirements_path.name))
+    spec_ids(requirements_path)  # the same readable failures as the spec's own requirements.json
+    data = json.loads(read(requirements_path))
+    rows = data if isinstance(data, list) else data.get("requirements") or [
+        r for tier in data.get("by_tier", {}).values() for r in tier]
+    numbers = {}  # type: Dict[str, str]
+    for row in rows:
+        number = row.get("req_number")
+        if isinstance(number, str) and number.strip():
+            if numbers.setdefault(number.strip(), row["id"]) != row["id"]:
+                raise ValueError("{}: the {} beside it gives the Req ID {} to both {} and {}, so it can't say which "
+                                 "spec id that row is".format(spec_name, requirements_path.name, number.strip(),
+                                                              numbers[number.strip()], row["id"]))
+    if not numbers:
+        raise ValueError("{}: its requirements table shows the Req ID only, and no entry of the {} beside it has "
+                         "a `req_number`, so no Req ID names a spec id".format(spec_name, requirements_path.name))
+    return numbers
+
+
 def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Optional[List[str]]:
     """The spec ids an extractor Business Spec's requirement tables name, in order (the shape is in the module
     docstring).
@@ -416,8 +449,9 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
     Domains column: one written before the extractor added those tables numbers nothing (another ID table,
     a glossary say, doesn't change that), and its domain specs carry the ids. ValueError when the file
     isn't one: a Business Brief (it would turn the reporter's own ids into spec ids), a file outside the
-    spec collection, or any other file with neither table; and when a table numbered by Req ID has no
-    Source id column, or has rows whose Source id cell is not a single spec id (all of them are named).
+    spec collection, or any other file with neither table; and when a table numbered by Req ID has rows
+    whose Source id cell is not a single spec id, or, with no Source id column, rows whose Req ID the
+    `requirements.json` beside it doesn't number (all of them are named).
     """
     home = requirements.resolve().parent
     where = path.resolve().parent
@@ -437,11 +471,12 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
     rows = [row for row in (section_rows(lines, "5", body_rows, headers) or [])
             + to_confirm_rows(lines, body_rows, headers) if row.table in id_tables]
     headed = {row.table for row in (section_rows(lines, "5", separators) or []) + to_confirm_rows(lines, separators)}
-    for table in sorted(numbered & ({row.table for row in rows} | headed)):
-        if column(headers[table], "source id") is None:
-            raise ValueError("{}: its requirements table is numbered by Req ID but has no Source id column, so "
-                             "it names no spec id; it starts `| Req ID | Type | Source id | Description |`".format(
-                                 path.name))
+    # A current table shows the Req ID only; its spec ids are the requirements.json entries it numbers.
+    no_source = {table for table in numbered & {row.table for row in rows}
+                 if column(headers[table], "source id") is None}
+    by_number = {}  # type: Dict[str, str]
+    if no_source:
+        by_number = numbered_spec_ids(requirements if where == home else where / "requirements.json", path.name)
     if not rows and id_tables & headed:
         # A header-only requirements table under the right heading: nothing left to confirm, so zero ids.
         return []
@@ -464,7 +499,15 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
                          "ID, so it numbers no requirements{}".format(path.name, advice))
     ids, bad = [], []  # type: List[str], List[str]
     for row in rows:
-        # The missing-column check above means a numbered row's id cell is its Source id.
+        if row.table in no_source:
+            number = row.cell(column(headers[row.table], "req id"))
+            if number in by_number:
+                ids.append(by_number[number])
+            else:
+                bad.append("{}:{}: the Req ID {!r} is no `req_number` in the requirements.json beside it".format(
+                    path.name, row.line_no, number))
+            continue
+        # A numbered row with a Source id column cites the spec id there (`id_column`).
         cited = visible(row.first)
         if is_spec_token(cited):
             ids.append(cited)
@@ -473,8 +516,9 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
                 path.name, row.line_no, row.cell(column(headers[row.table], "req id")) or "?", cited))
     if bad:
         # Every bad row at once, so one run names them all.
-        raise ValueError("{}; every row numbered by Req ID cites one spec id (one token such as REQ-233, RULE-047 "
-                         "or NFR-001) in its Source id cell".format("; ".join(bad)))
+        raise ValueError("{}; every row numbered by Req ID names one spec id: the requirements.json entry whose "
+                         "`req_number` it is, or one token such as REQ-233, RULE-047 or NFR-001 in its Source id "
+                         "cell".format("; ".join(bad)))
     return list(dict.fromkeys(ids))
 
 
