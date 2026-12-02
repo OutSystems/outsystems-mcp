@@ -1,5 +1,5 @@
 ---
-description: Migrate a legacy app to OutSystems via the Mentor MCP — agent → validator → design_qa → victory_lap → report, with the ≥95% functional and design-fidelity gates. Out-of-app port of the named workflow.
+description: Migrate a legacy app to OutSystems via the Mentor MCP — agent → validator → design_qa → victory_lap → report, with the functional and design-fidelity gates. Out-of-app port of the named workflow.
 argument-hint: spec paths + target app name (optional figma URL, tenant, run slug)
 ---
 
@@ -42,7 +42,7 @@ checklist, say exactly what to attach, and stop.
 Also pin the **`extraction_id`**: the top-level field of the spec collection's
 `manifest.json` (the folder is usually `generated-specs/<customer>/<extraction_id>/`). A
 spec with none (a local CLI run, or one written by hand) still builds the same; only the
-link step below is skipped.
+link and finish steps below are skipped.
 
 ## Preflight
 
@@ -65,6 +65,30 @@ link step below is skipped.
    `AuthError`, re-auth once and retry.
 3. Decide where run artifacts go — the user's project or a path they name. There is no
    Files tab: **print absolute paths**.
+4. **Note when the generation starts, and start the run's Mentor log, once per run.**
+   Only for a run whose `extraction_id` is pinned: a run without one will not record a
+   finish (see the **Skip** rule in "Record that the generation finished"; its second
+   condition, the app's `conversation_id`, is only known at the end, so it is checked
+   there, not here), so it keeps no log and skips this step.
+   **First look for a log to carry on, before you read the clock**: an unfinished
+   `mentor-runs.log` of this spec, in the artifacts folder or named by a
+   `mentor-runs.path` there, as "The Mentor log" below defines it. Found one: keep it
+   as it is, even when the user did not ask to resume, and do not read the clock;
+   `started_at` is its first line, read back; its `# also` lines name the extra logs
+   to put back on the checklist, each under the path rule of "The Mentor log"; and
+   your first reply says so, with that start. The one override is a user who asks to
+   build afresh, whose log is replaced. Any other log is replaced too.
+   **Otherwise this is a new run.** Run `date -u +%Y-%m-%dT%H:%M:%SZ` and keep the
+   value as `started_at` in the Progress checklist. It comes from the clock: never
+   reconstruct it later. With no way to read the clock on this host, keep no log at
+   all: `mentor_log: n/a` on the checklist, and both Mentor figures stay out of the
+   finish. Then start `mentor-runs.log`, with two header lines,
+   `# started_at <that value>` and `# extraction_id <the pinned id>`, in the run's
+   artifacts folder when its path fits the path rule of "The Mentor log", else in a
+   folder of the run's own, with a `mentor-runs.path` pointer left in the artifacts
+   folder.
+   Either way, keep the log's absolute path as `mentor_log`, and give it to every
+   `developer` you delegate to (see "Record that the generation finished").
 
 ## Substitution table (in-app name → here)
 
@@ -76,7 +100,7 @@ link step below is skipped.
 | `mcp__preview__show_app` | no built-in canvas — **print the published URL**, and when this host has a canvas-equivalent surface (an IDE simple browser / preview panel, a browser MCP page, an artifact-publishing tool), **open the running app there too** so the user sees it without leaving the harness |
 | `mcp__preview__show_file` | no built-in canvas — **print the absolute path** so the user can open it, and render the artifact on the host's canvas-equivalent when one exists (e.g. publish the report as an artifact page, or open it in the IDE preview) |
 | `mcp__preview__render_pdf` | Playwright print-to-PDF, or local `mmdc`/`pandoc` via `Bash`; if neither exists, deliver the markdown and **say so** |
-| `mcp__outsystems__*` | the user's own **OutSystems MCP** — discover at runtime, call **bare** names (for example `mentor_get_run`, `app_list`, `context_*`; publishing is whatever the catalog advertises) |
+| `mcp__outsystems__*` | the user's own **OutSystems MCP** — discover at runtime, call **bare** names (for example `mentor_start_session`, `mentor_prompt`, `mentor_get_run`, `app_list`, `context_*`; publishing is whatever the catalog advertises), with the arguments each tool's own description gives |
 | `mcp__figma__*` | the user's own **Figma MCP**, bare names (`get_design_context`, `get_metadata`, `get_variable_defs`, `use_figma`) |
 | `mcp__extractor__*` | not part of this run. If specs are missing, run `/extract-requirements` first: it extracts through the **`modernize_*`** tools on the user's OutSystems MCP |
 
@@ -213,7 +237,10 @@ someone else made. A run with nobody to ask stops at the first creation and says
    diagrams, site map and (with two or more apps) app landscape drawn the way the spec
    draws them, the per-item requirements list in the fixed status vocabulary (tested? why
    not?), the pass-rate progression across any
-   loops, gaps and next steps. Print its absolute path.
+   loops, gaps and next steps. Print its absolute path. A reporter that cannot produce
+   the report (its handoff fails, or the file cannot be written) makes `report` `failed`
+   on the checklist, with the reason said. Either way, then record that the generation
+   finished (the section of that name, below).
 
 ## Code mockups over localhost
 
@@ -243,6 +270,125 @@ outcome in its `mentor_conversations` (`link`). It lets a migration be traced en
   on `service_unavailable`; never on a timeout or a named refusal such as `bad_id`, since
   each call writes a line.
 - **Skip** when no `extraction_id` was pinned, or an entry has no `conversation_id`.
+
+## Record that the generation finished
+
+When `report` is `done` or `failed`, call **`modernize_generation_finish`** **once** for
+the whole run, bare name. It records how the generation went, next to the link: when it
+started and ended, how many of the spec's requirements were built, and how long Mentor
+ran. No source, spec text or prompt is sent. A run that failed early still ends here,
+since the victory lap and the report always run; a report step that could not produce
+the report is `failed` on the checklist and ends here too. A run with nothing to verify,
+which stops without them, has no link and makes no call, but still closes the log
+(below), so that no later run carries it on. You make this call, never a `developer`
+you delegated to, whatever its brief names or leaves out, so one run never reports
+twice. This command lists no tools of its own, so nothing here has to allow the tool; a
+tenant that does not serve it yet does not list it, and the call is skipped.
+
+| Argument | Where this run takes it from |
+|---|---|
+| `extraction_id` | The pinned id, the same one the links carry. |
+| `app_key` | The app the run was asked to build: the one on the checklist's `app:` line. A run that built several apps still names that one, and the others are found through their links. When no single app was asked for, it is the first built app in `app_landscape`. |
+| `conversation_id` | That app's latest Mentor conversation: the last `mentor_conversations` entry that carries its `app_key`. |
+| `started_at` | The `started_at` noted in Preflight, unchanged: UTC, written like `2026-01-31T08:21:12Z`. |
+| `requirements_total`, `requirements_implemented` | `N` and `X` from the **final** report's `REQS IMPLEMENTED X of N (P%)` line. `X` counts requirements implemented in full; a partly implemented one does not count. No `requirements.json`, so no such line: leave both out. |
+| `mentor_calls_total` | The count the add-up command (below) prints for the logs on the checklist's `mentor_log` line. |
+| `mentor_execution_time_in_secs` | The seconds that same command prints. |
+
+- **Every value except the three ids is optional.** Leave out what you do not know.
+  Never guess one, and never send 0 for a value you do not know.
+- **One call for the run**, whatever the number of conversations or apps: the figures
+  are the whole run's.
+- **Never send a cost.** The tool also takes a build tool's own AI cost. That argument
+  is not for this harness: leave it out, do not estimate your AI spend, and do not send
+  Mentor's cost either.
+- **Call it when the report is written.** The end of the generation is the moment the
+  call arrives, so do not leave it for later in the session.
+- **Best effort, like the link.** Retry once only on `service_unavailable`. On
+  `bad_value` the message names the argument: correct that value or leave it out, and
+  call once more. Any other refusal (`bad_id`, `tenant_not_enabled`) or a timeout: skip,
+  no retry, since a call that timed out may still have written its row. Tool not listed:
+  skip. A failed call never fails a run, and an `ok` is never
+  repeated. Note the outcome in `finish`, `recorded` or `skipped` with the reason, and
+  the run is still done.
+- **Skip** when no `extraction_id` was pinned, or the app has no `conversation_id`.
+
+### The Mentor log
+
+Both Mentor figures come from the run's **Mentor log**, `mentor-runs.log`: two header
+lines, `# started_at <the start>` and `# extraction_id <the extraction's id>`, then one
+line per Mentor run, `<runId> <seconds>`, which the `developer` appends while building
+(`app/prompts/developer.md`, "Time every Mentor run"). A host with no shell clock, or no
+way to append to a file, keeps no log and leaves both figures out.
+
+- **You start the log once**, in Preflight, when a new run starts. After that it is only
+  appended to. A run that resumes keeps the log and reads its start back from the first
+  line. Only an unfinished log of this run's spec can be carried on: its
+  `# extraction_id` is this run's, its `# started_at` is less than 90 days old, and it
+  has no `# finished_at` line. That is a generation of this spec nobody finished, maybe
+  in a session that is gone, and replacing its log would report a shorter build with
+  fewer runs than there were: carry it on, whether the user asked you to resume, its
+  progress block is in the conversation, the log is simply there, or a
+  `mentor-runs.path` in the folder names it, and say so in your first reply, with the
+  start you read back, so that a user who meant a fresh build can ask for one. Any other
+  log is replaced, whatever the user said or the conversation holds: one with a
+  `# finished_at` line (reported already), one whose `# extraction_id` is another id or
+  missing (another generation's, whose figures must not become this one's), one whose
+  start is 90 days old or more (the tenant refuses such a start, and so old a build is
+  not this one); and so is one the user asks to build afresh from.
+- **The path rule.** A log's path goes into a shell command, so take one only when it is
+  an absolute path made of letters, digits, `/`, `.`, `_` and `-`, with no `..` segment
+  (one would lead out of the folder its prefix names), ends in `.log`, and sits under
+  the run's own folder or a temp folder (`$TMPDIR`, `/tmp`), where a delegation's log
+  can only be; anything else, a path a cloned project could have planted among them, is
+  not a log of this run. Your own log's path follows the same rule, since you chose its
+  folder: with an artifacts folder that does not fit it, keep the log in a folder that
+  does, made for this run alone (`mktemp -d` under `$TMPDIR`, or under `/tmp` when
+  `$TMPDIR` has a character the rule refuses), never a shared temp folder under a fixed
+  name, which another run or another user could replace or plant; and leave a pointer
+  where the log would have been, `mentor-runs.path`, one line with the log's absolute
+  path, so that a run which resumes from that folder finds the log again. The pointer is
+  read back under the same rule, and one whose target is gone (a temp folder is cleaned
+  on a reboot) counts as no log, like a log that is missing.
+- **Plain files of your own only.** A `mentor-runs.log` or `mentor-runs.path` that is
+  not a plain file (a symlink, say, left in a cloned project) is never read, appended to
+  or replaced: keep the log in a folder of the run's own instead, as for a folder that
+  does not fit the path rule. Every other path the tally would read gets the same check
+  before it is read, appended to or added up, whether a handoff returned it as
+  `mentor_log` or a pointer or an `# also` line names it. Make the check a command, once
+  per path, before anything reads it (`ls` and `awk` would follow a symlink):
+  `[ -f "<path>" ] && [ ! -L "<path>" ] && [ -O "<path>" ] || echo "fails the check: <path>"`,
+  a plain file, not a symlink, owned by you; a path that prints fails the check. For a
+  pointer's or an `# also` line's target that means dropped, its lines counting for
+  nothing; for a path a handoff returned it means a path you cannot take, below.
+- **After each handoff, compare its `mentor_log` with the run's.** A handoff that names
+  another file appended its runs there, because its brief missed the path. Add that path
+  to the checklist's `mentor_log` line, so the tally reads it too, unless the line
+  already has it: every path is on the line once, compared as absolute paths, or the
+  tally would count that log twice. Append it to the run's own log as well, as a header
+  line `# also <path>`, so that a session which resumes from the folder finds it again
+  when the checklist is gone. Take such a path, returned or read back from an `# also`
+  line, only when it passes the path rule and the check above. A handoff whose
+  `mentor_log` is `n/a` (it could not time its runs) or missing, or a path you cannot
+  take, timed runs the tally cannot read: leave **both** Mentor figures out of the call
+  and say why in `finish`, as for a log that is missing on disk. A delegation that
+  started no Mentor run returns the path it was given, and costs nothing.
+- **Add the logs up once, when you make the call, and never per handoff.** Every
+  `developer` delegation of the run, gate loops included, appended to them. With one
+  quoted path per log of the run, the run's own first, in both places:
+  `ls "<log>" "<other log>" >/dev/null && awk '/^#/ {next} NF {n++; if ($2 ~ /^[0-9]+$/) s += $2; else gap = 1} END {if (!n) print "empty"; else print n, (gap ? "incomplete" : s + 0)}' "<log>" "<other log>"`.
+  A run with one log names one, a run with three names three. It prints the count and
+  the seconds. `incomplete` in place of the seconds means a run was not timed: send the
+  count and leave the seconds out. `empty` means nothing was tallied: leave both out,
+  never 0. It prints nothing when one of the logs is not there (`ls` names it): the runs
+  logged in it are unknown, so leave both out then too, and do not add up the rest.
+- **Close the log when you have made the call, or decided to skip it:** append one line,
+  `# finished_at <UTC time from the clock>`. A later run in this folder then knows the
+  log is done with and starts its own. The run ends, and the call is made, whether it
+  succeeded or failed. Close it the same way, without the call, when the user stops the
+  run, or it stops early with nothing to verify, and you still get a word in. A run
+  whose session dies leaves it open on purpose: the next run in that folder carries on
+  with it, and reports the whole generation, its start and its Mentor runs included.
 
 ## Gates
 
@@ -284,6 +430,7 @@ Two surfaces, both yours to maintain:
 ```markdown
 ## /workflow-legacy-app progress
 - run: ‹slug› | app: ‹app_name / app_key› | url: ‹published URL›
+- started_at: ‹UTC time noted in Preflight› | mentor_log: ‹absolute path of mentor-runs.log, and any other log a handoff named›
 - first_screen: ‹screen name @ HH:MM, or not yet› — the first publish the user could open
 - figma: ‹url | none› | roles: ‹which of the six were delegated vs run inline›
 - agent: pending|running|done|failed
@@ -292,8 +439,9 @@ Two surfaces, both yours to maintain:
 - design_qa: pending|running|done|failed|skipped — pass_rate_pct=… reruns_used=…
 - gate_design: open|passed|exhausted|skipped
 - victory_lap: pending|running|done
-- report: pending|running|done
+- report: pending|running|done|failed
 - links: ‹n recorded› | skipped: ‹no extraction_id / tool missing / error / timeout›
+- finish: pending | recorded | skipped: ‹no extraction_id / tool missing / error / timeout›
 ```
 
 Never mark a gate `passed` without a measured `pass_rate_pct` meeting its threshold (or a
@@ -301,6 +449,7 @@ stated skip reason).
 
 ## Done when
 
-`victory_lap` and `report` are `done`, the report path is printed, and each gate is
-`passed`, `exhausted` with the residual gaps recorded, or `skipped` with the reason, and
-`links` is recorded or skipped with the reason.
+`victory_lap` is `done` and `report` has ended (`done` with the report path printed, or
+`failed` with the reason said), each gate is `passed`, `exhausted` with the residual gaps
+recorded, or `skipped` with the reason, and `links` and `finish` are each recorded or
+skipped with the reason.

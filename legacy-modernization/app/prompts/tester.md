@@ -636,22 +636,14 @@ OutSystems MCP tools show you the *cause* on the tenant. Reach for them before
 guessing at a fix, and again after republishing to confirm the error stopped.
 
 - **`mcp__outsystems__app_logs`** — runtime log entries (server-side errors,
-  warnings, and messages the app logged). Args: `app` (the app NAME — a
-  case-insensitive substring — or its asset-key UUID; `""` = every asset in the
-  stage), `stage` (env name / purpose / key, e.g. `"Development"`), `severity`
-  (comma list of `Error,Warning,Information,Debug`; default Error+Warning+Information),
-  `search` (substring in the message), a time window (`hours` look-back, default
-  336 = 14 days, or explicit `since`/`until` as ISO-8601 UTC), `user`, and
-  `limit`/`offset` (default 100, newest-first, paged via `total` /
-  `next_page_offset`). Typical use right after an assert fails:
-  `mcp__outsystems__app_logs {app:"<AppName>", stage:"Development", severity:"Error", search:"<screen or action name>"}`
-  → read the message / stack trace to locate the failing action.
+  warnings, and messages the app logged). Typical use right after an assert fails:
+  the app's errors in the Development stage, searched for the screen or action
+  name (filters per the tool's description) → read the message / stack trace to
+  locate the failing action.
 - **`mcp__outsystems__app_traces`** — request/span timings (which request ran,
-  how long each span took, whether it errored). Same `app` / `stage` / `search` /
-  time-window / `limit` / `offset` args, plus `span_type`, `status` (`Ok` or
-  `Error`), and `min_duration_ms` / `max_duration_ms`. Use it to find *which*
-  request errored (`status:"Error"`) or *why a page is slow*
-  (`min_duration_ms:1000` surfaces the slow spans).
+  how long each span took, whether it errored). Use it to find *which*
+  request errored or *why a page is slow* (filter to errors, or to spans over
+  about a second).
 
 These are **read-only diagnostics on the live tenant** — they never change the
 app, and they need the same OutSystems auth as the mentor/publish flow (so call

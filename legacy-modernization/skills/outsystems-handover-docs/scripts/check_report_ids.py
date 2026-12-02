@@ -42,7 +42,16 @@ Usage:
 
 `--business-spec` adds the ids the extractor's Business Spec numbers in its
 section 5 table but `requirements.json` doesn't carry (some stacks number their
-rules only there); they are spec ids like any other and need the same rows. For
+rules only there); they are spec ids like any other and need the same rows. That
+table is numbered `REQ-00001` upward in a `Req ID` column, `| Req ID | Type |
+Description |`, and each Req ID is the `req_number` of a `requirements.json`
+entry, whose `id` is the spec id read: the `requirements.json` beside that
+Business Spec (a domain spec's own, under `domains/`). A domain spec shows the
+overview's numbers for its requirements, an ascending subset that need not start
+at `REQ-00001`, and its `requirements.json` carries the same. A Business Spec from an
+earlier extraction cites the spec id in a `Source id` column instead, which is
+then the id read, and an older one still heads the table `ID` and the first cell
+is the id. For
 an application split into business domains, pass the overview
 (`<Customer>-Business-Spec.md`, whose section 5 and `Requirements to confirm`
 table list every requirement) and each `domains/*/<...>-Business-Spec.md`. An overview
@@ -51,8 +60,9 @@ Passed beside them anyway, it is skipped with a note in the OK line.
 
 `--spec` passes the Business Brief. Its section 5 is numbered the same way
 (checked too), and the report's section 5 must list exactly its rows, in its
-order; a brief with no section-5 requirements table fails rather than passing
-unmapped. It also adds the re-derived capability ids (`CAP-nn`) the brief defines
+order. A brief with no section 5, no rows in it, or more than one table
+numbered by Req ID fails rather than skipping the comparison; each `--spec`
+brief is compared on its own. It also adds the re-derived capability ids (`CAP-nn`) the brief defines
 beyond `requirements.json`, so the report may cite them too. It admits no other
 family: the reporter writes the brief and the report in the same turn, so a
 brief must not be able to legitimise an id the spec doesn't have.
@@ -284,7 +294,7 @@ def plain(cell: str) -> str:
     """A cell as it renders: no emphasis or code marks, no inline HTML (a status badge), no escapes.
 
     Underscore emphasis (`_x_`, `__x__`) goes only where it opens and closes at a word's edge, so
-    an underscore inside an id (`INV_LINE_CHK`, `ORD_CHK`) stays.
+    an underscore inside an id (`LP_C_FOUTR`, `ORD_CHK`) stays.
     """
     text = re.sub(r"(?<!\w)(__?)(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", re.sub(r"[`*]|<[^>]*>", "", cell))
     return re.sub(r"\\(.)", r"\1", text).strip()
@@ -394,17 +404,50 @@ def requirement_tables(lines: List[str], body_rows: Dict[int, int]) -> Set[int]:
     return found
 
 
-def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Optional[List[str]]:
-    """The ids the first cell of an extractor Business Spec's `| ID | ...` requirement table rows names, in order.
+def numbered_spec_ids(requirements_path: Path, spec_name: str) -> Dict[str, str]:
+    """Each `req_number` (`REQ-00001`) in a `requirements.json` -> its entry's spec id.
 
-    Those tables are section 5's and, on a split application's overview, the `Requirements to confirm`
-    one that lists the requirements no domain can claim yet. None for a split application's overview
-    (`split`: domain specs were passed too) with no ID table under a requirements heading or with a
-    Domains column: one written
-    before the extractor added those tables numbers nothing (another ID table, a glossary say, doesn't
-    change that), and its domain specs carry the ids. ValueError when
+    ValueError, with a readable reason naming the Business Spec `spec_name`, when the file is missing,
+    can't be used, numbers no entry, or gives one number to two different ids: a Business Spec numbered by
+    Req ID alone names its spec ids only through it, so an ambiguous number fails rather than picking one.
+    """
+    if not requirements_path.is_file():
+        raise ValueError("{}: its requirements table shows the Req ID only, and there is no {} beside it to "
+                         "say which spec id each one is".format(spec_name, requirements_path.name))
+    spec_ids(requirements_path)  # the same readable failures as the spec's own requirements.json
+    data = json.loads(read(requirements_path))
+    rows = data if isinstance(data, list) else data.get("requirements") or [
+        r for tier in data.get("by_tier", {}).values() for r in tier]
+    numbers = {}  # type: Dict[str, str]
+    for row in rows:
+        number = row.get("req_number")
+        if isinstance(number, str) and number.strip():
+            if numbers.setdefault(number.strip(), row["id"]) != row["id"]:
+                raise ValueError("{}: the {} beside it gives the Req ID {} to both {} and {}, so it can't say which "
+                                 "spec id that row is".format(spec_name, requirements_path.name, number.strip(),
+                                                              numbers[number.strip()], row["id"]))
+    if not numbers:
+        raise ValueError("{}: its requirements table shows the Req ID only, and no entry of the {} beside it has "
+                         "a `req_number`, so no Req ID names a spec id".format(spec_name, requirements_path.name))
+    return numbers
+
+
+def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Optional[List[str]]:
+    """The spec ids an extractor Business Spec's requirement table rows name, in order.
+
+    A current Business Spec numbers its rows in a `| Req ID | Type | Description |` table (`REQ-00001`
+    upward), and each Req ID is the `req_number` of an entry of the `requirements.json` beside it, whose
+    `id` (`REQ-233`, `RULE-047`, `NFR-001`) is the id read here. One from an earlier extraction cites the
+    spec id in a `Source id` cell, which is then the id read; an older one heads the table `| ID | ...`
+    and the first cell is the id. Those tables are section 5's and, on a split application's overview, the `Requirements to
+    confirm` one that lists the requirements no domain can claim yet. None for a split application's
+    overview (`split`: domain specs were passed too) with no such table under a requirements heading or
+    with a Domains column: one written before the extractor added those tables numbers nothing (another
+    ID table, a glossary say, doesn't change that), and its domain specs carry the ids. ValueError when
     the file isn't one: a Business Brief (it would turn the reporter's own ids into spec ids), a file
-    outside the spec collection, or any other file with neither table.
+    outside the spec collection, or any other file with neither table; and when rows of a table numbered
+    by Req ID name no spec id: a Source id cell that is not a single spec id or, with no Source id column,
+    a Req ID the `requirements.json` beside it doesn't number (every such row is named at once).
     """
     home = requirements.resolve().parent
     where = path.resolve().parent
@@ -416,13 +459,21 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
                          "extractor's Business Spec".format(path.name, requirements.name))
     lines = strip_fences(read(path).splitlines())
     body_rows, headers, separators = table_rows(lines)
-    id_tables = {table for table, header in headers.items()
-                 if header and re.sub(r"[`*_]", "", header[0]).strip() == "id"}
+    # Tables numbered by a Req ID column cite the spec id in Source id; older ones are headed ID.
+    numbered = {table for table, header in headers.items() if column(header, "req id") is not None}
+    id_tables = numbered | {table for table, header in headers.items()
+                            if header and re.sub(r"[`*_]", "", header[0]).strip() == "id"}
     rows = [row for row in (section_rows(lines, "5", body_rows) or []) + to_confirm_rows(lines, body_rows)
             if row.table in id_tables]
     headed = {row.table for row in (section_rows(lines, "5", separators) or []) + to_confirm_rows(lines, separators)}
+    # A current table shows the Req ID only; its spec ids are the requirements.json entries it numbers.
+    no_source = {table for table in numbered & {row.table for row in rows}
+                 if column(headers[table], "source id") is None}
+    by_number = {}  # type: Dict[str, str]
+    if no_source:
+        by_number = numbered_spec_ids(requirements if where == home else where / "requirements.json", path.name)
     if not rows and id_tables & headed:
-        # A header-only ID table under the right heading: nothing left to confirm, so zero ids.
+        # A header-only requirements table under the right heading: nothing left to confirm, so zero ids.
         return []
     if not rows:
         # An older overview may hold other ID tables (a glossary); only an ID table under a heading about
@@ -436,12 +487,38 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
         # A flat spec, a domain spec, and a drifted heading have no other file to pass instead.
         if id_tables and not (overview and not current):
             raise ValueError("{}: has an ID table that is not under a section-5 or Requirements to confirm "
-                             "heading; fix the heading".format(path.name))
+                             "heading (an ID or Req ID table); fix the heading".format(path.name))
         # An older overview passed without its domain specs is the one case with a file to pass instead.
         advice = "; pass each domains/*/ Business Spec" if overview else ""
-        raise ValueError("{}: has no section-5 or Requirements to confirm table headed ID, so it numbers no "
-                         "requirements{}".format(path.name, advice))
-    return list(dict.fromkeys(visible(row.first) for row in rows if is_spec_token(visible(row.first))))
+        raise ValueError("{}: has no section-5 or Requirements to confirm table headed ID or numbered by Req "
+                         "ID, so it numbers no requirements{}".format(path.name, advice))
+    ids, bad = [], []  # type: List[str], List[str]
+    for row in rows:
+        if row.table not in numbered:
+            if is_spec_token(visible(row.first)):
+                ids.append(visible(row.first))
+            continue
+        if row.table in no_source:
+            number = row.cell(column(headers[row.table], "req id"))
+            if number in by_number:
+                ids.append(by_number[number])
+            else:
+                bad.append("{}:{}: the Req ID {!r} is no `req_number` in the requirements.json beside it, so the "
+                           "row names no spec id".format(path.name, row.line_no, number))
+            continue
+        source = row.cell(column(headers[row.table], "source id"))
+        if is_spec_token(source):
+            ids.append(source)
+        else:
+            bad.append("{}:{} ({}): the Source id cell {!r} is not a single spec id, so the row names no spec "
+                       "id".format(path.name, row.line_no, row.cell(column(headers[row.table], "req id")) or "?",
+                                   source))
+    if bad:
+        # Every bad row at once, so one run names them all.
+        raise ValueError("{}; every row numbered by Req ID names one spec id: the requirements.json entry whose "
+                         "`req_number` it is, or one token such as REQ-233, RULE-047 or NFR-001 in its Source id "
+                         "cell".format("; ".join(bad)))
+    return list(dict.fromkeys(ids))
 
 
 def last_section(lines: List[str]) -> str:
@@ -610,15 +687,9 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
                 problems.append(str(exc))
                 continue
             brief_rows, brief_headers, _ = table_rows(brief_lines)
-            before = len(problems)
-            planned = requirement_list(spec.name, brief_lines, brief_rows, brief_headers, problems)
-            if planned:
+            planned = requirement_list(spec.name, brief_lines, brief_rows, brief_headers, problems, required=True)
+            if planned is not None:
                 problems += same_list(name, numbered, spec.name, planned)
-            elif len(problems) == before:
-                # --spec promises the 1:1 mapping: a brief it can't read that from must not pass quietly.
-                problems.append("{}: no section-5 requirements table (`## 5.` heading, then `| Req ID | Type | "
-                                "Source id | Description |` with rows); the report could not be mapped to it".format(
-                                    spec.name))
     if "Z" in spec_rows:
         found, figure = checklist(name, lines, headers, spec_rows.get("5", {}), spec_rows["Z"], expected_set)
         problems += found
@@ -652,18 +723,29 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
 
 
 def requirement_list(name: str, lines: List[str], body_rows: Dict[int, int], headers: Dict[int, List[str]],
-                     problems: List[str]) -> Optional[List[Tuple[int, str, str, str]]]:
+                     problems: List[str], required: bool = False) -> Optional[List[Tuple[int, str, str, str]]]:
     """Section 5's numbered requirements rows, as `(line, Req ID, Type, Source id)`, in order.
 
     Adds a problem when the table has no Req ID, Type or Source id column, when a Req ID breaks the
-    `REQ-00001`, `REQ-00002`, ... sequence, or when a row has no Type. None when section 5 or its
-    requirements table is missing (reported elsewhere).
+    `REQ-00001`, `REQ-00002`, ... sequence, when a row has no Type, or when section 5 has more than one
+    table numbered by Req ID. None when section 5 or its requirements table is missing: for the report
+    that is reported elsewhere; for a Business Brief (`required`) it is a problem here, since the
+    one-for-one comparison would otherwise be skipped.
     """
     rows = section_rows(lines, "5", body_rows, headers)
-    if not rows:
-        return None
-    tables = [t for t in dict.fromkeys(row.table for row in rows if not row.addition)]
+    tables = [t for t in dict.fromkeys(row.table for row in rows or [] if not row.addition)]
     if not tables:
+        if required:
+            # --spec promises the 1:1 mapping: a brief it can't read that from must not pass quietly.
+            problems.append("{}: {}, so no section-5 requirements table (`## 5.` heading, then `| Req ID | Type | "
+                            "Source id | Description |` with rows numbered REQ-00001, REQ-00002, ... in order); "
+                            "the report could not be mapped to it".format(
+                                name, "has no section 5" if rows is None else "section 5 has no requirements rows"))
+        return None
+    numbered = [t for t in tables if column(headers.get(t, []), "req id") is not None]
+    if len(numbered) > 1:
+        problems.append("{}: section 5 has {} tables numbered by Req ID; keep every requirement in one table, "
+                        "numbered REQ-00001 upward".format(name, len(numbered)))
         return None
     # The requirements table is the one numbered by Req ID, else the first (pre-numbering) table.
     table = next((t for t in tables if column(headers.get(t, []), "req id") is not None), tables[0])
@@ -919,8 +1001,14 @@ def matrix_check(path: Path, expected: List[str], packed: List[str], parent_of: 
                 if token not in run_ids:
                     problems.append("{}:{}: cites test {}, which isn't in the Test Evidence Pack's run".format(
                         name, no, token))
-            elif (m.group(1) == "TEST" or m.group(2) not in ("", " ")) and int(m.group(3)) in by_number:
-                problems.append("{}:{}: respells test id {} as {}".format(name, no, by_number[int(m.group(3))], token))
+            elif m.group(1) == "TEST" or m.group(2) not in ("", " "):
+                # In the TEST- family but not a test id: whatever its number, no run can have it.
+                if int(m.group(3)) in by_number:
+                    problems.append("{}:{}: respells test id {} as {}".format(
+                        name, no, by_number[int(m.group(3))], token))
+                else:
+                    problems.append("{}:{}: cites {}, which is not a test id (TEST- and three or more digits) "
+                                    "and isn't in the Test Evidence Pack's run".format(name, no, token))
     return problems
 
 
@@ -938,7 +1026,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("requirements", type=Path, help="the extraction's requirements.json")
     parser.add_argument("report", type=Path, help="the Implementation Report markdown")
     parser.add_argument("--spec", type=Path, action="append", default=[],
-                        help="a Business Brief whose re-derived CAP-nn ids the report may cite")
+                        help="a Business Brief: the report's section 5 maps its numbered section 5 one for one, "
+                             "and the report may cite its re-derived CAP-nn ids")
     parser.add_argument("--business-spec", type=Path, action="append", default=[],
                         help="the extractor's Business Spec; ids its section-5 table numbers are spec ids too")
     parser.add_argument("--matrix", type=Path,
