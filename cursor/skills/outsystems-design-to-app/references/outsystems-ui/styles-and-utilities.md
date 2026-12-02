@@ -29,7 +29,7 @@ Everything else comes from the design as classes in `design_system.theme_extensi
 
 A block's inner parts (the selected ButtonGroup item, the current page in Pagination, a breadcrumb's separator, a table's header row, a Tag's colours) are named differently in each theme. Say which part in words and let Mentor reach it:
 
-- A class that styles a part of the block it sits on names the part in `part` (`"part": "the selected item"`), never an OutSystems UI class or markup selector.
+- A class that styles a part of the block it sits on names the part in `part` (`"part": "the selected item"`), never an OutSystems UI class or markup selector. Mentor writes it as a rule for that part inside the block, never on the block itself, so it needs to see the widgets: build the theme in the same turn as the screen that uses it.
 - When the design's value must win over the block's own (a Tag's colour, a Card's padding, an avatar's size), say so in `add` ("over the Tag's own colours"), not how: Mentor uses the block's own CSS variables where its theme has them, and a stronger rule where it doesn't.
 - `selector` is only for the app's own markup (a pseudo-element of a design class: `.orders-accent::before`).
 
