@@ -45,7 +45,7 @@ When a user opens Cursor with this plugin installed:
        "outsystems": {
          "url": "https://<TENANT>/mcp",
          "headers": {
-           "X-OutSystems-Plugin-Version": "1.14.1"
+           "X-OutSystems-Plugin-Version": "1.15.1"
          }
        }
      }
@@ -97,7 +97,7 @@ Discover the live catalog from the MCP server's `tools/list`; treat each tool's 
 - **Publish** — compile edited OML into a new revision that lands in the tenant's Development environment, by asking Mentor to publish inside a mentor turn. There is no separate publish tool; see Caveats.
 - **Deployments** — promote builds across environments, roll back, run impact analyses.
 - **External libraries** — upload, publish, inspect, and fetch source for .NET libraries.
-- **Environments** — enumerate the tenant's environments.
+- **Environments** — enumerate the tenant's environments and the asset portfolios they belong to.
 
 ### Caveats
 
@@ -135,6 +135,7 @@ Cross-tool behaviors not expressible in a single per-tool description:
 
 - `name` is the display form (may contain spaces, e.g. `"AI Agent Feedback Portal"`); `assetName` is the internal identifier (e.g. `"AIAgentFeedbackPortal"`). The `app:` parameter on the context lookups and app search accepts either — case-insensitive substring match against both the display name and its space-stripped variant.
 - The canonical identifier is the **asset key** (UUID). Prefer it across calls; names can be edited, the key is stable.
+- Environments in different asset portfolios can share a name (a two-portfolio tenant has two `Development` environments). Label such an environment with its portfolio's name, from the `portfolio_list` entry whose `key` equals its `env_list` `portfolioKey`, e.g. "Development (Finance)". When `portfolio_list` is not in `tools/list` or its call fails, or the `portfolioKey` is empty or matches no portfolio, never guess a portfolio name: label it with its `builtinDomain` instead. When the request concerns an app (checking its publish, its logs, traces, health or deployed revision, or promoting it), use the environments whose `portfolioKey` matches the app's `portfolioKey` from `app_info`, unless the user picked a portfolio themselves; ask which one they mean only when no app anchors it, `app_info` gives no `portfolioKey`, or the match leaves zero or several. Pass the environment's key, never its name: `app_logs` and `app_traces` are the exception to *No selected environment* and take it as `stage`, where a name or purpose matches the first environment of any portfolio and an omitted `stage` falls back to the first Development of any portfolio.
 
 ## Answering
 
