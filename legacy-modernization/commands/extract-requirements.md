@@ -46,8 +46,8 @@ the same pipeline is served remotely as the **`modernize_*` tools on the user's 
 MCP**. Check that MCP's tool list at runtime and call the tools by their bare names. If
 `modernize_session_start` is listed, use it; do not tell the user the extraction can't run.
 
-1. `modernize_session_start` → `mentor_session_id`, `token`, `uploads`. Pass the id and
-   token to every later call.
+1. Start a session with `modernize_session_start`, and pass the session it returns to every
+   later call, per the tools' descriptions.
 2. **Prepare the source, then upload it.** The upload leaves the machine, so send only
    what the extractor reads:
    - A Notes `.dxl`: strip the stored records first. The extractor reads the design (forms,
@@ -97,41 +97,42 @@ MCP**. Check that MCP's tool list at runtime and call the tools by their bare na
      `.git`, `.venv`, `node_modules`, `__pycache__`, `generated-specs`, `.modernize`,
      `reports`, `agent-spec`, `previews`, `.chat_state`, `.claude` and `.cursor`
      (`.chat_state` can hold sign-in tokens).
-   - `uploads` is `presigned`: call `modernize_upload_url_create` with the filename and
-     `size_bytes`, the prepared file's exact size in bytes, then HTTP `PUT` its raw bytes
-     to `upload_url` with the returned `headers` (just `Content-Length`, which `curl -T`
-     and any other HTTP client set from the body). The URL is signed for that one size,
-     so a body of any other length is refused with `403`: if the file changed, ask for a
-     new URL instead of retrying. Never route the bytes through the conversation. Before
-     sending anything, check that `upload_url` starts with `https://` and that its host
-     is a name, not `localhost`, an IP address, or a private or link-local address. If it
-     isn't, don't send the source: stop and report the URL's host.
-   - Otherwise: `modernize_source_upload` with the prepared file as base64 `content_b64`.
-     It is bounded by `max_inline_bytes`, so use it only for small files.
-3. `modernize_run_start` with `source_ref`, `customer` and `source` (`auto` unless you know the
-   stack) → `run_id`. For a redacted `.dxl`, also pass `client` (the Domino organisation:
-   read it from the original export before redacting, or ask the user). Redaction removes
+   - When the session takes presigned uploads: get a URL from `modernize_upload_url_create`
+     for the prepared file's exact size in bytes, then HTTP `PUT` its raw bytes to that URL
+     with the headers it returns (`curl -T` sets the length from the body). The URL is
+     signed for that one size, so a body of any other length is refused with `403`: if the
+     file changed, ask for a new URL instead of retrying. Never route the bytes through the
+     conversation. Before sending anything, check that the upload URL starts with `https://`
+     and that its host is a name, not `localhost`, an IP address, or a private or
+     link-local address. If it isn't, don't send the source: stop and report the URL's host.
+   - Otherwise: `modernize_source_upload`. It takes the file inline and is size-bounded, so
+     use it only for small files.
+3. `modernize_run_start` with the uploaded source, the customer and `source: auto` unless you
+   know the stack (arguments per the tool's description). For a redacted `.dxl`, also pass the
+   client, the Domino organisation: read it from the original export before redacting, or ask
+   the user. Redaction removes
    most of the evidence the service would infer it from. The default is headless: the service
    authors the whole spec, Business Spec included, so no authoring round trip comes back to
    you. There is no engine choice to pass; the service picks the analysis for the stack.
-4. Poll `modernize_run_get` every 15 to 30 seconds, passing back its `cursor`, until `done`.
+4. Poll `modernize_run_get` every 15 to 30 seconds until the run is done, per the tool's
+   description.
    A run takes about 10 minutes, so polling faster only adds tool calls.
    Between polls, wait with the host's background mechanism and end the turn (the
    main `outsystems` skill's rule: no bare `sleep`), and give the user one line per
    pause. Poll from this conversation: the `status-watcher` agent has no
    `modernize_*` tools.
-   When it is done,
-   read `status`: `succeeded` and `gates_failed` both go to step 5 (a `gates_failed`
-   collection is still published, and `review` needs it). `input_required` happens only
-   with `caller_authored=true`: it is a checkpoint, not an error, so keep the session open,
-   author the `request` and call `modernize_run_start` again with `step_responses` (see `extract` below).
-   Anything else is an error below.
-5. On success, get the spec zip into a file: download `os_spec_url` (a presigned GET, held
-   to the same `https://` and host check as `upload_url`) with a 50 MiB cap (`curl
-   --max-filesize 52428800`), or decode `spec_zip_b64`, refusing it before decoding if it is
-   longer than 69,905,130 characters (50 MiB once decoded). Then unpack it into the working
+   When it is done, `succeeded` and `gates_failed` both go to step 5 (a `gates_failed`
+   collection is still published, and `review` needs it). A run that asks you to author a
+   step happens only when you chose to author the steps yourself: it is a checkpoint, not
+   an error, so keep the session open and answer it (see `extract` below). Anything else is
+   an error below.
+5. On success, get the spec zip into a file: download it from the presigned URL the
+   finished run returns (held to the same `https://` and host check as the upload URL) with
+   a 50 MiB cap (`curl --max-filesize 52428800`), or, when the run returns it inline as
+   base64, refuse it before decoding if it is longer than 69,905,130 characters (50 MiB once
+   decoded). Then unpack it into the working
    directory, one folder per run, `./generated-specs/<customer>/<extraction_id>/` (the
-   `extraction_id` `modernize_run_start` and `modernize_run_get` return), so a second run for
+   extraction id the run tools return), so a second run for
    the same customer never clashes with the first, with the script below, never a bare
    `unzip`: it allows at most 500 regular files and 50 MiB unpacked, counted while writing,
    and refuses links, devices and any member that would land outside the directory. It
@@ -140,7 +141,7 @@ MCP**. Check that MCP's tool list at runtime and call the tools by their bare na
    archive never creates the run folder and leaves every existing file untouched (only an
    empty parent folder may remain on a customer's first run): report the refusal and delete
    nothing. That directory is what `review` reads. If the download fails, poll
-   `modernize_run_get` again for a freshly signed `os_spec_url` before giving up: closing
+   `modernize_run_get` again for a freshly signed URL before giving up: closing
    the session deletes the published zip too. Save the script as `unpack_spec.py` and run
    `python3 unpack_spec.py <spec.zip> ./generated-specs/<customer>/<extraction_id>` (the
    second argument is the run folder itself, not its parent).
@@ -189,8 +190,8 @@ MCP**. Check that MCP's tool list at runtime and call the tools by their bare na
    download that still fails after a fresh URL, a fallback). Ignore an `unknown_session`
    from the close.
 
-Treat the session `token`, `upload_url` and `os_spec_url` as credentials: use them, never
-print them or put them in a report. Errors the tools return by name:
+Treat the session token, the upload URL and the spec download URL as credentials: use them,
+never print them or put them in a report. Errors the tools return by name:
 - `tenant_not_enabled`: don't retry. Give the user the limited-availability
   message below, word for word.
 - `stack_not_enabled`: this service doesn't take that stack yet. Say which stack, then use
@@ -198,21 +199,21 @@ print them or put them in a report. Errors the tools return by name:
 - `too_many_sessions` (on start): retry shortly.
 - `direct_upload_unavailable` (from `modernize_upload_url_create`): this service takes inline
   uploads only. Send the file with `modernize_source_upload` instead, but only if the
-  prepared file fits the session's `max_inline_bytes`. If it doesn't, this session has no
+  prepared file fits the session's inline limit. If it doesn't, this session has no
   upload method that can take it: say so, close the session and use the fallbacks below.
 - `bad_size` (from `modernize_upload_url_create`): the call went out without the file's exact
-  size. Read the prepared file's size in bytes, pass it as `size_bytes`, and ask again.
+  size. Read the prepared file's size in bytes, pass it, and ask again.
 - `storage_unavailable` or `service_unavailable`: a temporary fault on the service. Retry
   shortly, once or twice, then report it and use the fallbacks below.
-- `upload_missing`: the PUT didn't land. PUT again to a fresh `upload_url`, then start the run.
+- `upload_missing`: the PUT didn't land. PUT again to a fresh upload URL, then start the run.
 - `source_too_large` or `source_unparseable`: resending the same bytes won't help, and a
-  `size_bytes` over the cap is refused before a URL is signed. Ask the user for a smaller
+  size over the cap is refused before a URL is signed. Ask the user for a smaller
   or re-exported source.
 - `analysis_incomplete` or `pdf_unavailable` (a terminal poll): the service couldn't finish
   the analysis or render the Business Spec PDF. Don't retry the same source; report it and use
   the fallbacks below.
 - `run_lost` or `run_failed` (a terminal poll): the session is still good. Start the run
-  again with the same `source_ref`; this is a new parse, not a resume. If the error says
+  again on the same uploaded source; this is a new parse, not a resume. If the error says
   the source did not survive, upload again in this session first. Retry once at most.
 - `too_many_runs`: from `modernize_run_start`, the session is at its run cap, so close it, open
   a new session, upload again and start the run once more. As a terminal poll (the run stayed
@@ -286,16 +287,13 @@ attach — do not proceed on a guess.
 
 **2. `extract`** — Run it through the `modernize_*` tools (above), or, when the service doesn't
 take the stack, the user supplies a prior run's output (fallback 1) and you read it. On the remote path the service authors every step itself; the notes below apply
-when you author the steps yourself. With `modernize_run_start` and `caller_authored=true`, a run
-that needs you ends `status=input_required` with a `request` to author and an opaque
-`pending_step` token (`step-1`, `step-2`, and so on). Call `modernize_run_start` again with
-`step_responses` mapping that token to your answer, keep every earlier token's answer in the
-map, and poll the new run. `unknown_step` means you answered a token the service never
-issued. Two source families behave differently and the difference matters:
+when you author the steps yourself: a run that needs you stops with a request to author, and
+you answer it by starting the run again with your answer, keeping every earlier answer, then
+poll the new run (the exchange is per `modernize_run_start`'s description). Two source families behave differently and the difference matters:
 
 - **Notes (.dxl) / AB Suite (.pmodel) / MS Access / AS/400 (DDS, RPG and CL source) /
-  AS/400 with a CA 2E or Synon model export**: the first step's `request` carries the parsed facts. Author the
-  answer **strictly from those facts**, following its `response_schema` exactly. Never
+  AS/400 with a CA 2E or Synon model export**: the first step's request carries the parsed facts. Author the
+  answer **strictly from those facts**, following the schema it gives exactly. Never
   invent an entity, screen or rule the facts do not support. On a local run the same step
   is `status=enrichment_required` with an `enrichment-request.json`; re-run with
   `--enrichment-response`. Rejected twice → fall back to `deterministic=true` /
