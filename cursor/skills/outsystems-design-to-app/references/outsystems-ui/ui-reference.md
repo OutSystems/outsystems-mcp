@@ -7,7 +7,9 @@ description: Cross-cutting reference for OutSystems UI widgets and blocks — th
 
 The single cross-cutting reference for OS UI domain knowledge. Use this to pick the right widget / block / pattern and to validate spec composition. For deep block-by-block detail (args + placeholders + events), drop into the matching `patterns/<category>.md`.
 
-> Stack note: OutSystems UI uses its own CSS variables on `:root` (`--color-primary`, `--space-base`, …). Customize via theme StyleSheet variable overrides — see [`styles-and-utilities.md`](styles-and-utilities.md).
+> Stack note: OutSystems UI ships more than one theme, and they read different CSS variables. The spec brands the app through `--color-primary` and styles the rest with utility and design classes — see [`styles-and-utilities.md`](styles-and-utilities.md).
+
+> Official block reference: for a block, input or placeholder these references don't cover, read https://outsystems-ui.outsystems.com/llms-blocks.txt (one card per OutSystems UI block: inputs with their defaults and allowed values, placeholders, events). It is published with OutSystems UI 3, and the block names and inputs are the same in the classic theme. The pattern pages for people: https://success.outsystems.com/documentation/outsystems_developer_cloud/building_apps/user_interface/patterns/
 
 ## Semantic widget hierarchy (non-negotiable)
 
@@ -77,7 +79,7 @@ Some elements **must** go through the OS UI block / platform widget. CSS approxi
 
 When you have precise pixel values (widths, hex codes, radii, shadows, gradients) from a Figma file or design spec, **do NOT translate them directly into `Container` + `CustomStyle: "width: 298px; background: linear-gradient(...)"`**. The pixel spec describes the target — the implementation goes through the block + theme + extended class:
 
-- Hex color → theme variable override (`--color-primary` etc.) on the THEME's StyleSheet, applied via the block's normal styling
+- Hex color → the brand colour (`--color-primary`) or a design class in `theme_extensions`, applied via the block's `ExtendedClass`
 - Gradient → a single CSS class defined once on the theme StyleSheet, applied via `ExtendedClass="card-coral"` on the matching `Card` block — never inlined per element via `CustomStyle`
 - Radius / shadow / padding → block default args (`Card.UsePadding`) + utility classes (`border-radius-soft`, `padding-l`) + theme variable; only fall back to `CustomStyle` for the genuinely-bespoke flourish that no block expresses
 - Width / height → block sizing args + responsive utility classes; literal `width: 298px` is rarely justified
@@ -102,8 +104,8 @@ Specifically: precise Figma values for a card-shaped, button-shaped, chart-shape
 | Avatar built as a `Container` / image with `border-radius: 50%` (+ gradient background + initials text) | `UserAvatar` block (`Name`, `Image`, `Size`, `Color`, `Shape`, `ExtendedClass`) | [`patterns/content.md#useravatar`](patterns/content.md#useravatar) |
 | Emoji as an icon (`🏠 Home`, `💳`, `📧`) inside text, or a `Container` with `border-radius: 50%` + colored background as a fake icon stub | `Icon` widget with a Phosphor name (`house`, `credit-card`, `envelope`) and `IconSize=FontSize`; tint via `text-primary` / `text-success` etc. | — |
 | Notification badge as `Container` with `position: absolute; top: -4px; right: -4px; background: red; border-radius: 50%` overlaid on a bell icon | `IconBadge` block from `OutSystemsUI/Numbers` with the icon in the `Icon` placeholder | [`patterns/numbers.md#iconbadge`](patterns/numbers.md#iconbadge) |
-| Custom CSS variable names (`--bg-deep`, `--accent`) scoped to a wrapper class (`.dark-mode { … }`) for theming the app — written on a SCREEN's StyleSheet | Override the EXISTING OS UI variables (`--color-neutral-0`–`-10`, `--color-primary`, `--color-background-body`) at `:root` on the THEME's StyleSheet | [`styles-and-utilities.md#theming-the-app-dark-mode-full-rebrand-palette-swap`](styles-and-utilities.md#theming-the-app-dark-mode-full-rebrand-palette-swap) |
-| `LayoutBlank` + a custom flex shell on the screen StyleSheet (`.app { min-height: 100vh; display: flex }`, `.sidebar { width: 240px; position: sticky }`, `.main { flex: 1; overflow-y: auto }`) for a "highly custom" design | `LayoutSideMenu` (or `LayoutTopMenu`) + theme variable overrides for the visuals. The layout owns the shell, the theme owns the colors. | [`layouts.md#anti-patterns`](layouts.md#anti-patterns) |
+| Custom CSS variable names (`--bg-deep`, `--accent`) scoped to a wrapper class (`.dark-mode { … }`) for theming the app — written on a SCREEN's StyleSheet | The brand colours in `css_variables` and design classes in `theme_extensions`, once, on the THEME's StyleSheet | [`styles-and-utilities.md#the-brand-colours`](styles-and-utilities.md#the-brand-colours) |
+| `LayoutBlank` + a custom flex shell on the screen StyleSheet (`.app { min-height: 100vh; display: flex }`, `.sidebar { width: 240px; position: sticky }`, `.main { flex: 1; overflow-y: auto }`) for a "highly custom" design | `LayoutSideMenu` (or `LayoutTopMenu`) + the brand colours and design classes for the visuals. The layout owns the shell, the theme owns the colors. | [`layouts.md#anti-patterns`](layouts.md#anti-patterns) |
 | **Project-prefix custom class** applied to a `Container` (e.g. `class="hb-stat-card"`, `class="my-app-tile"`, `class="<prefix>-<role>"`) | The underlying `Container` is the wrong widget — spec the matching OS UI block (`Card`, `CardItem`, `Tag`, `UserAvatar`, etc.) and pass one-off visual treatment via the block's `ExtendedClass` | — |
 | **Class name applied without a matching CSS definition** in the theme StyleSheet / screen StyleSheet / block StyleSheet | Either define the class (in the theme if cross-screen, screen StyleSheet if scoped) OR spec a real OS UI block + utility classes. Undefined class references are silent no-ops — visual treatment never appears | — |
 | **Removing a chart block when no real aggregate exists** + replacing with a custom CSS donut / placeholder div | Keep the real chart and give it literal sample data points (Label / Value, colours from the design's tokens) — it keeps all its theme/legend/animation behavior | [`charts.md`](charts.md) |
@@ -162,8 +164,8 @@ A "valid" screen with no polish reads as a wireframe. Bake these gates into the 
 |---|---|
 | Pick the right Layout block + understand its placeholders | [`layouts.md`](layouts.md) |
 | Pick a block by requirement / look up its arguments / placeholders / events | This file's "Need a specific pattern" + matching `patterns/<category>.md` |
-| Pick a utility class (spacing / color / typography / flex / shadow / radius) / look up a CSS variable / theme the app | [`styles-and-utilities.md`](styles-and-utilities.md) |
-| **Theme the app — dark mode, brand recolor, full palette swap** (override OS UI CSS variables on the THEME's StyleSheet, never on a screen's, never with invented variable names) | [`styles-and-utilities.md#theming-the-app-dark-mode-full-rebrand-palette-swap`](styles-and-utilities.md#theming-the-app-dark-mode-full-rebrand-palette-swap) |
+| Pick a utility class (spacing / alignment / typography) / brand the app / restyle a block's own parts | [`styles-and-utilities.md`](styles-and-utilities.md) |
+| **Theme the app — brand recolor, dark or custom look** (the brand colours plus design classes on the THEME's StyleSheet, never on a screen's, never with invented variable names) | [`styles-and-utilities.md#the-brand-colours`](styles-and-utilities.md#the-brand-colours) |
 
 ## Need a specific pattern? Load the matching category file
 

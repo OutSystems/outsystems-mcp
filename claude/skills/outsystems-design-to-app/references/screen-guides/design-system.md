@@ -8,15 +8,12 @@ When adding a screen to an existing app, read its theme with the theme context l
 
 ## Brand a new app via `css_variables`
 
-Override OutSystems UI CSS variables in `design_system.theme_extensions.css_variables` (emitted into the theme's `:root`) — this is the correct way to brand a new app. Common overrides:
+Set the brand colours in `design_system.theme_extensions.css_variables` (emitted into the theme's `:root`): every OutSystems UI theme reads them. They are the only OutSystems UI variables the spec names; other app-wide looks are design classes (see [`../outsystems-ui/styles-and-utilities.md`](../outsystems-ui/styles-and-utilities.md), "The brand colours").
 
 | Variable | Purpose | Example |
 |---|---|---|
 | `--color-primary` | Brand primary color | `#2563EB` |
 | `--color-secondary` | Secondary/accent color | `#1E293B` |
-| `--border-radius-soft` | Card/input corner radius | `8px` |
-| `--space-base` | Base spacing unit | `16px` |
-| `--font-size-base` | Base font size | `14px` |
 
 ## Custom classes in `theme_extensions.classes`
 

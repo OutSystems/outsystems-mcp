@@ -4,7 +4,7 @@ description: '[Beta] Drive ODC Mentor to bootstrap an OutSystems app from a desi
 license: MIT
 compatibility: Ships for Claude Code, Cursor and Kiro. Requires the `outsystems` MCP server connected and authenticated, with the session-based Mentor tools available, and builds on the main `outsystems` skill for session, polling and publish rules. Mentor must be enabled on the tenant. For Figma sources, the Figma MCP server must also be connected.
 metadata:
-  version: "1.8.0"
+  version: "1.9.0"
   author: outsystems-r-and-d
   maturity: beta
 ---
@@ -77,7 +77,7 @@ Load the references AND start extraction in **the same message**; they're indepe
 references/design-capture.md                    # Design Capture: author ANY source directly into styling-complete spec.json sections (Step 3.0). Load FIRST
 references/outsystems-ui/ui-reference.md        # OS UI widget reference: semantic hierarchy, anti-patterns, polish gates, Entities enums, Quick lookup
 references/outsystems-ui/layouts.md        # LayoutSideMenu / LayoutTopMenu / LayoutBlank (exactly one Layout per screen)
-references/outsystems-ui/styles-and-utilities.md  # utility classes + theme CSS variable overrides
+references/outsystems-ui/styles-and-utilities.md  # utility classes, brand colours, restyling a block's parts (any OutSystems UI theme)
 references/outsystems-ui/patterns/adaptive.md      # Columns / Gallery / MasterDetail: every layout needs these
 ```
 
@@ -190,6 +190,7 @@ Before saving `spec.json`, verify the `anatomy`:
 - **Real block names** (from `references/outsystems-ui/`) at every node; no prose where a block name belongs.
 - **Custom classes resolve:** every class the anatomy references is either a stock OS utility or defined in `design_system.theme_extensions`.
 - **Source rules exist:** every `from` names a selector the attached source has.
+- **No OutSystems UI internals:** the only OutSystems UI variables in `css_variables` are the brand colours, and no `selector` names an OutSystems UI class or markup; a block's inner part is named in `part` (`references/outsystems-ui/styles-and-utilities.md`).
 - Colors/sizes/radius match the extraction, not generalized.
 
 Then add the Step 3d items and save `spec.json` in the working folder.
@@ -279,8 +280,9 @@ ENGINE-LEVEL HARD RULES, for every screen in the spec:
      the theme CSS: main-content, sidebar, header, content, footer, main,
      layout. They collide with OutSystems UI's layout rules. Prefix custom
      classes with the app name (e.g. banking-sidebar), or with the screen
-     name when adding a screen to an existing app. For link colours, use
-     !important to beat the theme's a { color: inherit !important } rule.
+     name when adding a screen to an existing app. A link that takes a
+     design colour gets it on the link itself, strong enough to win over the
+     theme's own link colour.
 (R2) ICONS. Use the OutSystems UI Icon widget with its Icon property set to the
      bare Phosphor name (e.g. "house"). Never use <i class="ph ph-X"> markup:
      it does not render in ODC. On dark or coloured surfaces give the icon an

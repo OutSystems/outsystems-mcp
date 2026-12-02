@@ -193,26 +193,7 @@ Page-through controls for a paginated screen aggregate.
 
 ### Styling the buttons (icon-only prev/next, custom colors)
 
-When the prev/next buttons have a custom background / border / shape, restyle them with a custom rule defined in `theme_extensions`. **Scope every rule to the `.pagination-previous` / `.pagination-next` wrappers** — a bare `.pagination-button` rule also restyles every page-number button.
-
-```css
-/* Restyle only the prev/next chrome — 36×36 circles, etc. */
-.pagination-previous .pagination-button,
-.pagination-next .pagination-button {
-  width: 36px;
-  height: 36px;
-  border-radius: 18px;
-  border: none;
-  background: var(--color-neutral-2);
-  color: var(--color-neutral-8);
-}
-
-/* Per-side styling — e.g. neutral prev, brand next */
-.pagination-next .pagination-button {
-  background: var(--color-primary);
-  color: var(--color-neutral-0);
-}
-```
+When the prev/next or page buttons have a custom background, border or shape, put a design class on the Pagination's `ExtendedClass` and name the part it styles in words (`"part": "the previous and next buttons"`, `"part": "the current page"`); see [`../styles-and-utilities.md`](../styles-and-utilities.md), "Restyling a block's own parts". Style prev/next separately from the page numbers: a rule for "the buttons" restyles every page number too.
 
 The selector lives in the rule body and targets the block's internal DOM directly. `Pagination.ExtendedClass` can still be used for ROOT-level adjustments (margins, alignment), but it does not reach inside the buttons.
 

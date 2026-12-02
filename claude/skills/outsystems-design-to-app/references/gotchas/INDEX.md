@@ -12,7 +12,7 @@ The **engine-level traps apply regardless of how the app is being built**.
 
 | File | When it bites |
 |---|---|
-| [`theme-collisions.md`](theme-collisions.md) | OutSystemsUI theme rules collide with your CSS — sidebar pinned wrong, header doubled, links invisible. Seven reserved class names + the `!important` rule |
+| [`theme-collisions.md`](theme-collisions.md) | OutSystemsUI theme rules collide with your CSS — sidebar pinned wrong, header doubled, links invisible. Seven reserved class names + link colours |
 
 ## Icons
 

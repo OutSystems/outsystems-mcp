@@ -2,7 +2,7 @@
 
 **The trap:** Your theme CSS or widget classes use class names / selectors that collide with rules already defined by OutSystemsUI's layout theme. BOTH rules apply at runtime — yours and the theme's — producing doubled offsets, wrong positioning, sidebar pinned in the wrong place, links rendering invisible.
 
-**Why it happens (engine level):** OutSystemsUI ships its own layout rules for common class names (`.main-content`, `.sidebar`, `.header`, `.content`, `.footer`, `.main`, `.layout`) and elements (`a { color: inherit !important }`). When the source HTML / Figma extract reuses these names, both the theme's rule and the design's rule cascade. Specificity ties go to the theme.
+**Why it happens (engine level):** OutSystemsUI ships its own layout rules for common class names (`.main-content`, `.sidebar`, `.header`, `.content`, `.footer`, `.main`, `.layout`) and for elements such as links, which take the theme's own link colour. When the source HTML / Figma extract reuses these names, both the theme's rule and the design's rule cascade. Specificity ties go to the theme.
 
 ## The seven reserved class names
 
@@ -23,14 +23,14 @@ Never use these on a widget or in `design_system.theme_extensions`:
 ## Other theme-collision anti-patterns
 
 - ❌ **A hand-built sidebar/header container** — use the Layout's own placeholders instead: left navigation is `LayoutSideMenu`'s `Navigation` placeholder holding the `Menu` block; per-screen top-bar content goes in `Header`. (The `Sidebar` block is a slide-out panel, not navigation.)
-- ❌ **Link colors without `!important`** — the theme's `a { color: inherit !important }` rule always wins otherwise. Sidebar nav links go invisible (parent text color = parent bg = invisible).
+- ❌ **A link colour set only on a parent container** — the theme gives links their own colour, so a colour inherited from the parent doesn't reach them. Sidebar nav links go invisible or off-brand. Put the design's link colour on the link itself, strong enough to win over the theme's link rule.
 - ❌ **Authoring layout grid with `display: grid` + `Width*` props** — they don't compose; use `Columns2`-`Columns6` blocks.
 
 ## How to detect
 
 In the source HTML or extracted CSS:
 - Grep for any of the 7 reserved class names: `grep -E '\.(main-content|sidebar|header|content|footer|main|layout)\b' source.css`
-- Look for link color rules without `!important`
+- Look for link colours the source sets on a parent rather than on the link
 
 In the `spec.json` block-mapping pass:
 - If a section uses any of the reserved class names, prefix it (the app name on a new app, the new screen's name on an existing app) in the anatomy and `theme_extensions`.
