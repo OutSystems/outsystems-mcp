@@ -30,7 +30,7 @@ Main + rail → Container orders-rich (exact split, SKILL.md Step 3a exception 2
 
 ## Workflow: consult the OS UI blocks FIRST, then compose the anatomy
 
-1. **Read the OS UI block references before composing.** You must build the anatomy from *real* blocks with their *real* inputs, placeholders, and classes — never invented ones. Consult the skill's own `references/outsystems-ui/*` (patterns, `ui-reference.md`, `styles-and-utilities.md`). For each region of the design, find the block that matches (Card, Columns*, Gallery, Table, ProgressBar, TimelineItem, Tag, UserAvatar, Breadcrumbs, DatePickerRange, DropdownSearch, AreaChart/LineChart/BarChart, …) and read its real inputs and placeholders. Use `styles-and-utilities.md` for the utility classes and for how the theme is written: a class that isn't a utility is a design class you must define in `theme_extensions`.
+1. **Read the OS UI block references before composing.** You must build the anatomy from *real* blocks with their *real* inputs, placeholders, and classes — never invented ones. Consult the skill's own `references/outsystems-ui/*` (patterns, `ui-reference.md`, `styles-and-utilities.md`). For each region of the design, find the block that matches (Card, Columns*, Gallery, Table, ProgressBar, TimelineItem, Tag, UserAvatar, Breadcrumbs, DatePickerRange, DropdownSearch, AreaChart/LineChart/BarChart, …) and take its exact inputs and placeholders from its official card (`https://outsystems-ui.outsystems.com/llms-blocks.txt`); when you can't read the card, state what the block must show and do instead of guessing input names. Use `styles-and-utilities.md` for the utility classes and for how the theme is written: a class that isn't a utility is a design class you must define in `theme_extensions`.
 2. **Compose the screen's widget-tree anatomy** from those blocks — nested, with the visual styles inline as real classes, plus data bindings and chart series (below).
 3. **Define custom classes once** in `design_system.theme_extensions` (the app.css) — any class the anatomy references that isn't a stock OS utility, in one of the two forms of "The theme" below.
 
@@ -194,7 +194,7 @@ The theme of the worked example above:
     { "name": "orders-canvas",         "from": "body (background, color and font only)" },
     { "name": "orders-kpi-value",      "from": ".kpi .val", "add": "white-space: nowrap; min-width: 4ch;" },
     { "name": "orders-pill-delivered", "from": ".pill.delivered", "add": "color and background over the Tag's own colours" },
-    { "name": "orders-chips-on", "part": "the selected item", "from": ".chip.on" },
+    { "name": "orders-chips", "part": "the selected item", "from": ".chip.on" },
     { "name": "orders-crumbs", "part": "the separator between items", "rule": "content: '/'; margin: 0 4px; color: #94A3B8;" }
   ]
 }

@@ -94,7 +94,7 @@ Specifically: precise Figma values for a card-shaped, button-shaped, chart-shape
 |---|---|---|
 | `Container` styled with horizontal-scroll CSS, holding cards | `Carousel` block + `Card` blocks | [`patterns/interaction.md#carousel`](patterns/interaction.md#carousel) |
 | Two `Container`s toggled by `IsActiveTab` LocalVariable | `Tabs` + `TabsHeaderItem` + `TabsContentItem` | [`patterns/navigation.md`](patterns/navigation.md) |
-| `Container` with `box-shadow` + `border-radius` + padding mimicking a card | `Card` block | [`patterns/content.md#card`](patterns/content.md#card) |
+| `Container` with `box-shadow` + `border-radius` + padding mimicking a card | `Card` block | [`patterns/content.md#card`](patterns/content.md#card--carditem--cardbackground--cardsectioned) |
 | Hand-rolled list of `Link`/`Container` items, or raw `Link`s, directly in `LayoutSideMenu.Navigation` / `LayoutTopMenu.Header` | `Menu` block (from `Common`) in the placeholder, with `Link` widgets inside `Menu.PageLinks` | [`layouts.md`](layouts.md) |
 | `Style` or `Width` set on the `Menu`'s `PageLinks` container — or a `Container` wrapper between PageLinks and the Links | Add `Link` widgets DIRECTLY to PageLinks; don't style the container | — |
 | `Container` with icon + heading + dismiss × pretending to be a notice | `Alert` (inline) or `Notification` (toast) | [`patterns/content.md#alert`](patterns/content.md#alert) |
@@ -209,30 +209,7 @@ Add an acceptance-checklist item per block instance: *"Delete default children f
 
 ## Reference entities (enums)
 
-Used as values for many block arguments. Reference as `Entities.<Name>.<Value>`:
-
-| Entity | Values |
-|---|---|
-| `Entities.Color` | `Primary`, `Secondary`, `Transparent`, `Neutral0`–`Neutral10`, `Red`, `Orange`, `Yellow`, `Lime`, `Green`, `Teal`, `Cyan`, `Blue`, `Indigo`, `Violet`, `Grape`, `Pink` |
-| `Entities.Position` | `Center`, `Top`, `Bottom`, `Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight` |
-| `Entities.Orientation` | `Horizontal`, `Vertical` |
-| `Entities.Direction` | `Right`, `Left` |
-| `Entities.Size` | `Small`, `Medium` |
-| `Entities.Shape` | `Rounded`, `Sharp`, `SoftRounded` |
-| `Entities.Space` | `None`, `ExtraSmall`, `Small`, `Base`, `Medium`, `Large`, `ExtraLarge`, `XXLarge` |
-| `Entities.GutterSize` | Same values as `Space`, distinct enum — use for column gaps |
-| `Entities.Trigger` | `OnHover`, `OnClick` (used by the `Tooltip.Trigger` input) |
-| `Entities.BreakColumns` | `None`, `All`, `First` (column collapse behavior per breakpoint) |
-| `Entities.Alert` | `Success`, `Error`, `Info`, `Warning` |
-| `Entities.Speed` | `Slow`, `Normal`, `Fast` |
-| `Entities.AnimationType` | `TopToBottom`, `BottomToTop`, `LeftToRight`, `RightToLeft`, `FadeIn`, `Scale`, `ScaleDown`, `Bounce`, `Spinner` |
-| `Entities.Gradient` | `LinearHorizontal`, `LinearVertical`, `LinearDiagonally`, `Radial` |
-| `Entities.AccordionIconType` | `Caret`, `PlusMinus`, `Custom` |
-| `Entities.AccordionIconPosition` | `Left`, `Right` |
-| `Entities.CarouselNavigation` | `Arrows`, `Dots`, `Both`, `None` |
-| `Entities.StackedOptions` | `Bottom`, `Top`, `None` |
-| `Entities.Steps` | `Past`, `Active`, `Next` (Wizard step status) |
-| `Entities.DatePickerTimeFormat` | `Time24hFormat`, `Time12hFormat`, `Disabled` |
+Block inputs take `Entities.<Name>.<Value>` (for example `Entities.Color.Primary`, `Entities.BreakColumns.All`). The values of every enum, with the inputs each one is used by: https://outsystems-ui.outsystems.com/osui.enums.json. `Entities.GutterSize` (column gaps) is a separate enum from `Entities.Space`, with the same values.
 
 ## Form input widgets (built-in, not blocks)
 
