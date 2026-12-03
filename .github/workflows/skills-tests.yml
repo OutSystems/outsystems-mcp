@@ -96,7 +96,9 @@ jobs:
     # The viewer pages run in the browser; their logic is plain JavaScript
     # modules that Node.js tests directly. The shell expands the glob, so
     # every viewer's suite runs, on the oldest and the newest Node.js the
-    # suites were written for.
+    # suites were written for. The glob cannot notice a page with no suite:
+    # tests/skills/test_skill_folders.py, in the pytest job above, fails when
+    # a folder under viewer/ has no *.test.mjs under tests/viewer/.
     runs-on: ubuntu-latest
     strategy:
       matrix:
