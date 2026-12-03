@@ -103,12 +103,22 @@ cat >"$WORK/failing-tar/tar" <<EOF
 exit 1
 EOF
 chmod +x "$WORK/failing-tar/tar"
-out=$(cd "$REPO" && PATH="$WORK/failing-tar:$PATH" bash "$SCRIPT" HEAD "$WORK/ed10" 2>&1)
-check "exit status is not 0" "$([ $? -ne 0 ] && echo failed)" failed
-check_file_absent "no partial OUT_DIR/claude" "$WORK/ed10/claude"
+run_failing_tar() { # args...; sets $out, $status
+  out=$(cd "$REPO" && PATH="$WORK/failing-tar:$PATH" bash "$SCRIPT" "$@" 2>&1)
+  status=$?
+}
+run_failing_tar HEAD "$WORK/ed10"
+check "exit status is not 0" "$([ "$status" -ne 0 ] && echo failed)" failed
+check_file_absent "no OUT_DIR left when the run made it" "$WORK/ed10"
 run HEAD "$WORK/ed10"
 check "a retry succeeds" "$status" 0
 check_file_exists "and writes the manifest" "$WORK/ed10/claude/.claude-plugin/plugin.json"
+mkdir -p "$WORK/ed11"
+printf 'keep\n' >"$WORK/ed11/keep.txt"
+run_failing_tar HEAD "$WORK/ed11"
+check "exit status is not 0 in an existing OUT_DIR" "$([ "$status" -ne 0 ] && echo failed)" failed
+check_file_absent "no partial OUT_DIR/claude" "$WORK/ed11/claude"
+check_file_exists "an existing OUT_DIR keeps its files" "$WORK/ed11/keep.txt"
 
 section "folder: reads the commit, not the working tree"
 new_repo

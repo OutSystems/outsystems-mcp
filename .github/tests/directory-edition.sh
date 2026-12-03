@@ -72,10 +72,13 @@ fi
 
 if [ -z "$branch" ]; then
   [ -e "$out/claude" ] && die "already exists: $out/claude"
+  # A failure below removes what this run created, so a retry can start
+  # over: OUT_DIR/claude, which did not exist, and OUT_DIR itself when this
+  # run made it.
+  made_out=
+  [ -d "$out" ] || made_out=1
   mkdir -p "$out"
-  # OUT_DIR/claude did not exist, so a failure below removes it whole and
-  # a retry can start over.
-  trap 'rm -rf "$out/claude"' EXIT
+  trap 'rm -rf "$out/claude"; if [ -n "$made_out" ]; then rmdir "$out" 2>/dev/null || true; fi' EXIT
   git archive "$rev" claude | tar -x -C "$out"
   printf '%s\n' "$manifest" >"$out/$MANIFEST"
   rm -f "$out/$MCP_FILE"
