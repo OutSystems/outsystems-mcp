@@ -1,7 +1,7 @@
 ---
 name: legacy-modernization-overview
 description: >-
-  Build the Legacy Modernization Factory overview report, a single self-contained HTML page that explains how the factory works, with a fixed section structure and the OutSystems report look (Inter, white, OutSystems red used sparingly, hairline sections, KPI cards, a five-stage flow with its loops). Use whenever the user asks how this factory or plugin works, wants an overview, explainer or one-pager of it to read or share, or asks about its stages, gates, human checkpoints, sources, skills or commands, even if they never type /how-it-works. Not for: the client Business Specification or Implementation Report of a migration -> outsystems-handover-docs; extracting requirements from source -> legacy-requirements-extraction; running a migration -> the /workflow-legacy-app command.
+  Build the Legacy Modernization overview report, a single self-contained HTML page that explains how Legacy Modernization works, with a fixed section structure and the OutSystems report look (Inter, white, OutSystems red used sparingly, hairline sections, KPI cards, a five-stage flow with its loops). Use whenever the user asks how Legacy Modernization or this plugin works, wants an overview, explainer or one-pager of it to read or share, or asks about its stages, gates, human checkpoints, sources, skills or commands, even if they never type /how-it-works. Not for: the client Business Specification or Implementation Report of a migration -> outsystems-handover-docs; extracting requirements from source -> legacy-requirements-extraction; running a migration -> the /workflow-legacy-app command.
 license: MIT
 compatibility: Any Agent Skills host that can read the installed plugin and write a file. Needs no tenant or MCP tools. The page loads Inter from Google Fonts and html2canvas from cdnjs, and falls back to system fonts offline.
 allowed-tools: Read Write Glob Grep
@@ -12,7 +12,7 @@ metadata:
 
 # Legacy Modernization overview report
 
-When someone asks how the factory works, the answer is a **report page**, not
+When someone asks how Legacy Modernization works, the answer is a **report page**, not
 a wall of chat text. This skill sets the page's structure and its look, and it
 reads the **content from the plugin itself every time**. Skills, commands,
 gates and supported sources change between releases, so a page written from
@@ -109,7 +109,7 @@ rather than reorder or merge sections.
 
 | # | Section | Answers | Holds |
 |---|---|---|---|
-| 0 | Masthead | Where am I? | Sticky bar: logo, `/`, "Legacy Modernization Factory", anchor links to each section present |
+| 0 | Masthead | Where am I? | Sticky bar: logo, `/`, "Legacy Modernization", anchor links to each section present |
 | 1 | Intro | What is it? | Eyebrow, one-sentence headline (the promise, key phrase in red), a lead paragraph naming the two human decisions, four "why" points (fidelity, UI, proven quality, minimal intervention), a meta row (licence, ODC with Mentor) |
 | 2 | Overview | When is an app done? | A one-line headline (the two checks in red), four KPI cards (stages, human decisions, specialist roles, tests per requirement), then a blue "What you get" note beside a yellow "What it needs" note |
 | 3 | How it works | What happens, in what order? | The five-stage flow (Extract, Design, Generate, Verify, Hand over), the loops, and a legend that explains each loop in one sentence |
@@ -123,7 +123,7 @@ same. Only the facts inside them change.
 
 | Where | Text |
 |---|---|
-| Intro eyebrow | Legacy Modernization Factory |
+| Intro eyebrow | Legacy Modernization |
 | Intro `h1` | Modernize into **high-quality apps** with a top-class UI, at high fidelity, with minimal human intervention (the bold part in red) |
 | Why points | High fidelity. · Top-class UI. · High quality, proven. · Minimal human intervention. (bodies from `overview.md`) |
 | Overview `h2` | An app is done when it meets **its requirements** and matches **its approved design** (the bold parts in red) |
@@ -183,7 +183,7 @@ Rules for the content:
   available on the user's tenant.
 - **Limited availability.** Until general availability, the yellow "What it
   needs" note says access is per tenant and is requested from OutSystems, and
-  so does any chat answer about running the factory.
+  so does any chat answer about running Legacy Modernization.
 
 ## Look
 
