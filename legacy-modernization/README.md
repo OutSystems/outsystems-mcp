@@ -15,7 +15,7 @@ no MCP server, tenant URL or token of its own.
 Legacy modernization is in limited availability until general availability. Access is
 per tenant: the `modernize_*` tools appear only on tenants that have it. Every command
 and skill in this plugin checks for them first, except the overview (`/how-it-works` and
-the `legacy-modernization-overview` skill), which only explains the toolkit and says it is
+the `legacy-modernization-overview` skill), which only explains Legacy Modernization and says it is
 in limited availability. On any other tenant the agent says
 "Legacy modernization is in limited availability and isn't enabled for your tenant yet. Contact OutSystems if you'd like access." and stops. To request access, contact your OutSystems team.
 
@@ -39,7 +39,7 @@ Extraction needs your tenant enabled for it. On an enabled tenant it currently r
 | `/legacy-modernization:extract-requirements` | Extracts a requirements spec collection from legacy sources through the OutSystems MCP `modernize_*` tools, then hands off to `/workflow-legacy-app`. |
 | `/legacy-modernization:generate-design-options` | The design half of the migration on its own: about three design options, a pause for your pick, then the design gate on the picked one. Builds nothing. |
 | `/legacy-modernization:workflow-legacy-app` | Builds the replacement app from that spec: design, Mentor build in per-chunk publishes, review and test gates, and a closing report. |
-| `/legacy-modernization:how-it-works` | A one-page overview of the toolkit, or the answer to one question about it. |
+| `/legacy-modernization:how-it-works` | A one-page overview of Legacy Modernization, or the answer to one question about it. |
 
 ## Skills
 
@@ -48,7 +48,7 @@ Extraction needs your tenant enabled for it. On an enabled tenant it currently r
 | `legacy-requirements-extraction` | extracting the specs of legacy source code through the `modernize_*` tools |
 | `outsystems-handover-docs` | the client Business Specification and Implementation Report pair |
 | `outsystems-test-evidence-pack` | a Playwright test evidence pack shipped beside the app |
-| `legacy-modernization-overview` | the toolkit overview page behind `/how-it-works` |
+| `legacy-modernization-overview` | the Legacy Modernization overview page behind `/how-it-works` |
 
 The roles also use the general Mentor build skills, which aren't specific to legacy
 modernization and ship in the `outsystems` plugin: `outsystems-app-build`,
