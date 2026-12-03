@@ -2,9 +2,9 @@
 name: outsystems-spec-driven-build
 description: '[Beta] Drive ODC Mentor to bootstrap an OutSystems app from a TEXT-ONLY structured spec. For Figma/image/HTML inputs, use `outsystems-design-to-app` instead. EXPERIMENTAL — Mentor is built for in-flow edits, so treat results as draft scaffolds for review, NOT ship-ready apps. A spec check first confirms every screen names a role the spec defines and that entities are listed, and warns when relationships or integrations are not stated; then it drives Mentor in two parts, data model then screens, each published, with guardrails against its known mistakes. Three entry modes — your own markdown spec file, an interview, or clone from an example template. Use when the user asks to "build a new app from spec", "generate an app from requirements", "have Mentor build [app] from this spec", "build an app from this written description", "write a spec for a new app and build it", or similar spec- or requirements-driven greenfield asks with NO design artifact. Not for OutSystems 11 (O11) or Service Studio.'
 license: MIT
-compatibility: Ships for Claude Code, Cursor and Kiro. Needs a shell with Python 3.10+ (standard library only; on Windows the interpreter may be `python` or `py -3`), so Claude Desktop's Chat tab, which has no shell, can't run it. Requires the `outsystems` MCP server connected and authenticated, with the session-based Mentor tools available, and builds on the main `outsystems` skill for session, polling and publish rules. Mentor must be enabled on the tenant.
+compatibility: Ships for Claude Code, Cursor and Kiro. Needs no shell and no Python; the agent reads the skill's templates and writes the spec, the Mentor prompts and the build report with its own file tools. Requires the `outsystems` MCP server connected and authenticated, with the session-based Mentor tools available, and builds on the main `outsystems` skill for session, polling and publish rules. Mentor must be enabled on the tenant.
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
   author: outsystems-r-and-d
   maturity: beta
 ---
@@ -21,7 +21,7 @@ Generate a new OutSystems app from a structured, text-only spec via ODC Mentor. 
 
 - **The `outsystems` MCP server connected and authenticated**, per the main `outsystems` skill.
 - **Mentor enabled on the tenant** (this skill drives Mentor).
-- **A shell with Python 3.10+** to run `scripts/build.py` (standard library only). The script never calls the MCP; it handles the spec, the prompts and the report. The commands below say `python3`; on Windows use `python` or `py -3` if `python3` isn't found.
+- **File read and write tools.** You read this skill's templates and references, and write the spec, the Mentor prompts and the report in the working folder yourself. No shell and no script are needed.
 - **A target app.** Either a new Web app the skill creates (after confirmation) from the standard template, or an empty app the user already created in ODC Studio; see Step 4.
 
 ## When NOT to use
@@ -35,9 +35,9 @@ Generate a new OutSystems app from a structured, text-only spec via ODC Mentor. 
 
 Keep the build's files in a `spec-driven-build/<APP_NAME>/` folder inside the user's current workspace (create it with the file-write tool), not directly in the home folder or a configuration folder. Below, `<work>` is that folder and `<skill>` is this skill's directory.
 
-- Contents: `spec.md`, `answers.json` (interview mode), `result-data.json` and `result-screens.json` (plus one file per fix turn, such as `result-seed-fix.json`), `build-report.md`.
+- Contents: `spec.md`, `answers.json` (interview mode), `prompt-data.md` and `prompt-screens.md`, `result-data.json` and `result-screens.json` (plus one file per fix turn, such as `result-seed-fix.json`), `build-report.md`.
 - Retention: the user owns it; nothing expires.
-- A Mentor run's terminal events can be large (50–500 KB). If a large result arrives inline, save it to `<work>` and re-read only what you need; if the harness already saved it to disk, pass that path on.
+- A Mentor run's terminal events can be large (50–500 KB). If a large result arrives inline, save it to `<work>` and re-read only what you need; if the harness already saved it to disk, use that file and give its path in the report instead of copying it.
 
 ## Procedure
 
@@ -49,46 +49,30 @@ Three entry modes:
 
 #### Mode A: The user provides a spec file
 
-Copy it to `<work>/spec.md`, then validate it (Step 2). If it's missing sections, either fix it with the user or fall through to Mode B's interview to fill the gaps.
+Copy it to `<work>/spec.md`, then check it (Step 2). If it's missing sections, either fix it with the user or fall through to Mode B's interview to fill the gaps.
 
 #### Mode B: Interview the user
 
-```bash
-python3 "<skill>/scripts/build.py" list-questions
-```
-
-Ask each question in turn and wait for the answer (skip one the user already answered, such as new or existing). Write the answers to `<work>/answers.json` (one key per question `id`), then assemble the spec:
-
-```bash
-python3 "<skill>/scripts/build.py" assemble-spec --answers "<work>/answers.json" --app-name "<APP_NAME>" --output "<work>/spec.md"
-```
+Read the questions in `<skill>/templates/interview-questions.json`. Ask each question in turn and wait for the answer (skip one the user already answered, such as new or existing). Write the answers to `<work>/answers.json` (one key per question `id`), then assemble `<work>/spec.md` from them as `<skill>/references/assembling-the-spec.md` describes: the app name from Step 1 as the title, each answer in its section as the user gave it, roles, entities and enums as bullets, the screens as a table, and a marker for each missing answer.
 
 #### Mode C: Start from the example
 
 Copy `<skill>/templates/example-spec.md` to `<work>/spec.md` and fill it in with the user (the app name, the target app line, and every section). The blank template is `<skill>/templates/spec-template.md`.
 
-### Step 2: Validate the spec
+### Step 2: Check the spec
 
-```bash
-python3 "<skill>/scripts/build.py" validate-spec --spec "<work>/spec.md"
-```
+Apply every check in `<skill>/references/spec-check.md` to `<work>/spec.md`, and show the user the result in the form it gives. It finds **errors** and **warnings**:
 
-It reports **errors** (exit code 1) and **warnings** (exit code 0):
-
-- **Errors:** a required section (1 Overview, 2 Roles, 3 Data model, 4 Screens + RBAC, 8 Out of scope) is missing, nearly empty, or still marked `(NOT PROVIDED`; a placeholder from `templates/spec-template.md` is left; no roles, no entities or no screens are listed; a screen has no role; a screen names a role that section 2 doesn't define (`Anonymous` and `All authenticated` are always allowed).
+- **Errors:** a required section (1 Overview, 2 Roles, 3 Data model, 4 Screens + RBAC, 8 Out of scope) is missing, nearly empty, or still marked `(NOT PROVIDED`; a section number appears twice; the spec holds a `<spec>` or `</spec>` tag; a placeholder from `templates/spec-template.md` is left; no roles, no entities or no screens are listed; a screen has no role; a screen names a role that section 2 doesn't define (`Anonymous` and `All authenticated` are always allowed).
 - **Warnings:** two or more entities and no relationships stated; section 6 Integrations missing or empty (it should say "None" when there are none); no `**Target app:**` line.
 
-Fix every error with the user before going on. Show the warnings and let the user decide.
+**Stop on any error:** fix every one with the user before going on, then check the spec again. Show the warnings and let the user decide. Check the spec again after every later edit too: the Mentor prompts are built only from a spec that passed.
 
 ### Step 3: Confirm with the user before firing Mentor
 
 Before firing Mentor, **show the user the final spec** and get explicit confirmation. Mentor calls can be expensive; a missed requirement at this step costs a full re-run.
 
-```bash
-python3 "<skill>/scripts/build.py" show-spec --spec "<work>/spec.md"
-```
-
-Display the output. Ask the user a yes/no and wait for an explicit answer: *"Ready to fire Mentor with this spec?"* Name the target app in the question, using the Step 1 app name (a new Web app named X, created from the standard template in portfolio Y, or the existing app X) and say the build runs in two parts, the data model first and then the screens, each followed by a publish.
+Show the whole of `<work>/spec.md` as it stands, not a summary of it. Ask the user a yes/no and wait for an explicit answer: *"Ready to fire Mentor with this spec?"* Name the target app in the question, using the Step 1 app name (a new Web app named X, created from the standard template in portfolio Y, or the existing app X) and say the build runs in two parts, the data model first and then the screens, each followed by a publish.
 
 This go/no-go covers the Mentor edits only. **Each tenant write gets its own confirmation** (main `outsystems` skill): creating the app (Step 4) and each publish (Steps 5 and 6). Don't offer to approve those writes in advance.
 
@@ -110,46 +94,43 @@ Use **this one session for both parts and their publishes** (main `outsystems` s
 
 The build follows the main `outsystems` skill's order: the data model is built and published first, so the screens are built on a saved revision and a failure in the screens part costs only that part.
 
-```bash
-python3 "<skill>/scripts/build.py" build-prompt --spec "<work>/spec.md" --part data
-```
+Write the Mentor turn for part 1 to `<work>/prompt-data.md`: a copy of `<skill>/templates/mentor-prompt-data.md` with its `{{SPEC}}` line replaced by the spec's data sections, from the spec that passed Step 2. Change nothing else in the template, not even its line breaks. The data sections are, in the order the spec has them:
 
-The output is the Mentor turn for part 1: the spec's data sections (overview, roles, data model, integrations, out of scope, acceptance criteria, notes) between `<spec>` and `</spec>`, then the data guardrails, among them:
+- everything before the spec's first numbered section heading (a line that starts with `## `, a number and a period): the title and any intro;
+- sections 1, 2, 3, 6, 8, 9 and 10 (overview, roles, data model, integrations, out of scope, acceptance criteria, notes), each one whole, from its heading line up to the next numbered section heading, its `---` rule and any `###` part included. Sections 4, 5, 7 and any other number stay out.
+
+Drop the blank lines at the start and end of the spec and at the end of each piece, and put one blank line between pieces. A spec without any numbered section goes in whole.
+
+The result is the Mentor turn for part 1: the spec's data sections between `<spec>` and `</spec>`, then the data guardrails, among them:
 - *"Build only the data part in this turn. Do NOT create screens, screen logic, navigation or menu entries yet."*
 - *"Bootstrap the sample data with a Timer that runs when the app is published"*: a `Bootstrap<Entity>` action for each non-static entity that inserts only when the entity is empty, one generated `Create<Entity>` call per row, all called by `BootstrapData` from a Timer named `BootstrapTimer`; each action logs `inserted N rows` or `skipped, N present`; no SQL inserts, literal dates. Skipped when the spec says to skip sample data (Section 8 or 10).
 - *"Do NOT publish the app in this turn."*
 
-Send it as one Mentor turn on the session, unchanged: don't rewrite or drop the guardrails. Then:
+Send the text of `<work>/prompt-data.md` as one Mentor turn on the session, unchanged: don't rewrite or drop the guardrails. Then:
 
-1. **Poll the run to terminal** and read its completion signals for `app_key` **as the main `outsystems` skill describes**; save the terminal result to `<work>/result-data.json` (one replay of the run read from cursor 0, not the poll pages, so the summary isn't counted twice). Render the report, which records whether the turn landed:
+1. **Poll the run to terminal** and read its completion signals for `app_key` **as the main `outsystems` skill describes**; save the terminal result to `<work>/result-data.json` (one replay of the run read from cursor 0, not the poll pages, so the summary isn't counted twice). Write the report, which records whether the turn landed: fill `<skill>/assets/report-template.md` with this turn, labelled `data`, as `<skill>/references/build-report.md` describes, and save it as `<work>/build-report.md`.
 
-   ```bash
-   python3 "<skill>/scripts/build.py" render-report --spec "<work>/spec.md" --result "<work>/result-data.json" --label data --app-key "<app_key>" --output "<work>/build-report.md"
-   ```
-
-   It accepts a saved terminal response, the list of pages read from the start of the run, or either one as the harness saved it, and shows each turn's status, whether it **landed** (the main skill's completion signals: status, turn error, validation errors, whether the change was applied) and Mentor's summary. **Exit 1 means the last turn didn't land:** don't publish it as built.
+   It shows each turn's status, whether it **landed** (the main skill's completion signals: status, turn error, validation errors, whether the change was applied) and Mentor's summary. **A Landed line of no on the last turn means it didn't land:** don't publish it as built.
 2. **Check whether Mentor published on its own.** The prompt forbids it, but a build turn can still end in a publish. Look in the turn's result and events for a publication key or a "published" message. If it did, don't publish again: tell the user Mentor published without asking, and follow that publish to its outcome.
-3. **If the turn didn't land**, send one targeted fix turn on the same session (the problems with concrete values, ending with "Do NOT publish the app in this turn"), save its result next to the first one, and render the report again with one `--result` and `--label` per turn, in order. A fix turn that landed clears the earlier failure. This is the part's one fix turn, a retry after a timeout included (below). **If the fix turn didn't land either, stop:** don't publish, and report the Landed lines and the `sessionId`.
+3. **If the turn didn't land**, send one targeted fix turn on the same session (the problems with concrete values, ending with "Do NOT publish the app in this turn"), save its result next to the first one as `<work>/result-data-fix.json`, and add it to the report as a turn labelled `data fix`, after the first. A fix turn that landed clears the earlier failure. This is the part's one fix turn, a retry after a timeout included (below). **If the fix turn didn't land either, stop:** don't publish, and report the Landed lines and the `sessionId`.
 4. **Publish part 1** (Publishing, below) once its last turn landed.
 5. **Check the sample data** (skip when the spec says to skip it). `BootstrapTimer` runs right after the publish. Search the app's runtime logs for "Bootstrap", reading only lines written after this publish finished, and expect one line per non-static entity: `Bootstrap<Entity>: inserted N rows`, or `skipped, N present` when an earlier publish already seeded it. The timer runs asynchronously, so if nothing shows yet, wait briefly and check once more. If a line shows an error, or there is still nothing, don't start part 2:
    - Check with the actions context lookup whether `BootstrapData` exists. If it does, the fix is the wiring or the named action, not a new timer.
-   - Send one fix turn on the same session that says what to fix and ends with *"Never create a second Bootstrap<Entity>, BootstrapData or BootstrapTimer. Do NOT publish the app in this turn."* Save its result as `<work>/result-seed-fix.json` and render the report again with it.
+   - Send one fix turn on the same session that says what to fix and ends with *"Never create a second Bootstrap<Entity>, BootstrapData or BootstrapTimer. Do NOT publish the app in this turn."* Save its result as `<work>/result-seed-fix.json` and add it to the report as a turn labelled `seed fix`.
    - If it landed, confirm and publish it, and check again; if it didn't land, stop as in item 3. If the check still fails after that publish, carry on and say so in the report.
 
 ### Step 6: Part 2, the screens
 
 Only after part 1 is published. If the user declined that publish, stop here unless they explicitly ask to go on; tell them everything stays unpublished in the session until the end.
 
-```bash
-python3 "<skill>/scripts/build.py" build-prompt --spec "<work>/spec.md" --part screens
-```
+Write the Mentor turn for part 2 to `<work>/prompt-screens.md`: a copy of `<skill>/templates/mentor-prompt-screens.md` with its `{{SPEC}}` line replaced by the whole spec that passed Step 2, without the blank lines at its start and end. Change nothing else in the template.
 
-The output is the Mentor turn for part 2: the whole spec, then the screen guardrails, among them:
+The result is the Mentor turn for part 2: the whole spec, then the screen guardrails, among them:
 - *"Respect the role-per-screen assignments in Section 4 EXACTLY. Do NOT default screens to anonymous/public access."*
 - *"The data part already exists: build on it."* No new roles or entities, and no changes to the bootstrap actions or timer; a missing attribute or role is added and named in the summary.
 - *"Do NOT publish the app in this turn."*
 
-Send it on the **same session**, unchanged, and handle it as in part 1: poll, save the terminal result to `<work>/result-screens.json`, render the report with every build and fix turn so far, not the publish turns (`--result "<work>/result-data.json" --label data --result "<work>/result-screens.json" --label screens`, plus any fix turns, in order), check that Mentor didn't publish on its own, and send one fix turn if it didn't land; if that one didn't land either, stop as in Step 5, item 3. Then **publish part 2**.
+Send it on the **same session**, unchanged, and handle it as in part 1: poll, save the terminal result to `<work>/result-screens.json`, add it to the report as a turn labelled `screens` (the report keeps every build and fix turn so far, in order, not the publish turns), check that Mentor didn't publish on its own, and send one fix turn if it didn't land (its result in `<work>/result-screens-fix.json`, its turn labelled `screens fix`); if that one didn't land either, stop as in Step 5, item 3. Then **publish part 2**.
 
 > **Don't cancel a turn whose work you want:** its in-flight edits may not land. If a turn fails or times out, retry in the same session as the main `outsystems` skill describes: raise the turn-time ceiling where the catalog offers one; otherwise send a follow-up turn that asks Mentor to finish only what is still missing from this part, reusing what it already built. This retry is the part's one fix turn (Step 5, item 3). If the session ended after part 1 was published, open a new session and reference the same `app_key` in its asset references, then send part 2 there.
 
@@ -186,8 +167,8 @@ When the part 2 publish has landed:
 The main `outsystems` skill's rules apply. Skill-specific:
 
 - **Don't edit a System-module template app as the target.** `Template_*` / `template_*` / `OutSystems Sample Data` are rejected by Mentor's Model API. Create a new app from the standard template instead (Step 4).
-- **Don't skip the spec validation step.** It catches screens without a role, roles the spec never defines and missing data model details before Mentor builds on them.
-- **Don't omit the guardrails in the prompt.** They target Mentor's known mistakes; removing them brings those mistakes back.
+- **Don't skip the spec check, or any check in it.** It catches screens without a role, roles the spec never defines and missing data model details before Mentor builds on them.
+- **Don't omit the guardrails in the prompt, or reword them.** They target Mentor's known mistakes; removing them brings those mistakes back. Send the prompt templates word for word, with only their `{{SPEC}}` line replaced.
 
 ## Related skills (chain after a successful build)
 
