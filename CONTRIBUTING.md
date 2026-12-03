@@ -125,7 +125,7 @@ Common scopes: `plugin`, `power`, `kiro`, `skill`, `mentor`, `README`.
 
 ## Testing
 
-Apart from the Beta skills' scripts, the shipped content has no automated test suite: verify changes manually, accounting for every harness in the AGENTS.md table as step 4 above requires. `.github/tests/run.sh` covers six parts:
+Apart from the Beta skills' scripts, the shipped content has no automated test suite: verify changes manually, accounting for every harness in the AGENTS.md table as step 4 above requires. `.github/tests/run.sh` covers seven parts:
 
 1. `.github/workflows/ai-review.yml`: its shell steps and structural guarantees.
 2. The deployment-impact recipe in all five skill docs. `.github/tests/skill-deploy-impact-recipe.test.sh` pins it word for word and checks that it is byte-identical across them. `.github/tests/spec_deploy_impact_recipe.test.sh` checks it against the recipe's requirements.
@@ -133,8 +133,9 @@ Apart from the Beta skills' scripts, the shipped content has no automated test s
 4. The platform check near the top of the five skill docs (the block that opens with "Platform check, only when both OutSystems MCP servers are connected"). `.github/tests/skill-platform-check.test.sh` checks that it occurs once per doc ahead of the first section and is byte-identical across them. The same suite checks the sentences in the "Go straight to the task", "Never guess opaque IDs" and "Confirm before tenant-state mutations" Rules bullets that keep those rules from overriding it, and the "Platform first" Rules bullet, byte-identical across the five skill docs. It also checks the O11 exclusions in the skill and Beta skill descriptions and in the feedback scope, and the README troubleshooting row for a request that lands on the wrong platform.
 5. The Caveats bullet that states what a `context_graph` match proves (an import or a reference, not a use) and routes the search for the apps that import or reference an entity to `context_search`. `.github/tests/skill-graph-root-list.test.sh` checks it in all five skill docs and holds it byte-identical across them. It also checks that no skill doc names `graph_root_not_found` or the phrase "apps that use an entity".
 6. The plugin version. `.github/tests/plugin-version-lockstep.test.sh` checks it in every file that carries it.
+7. The Claude plugin directory edition. `.github/tests/directory-edition.test.sh` tests `directory-edition.sh`, which builds it, and builds the edition of this repository's `claude/` at HEAD.
 
-Run `run.sh` when you touch that workflow, a skill doc, the README, or a file that carries the plugin version. No CI runs `run.sh` itself. `.github/workflows/skills-tests.yml` runs `skill-platform-check.test.sh` on its own, on pull requests that touch the skill docs, the README or that suite. The `plugin-version.yml` workflow runs the plugin version check on every pull request (see "Versioning and Releases").
+Run `run.sh` when you touch that workflow, a skill doc, the README, or a file that carries the plugin version. No CI runs `run.sh` itself. `.github/workflows/skills-tests.yml` runs `skill-platform-check.test.sh` on its own, on pull requests that touch the skill docs, the README or that suite. The `plugin-version.yml` workflow runs the plugin version check and the directory edition suite on every pull request (see "Versioning and Releases").
 
 The three architecture Beta skills' scripts and `outsystems-spec-driven-build`'s script have offline suites in `tests/skills/` (Python 3.10+ and `pytest`; the scripts themselves use only the standard library): `python3 -m pytest -q -p no:cacheprovider tests/skills`. They also check that the Cursor and Kiro copies match `claude/skills/`. `.github/workflows/skills-tests.yml` runs them on every pull request that touches those folders. They test the scripts against recorded responses; a change to a Beta skill still needs a live run through an agent against a tenant.
 
@@ -148,9 +149,19 @@ claude plugin install outsystems@outsystems --config tenant_hostname=mycompany.o
 claude mcp list   # expect: plugin:outsystems:outsystems: https://mycompany.outsystems.dev/mcp (HTTP) - ! Needs authentication
 ```
 
-The plugin declares the MCP server itself (the `mcpServers` key of `claude/.claude-plugin/plugin.json`), so there is no `claude mcp add` step; a user-scope `outsystems` entry left over from an older recipe shadows the plugin's server when both point at the same URL. To keep the test away from your real install, point `CLAUDE_CONFIG_DIR` at an empty directory for these commands; `claude plugin install`, `claude plugin details`, and `claude mcp list` all work there without signing in. Then restart Claude Code and run an OutSystems-related prompt end-to-end (e.g. `app_list` followed by `mentor_start` → poll → `publish_start`).
+The plugin declares the MCP server itself (the `mcpServers` key of `claude/.claude-plugin/plugin.json`), so there is no `claude mcp add` step in the GitHub edition (the directory edition, which declares no server, is covered after the next paragraph); a user-scope `outsystems` entry left over from an older recipe shadows the plugin's server when both point at the same URL. To keep the test away from your real install, point `CLAUDE_CONFIG_DIR` at an empty directory for these commands; `claude plugin install`, `claude plugin details`, and `claude mcp list` all work there without signing in. Then restart Claude Code and run an OutSystems-related prompt end-to-end (e.g. `app_list` followed by `mentor_start` → poll → `publish_start`).
 
 The server is declared inline in the manifest, not in a `claude/.mcp.json`. Two things follow. `claude plugin validate ./claude` schema-checks the inline `mcpServers` block, so a broken entry fails validation instead of showing up only at load time. And the server stays with the manifest when a copy of the plugin loses its root files: after the Claude desktop app updated the plugin from 1.12.0 to 1.13.0, some installs had no `.mcp.json` and no `LICENSE` while `.claude-plugin/` arrived intact. Do not move the server back to a `claude/.mcp.json`; `.github/tests/plugin-version-lockstep.test.sh` fails if that file exists.
+
+To test the Claude plugin directory edition (see AGENTS.md, "The Claude plugin directory edition"), build it from a commit into a scratch folder and load it from there, again with `CLAUDE_CONFIG_DIR` pointing at an empty directory:
+
+```bash
+bash .github/tests/directory-edition.sh HEAD <scratch-folder>
+claude plugin validate --profile directory --strict <scratch-folder>/claude
+claude --plugin-dir <scratch-folder>/claude
+```
+
+The edition reads only committed content, so commit first. A plugin loaded with `--plugin-dir` is not `outsystems@outsystems`, so the first OutSystems prompt takes the skill's `claude mcp add` path, as a directory install does: check that it asks for the tenant, registers `outsystems` at user scope, asks for a restart, and then signs in.
 
 ### Claude Desktop
 
@@ -301,6 +312,17 @@ Versioning follows [Semantic Versioning](https://semver.org/):
 - **PATCH** — fixes and clarifications that don't change how a user installs or invokes the integration.
 
 There is no automated release pipeline yet. After the version-bump commit lands on `main`, users pick up the change on their next `claude plugin install` or Claude Code auto-update, Claude Desktop plugin install or reinstall, Cursor Team Marketplace refresh, or Kiro Power re-fetch. Cursor and Kiro users then also run the refresh prompt in README.md, so that the plugin version header in their MCP config matches the new version.
+
+The Claude plugin directory lists the directory edition of `claude/`, which leaves the MCP server out (see AGENTS.md, "The Claude plugin directory edition"). To release to it, build the edition of the released commit onto the `claude-directory` branch and push that branch:
+
+```bash
+git fetch origin main claude-directory
+git branch -f claude-directory origin/claude-directory
+bash .github/tests/directory-edition.sh --branch claude-directory origin/main
+git push origin claude-directory
+```
+
+Skip the second command the first time, when the branch does not exist yet. The script moves the branch forward with a commit whose parents are the previous edition and the released commit, so the push needs no force. Then validate that branch in the directory's portal, with plugin path `claude`, and submit it.
 
 ### The `legacy-modernization` plugin
 

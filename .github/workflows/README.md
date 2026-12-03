@@ -187,8 +187,9 @@ carries the plugin version.
 its own, on pull requests that touch the skill docs, the README, `lib.sh` or
 that suite; the same workflow also runs the Beta skills' Python suites and
 the legacy-modernization plugin's script suites.
-`plugin-version.yml` runs `plugin-version-lockstep.test.sh` on its own on
-every pull request and on every push to `main`. On every pull request, it
+`plugin-version.yml` runs `plugin-version-lockstep.test.sh` and
+`directory-edition.test.sh` on their own on every pull request and on every
+push to `main`. On every pull request, it
 also runs `plugin-version-bump.test.sh` and then `plugin-version-bump.sh`.
 
 The step suites extract the `run:` bodies from the committed workflow and
