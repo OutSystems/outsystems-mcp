@@ -211,7 +211,8 @@ check_file_absent "no claude/.mcp.json" "$WORK/real/claude/.mcp.json"
 check_no_match "no variable left in the manifest" "$(cat "$R")" '\$\{'
 check "every other file matches HEAD" \
   "$(cd "$REPO_ROOT" && git ls-tree -r --name-only HEAD -- claude | grep -vxF -e claude/.claude-plugin/plugin.json -e claude/.mcp.json | while read -r f; do
-       git cat-file blob "HEAD:$f" | cmp -s - "$WORK/real/$f" || echo "$f"
+       if ! git cat-file blob "HEAD:$f" >"$WORK/blob"; then echo "$f: git could not read it"
+       elif ! cmp -s "$WORK/blob" "$WORK/real/$f"; then echo "$f: differs from HEAD"; fi
      done)" ""
 
 finish
