@@ -45,7 +45,7 @@ When a user opens Cursor with this plugin installed:
        "outsystems": {
          "url": "https://<TENANT>/mcp",
          "headers": {
-           "X-OutSystems-Plugin-Version": "1.15.0"
+           "X-OutSystems-Plugin-Version": "1.16.0"
          }
        }
      }
