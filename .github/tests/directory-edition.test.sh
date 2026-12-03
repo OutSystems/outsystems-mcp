@@ -93,6 +93,23 @@ run HEAD "$WORK/ed3"
 check "exit status" "$status" 0
 check "manifest unchanged" "$(cmp -s "$WORK/m.json" "$WORK/ed3/claude/.claude-plugin/plugin.json"; echo $?)" 0
 
+section "folder: a failed extraction leaves no partial folder"
+new_repo
+# A tar that extracts everything, then fails, as on a full disk.
+mkdir -p "$WORK/failing-tar"
+cat >"$WORK/failing-tar/tar" <<EOF
+#!/usr/bin/env bash
+"$(command -v tar)" "\$@"
+exit 1
+EOF
+chmod +x "$WORK/failing-tar/tar"
+out=$(cd "$REPO" && PATH="$WORK/failing-tar:$PATH" bash "$SCRIPT" HEAD "$WORK/ed10" 2>&1)
+check "exit status is not 0" "$([ $? -ne 0 ] && echo failed)" failed
+check_file_absent "no partial OUT_DIR/claude" "$WORK/ed10/claude"
+run HEAD "$WORK/ed10"
+check "a retry succeeds" "$status" 0
+check_file_exists "and writes the manifest" "$WORK/ed10/claude/.claude-plugin/plugin.json"
+
 section "folder: reads the commit, not the working tree"
 new_repo
 printf 'uncommitted\n' >"$REPO/claude/README.md"

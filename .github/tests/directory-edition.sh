@@ -73,9 +73,13 @@ fi
 if [ -z "$branch" ]; then
   [ -e "$out/claude" ] && die "already exists: $out/claude"
   mkdir -p "$out"
+  # OUT_DIR/claude did not exist, so a failure below removes it whole and
+  # a retry can start over.
+  trap 'rm -rf "$out/claude"' EXIT
   git archive "$rev" claude | tar -x -C "$out"
   printf '%s\n' "$manifest" >"$out/$MANIFEST"
   rm -f "$out/$MCP_FILE"
+  trap - EXIT
   exit 0
 fi
 
