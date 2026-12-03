@@ -49,7 +49,7 @@ claude/                   # The Claude plugin folder: what `claude plugin instal
     outsystems-app-architecture/      # Beta skill, same layout
     outsystems-dependency-impact/     # Beta skill, same layout (source for the Cursor and Kiro copies)
     outsystems-design-to-app/         # Beta skill: SKILL.md, references/, assets/enriched-blueprint.json, agents/openai.yaml (no script)
-    outsystems-spec-driven-build/     # Beta skill: SKILL.md, scripts/build.py, templates/, assets/report-template.md, agents/openai.yaml
+    outsystems-spec-driven-build/     # Beta skill: SKILL.md, templates/ (spec, interview and Mentor prompt templates), references/, assets/report-template.md, agents/openai.yaml
     outsystems-custom-code/           # Beta skill: SKILL.md, agents/openai.yaml (no script)
 copilot/
   mcp.json                # Copilot MCP server configuration
@@ -137,7 +137,7 @@ Apart from the Beta skills' scripts, the shipped content has no automated test s
 
 Run `run.sh` when you touch that workflow, a skill doc, the README, or a file that carries the plugin version. No CI runs `run.sh` itself. `.github/workflows/skills-tests.yml` runs `skill-platform-check.test.sh` on its own, on pull requests that touch the skill docs, the README or that suite. The `plugin-version.yml` workflow runs the plugin version check and the directory edition suite on every pull request (see "Versioning and Releases").
 
-The three architecture Beta skills' scripts and `outsystems-spec-driven-build`'s script have offline suites in `tests/skills/` (Python 3.10+ and `pytest`; the scripts themselves use only the standard library): `python3 -m pytest -q -p no:cacheprovider tests/skills`. They also check that the Cursor and Kiro copies match `claude/skills/`. `.github/workflows/skills-tests.yml` runs them on every pull request that touches those folders. They test the scripts against recorded responses; a change to a Beta skill still needs a live run through an agent against a tenant.
+The three architecture Beta skills' scripts have offline suites in `tests/skills/` (Python 3.10+ and `pytest`; the scripts themselves use only the standard library), and `tests/skills/spec-driven-build/` checks the Mentor prompt templates and shipped text of `outsystems-spec-driven-build`, which runs no script: `python3 -m pytest -q -p no:cacheprovider tests/skills`. They also check that the Cursor and Kiro copies match `claude/skills/`. `.github/workflows/skills-tests.yml` runs them on every pull request that touches those folders. They test the scripts against recorded responses; a change to a Beta skill still needs a live run through an agent against a tenant.
 
 ### Claude Code (plugin + skills)
 
