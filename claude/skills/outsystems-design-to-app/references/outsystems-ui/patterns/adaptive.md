@@ -7,6 +7,7 @@ description: OutSystems UI adaptive layout patterns — Columns2-6, ColumnsMediu
 
 > **Category:** Adaptive — device-aware layout primitives.
 > **Module:** OutSystemsUI
+> **Official cards:** each block's inputs, defaults, allowed values, placeholders and events are published at https://outsystems-ui.outsystems.com/llms-blocks.txt. This file adds which block to pick and how to compose it; where an input here differs from the official card, the card wins.
 
 Patterns covered: `Columns2`, `Columns3`, `Columns4`, `Columns5`, `Columns6`, `ColumnsMediumLeft`, `ColumnsMediumRight`, `ColumnsSmallLeft`, `ColumnsSmallRight`, `DisplayOnDevice`, `Gallery`, `MasterDetail`.
 
@@ -25,16 +26,9 @@ For built-in screen layout placeholders (`Header`, `MainContent`, `Title`, etc.)
 | Responsive product/card grid (1–8 per row) | `Gallery` |
 | List-pane / detail-pane split view | `MasterDetail` |
 
-## All Column blocks share the same arguments
+## Column blocks
 
-`Columns2`, `Columns3`, `Columns4`, `Columns5`, `Columns6`, `ColumnsMediumLeft`, `ColumnsMediumRight`, `ColumnsSmallLeft`, `ColumnsSmallRight`:
-
-| Parameter | Type | Purpose |
-|---|---|---|
-| `Columns*.GutterSize` | `Entities.GutterSize` | Gap between columns. Values: `None`, `ExtraSmall`, `Small`, `Base`, `Medium`, `Large`, `ExtraLarge`, `XXLarge`. |
-| `Columns*.PhoneBehavior` | `Entities.BreakColumns` | How columns collapse on phone. Values: `None` (keep side-by-side), `All` (stack all vertically), `First` (only the first column breaks to full width). |
-| `Columns*.TabletBehavior` | `Entities.BreakColumns` | Same enum, applied at tablet breakpoint. |
-| `Columns*.ExtendedClass` | Text | Extra CSS. |
+`Columns2`–`Columns6`, `ColumnsMediumLeft`, `ColumnsMediumRight`, `ColumnsSmallLeft` and `ColumnsSmallRight` share the same inputs.
 
 > The enum is `Entities.GutterSize` (not `Entities.Space`) for column gaps — even though the values match `Space`. Use `Entities.GutterSize.Base`, etc.
 
@@ -53,39 +47,17 @@ For built-in screen layout placeholders (`Header`, `MainContent`, `Title`, etc.)
 - Set `PhoneBehavior = Entities.BreakColumns.All` for desktop-first layouts that must stack on phones. `Entities.BreakColumns.None` keeps them side-by-side; `First` breaks only the first column to full width.
 - Style a column block through its `ExtendedClass`; it takes no `Width` / `Style` / `Margin`. Wrap it in a `Container` only to set width or margin.
 
-
 ## DisplayOnDevice
 
 Renders different content per device class. Each placeholder shows ONLY on its target device.
-
-**Arguments:** none.
-
-| Placeholder | Renders on |
-|---|---|
-| `DisplayOnDevice.OnDesktop` | Desktop. |
-| `DisplayOnDevice.OnTablet` | Tablet. |
-| `DisplayOnDevice.OnPhone` | Phone. |
 
 **Use for** truly different layouts per device. **Don't use for** simple responsive reflow — Column blocks handle that.
 
 Omit a placeholder to render nothing on that device.
 
-
 ## Gallery
 
 Responsive item grid. Auto-distributes children into rows based on the per-device row size.
-
-| Parameter | Type | Purpose |
-|---|---|---|
-| `Gallery.RowItemsDesktop` | Integer (`1`–`8`) | Items per row on desktop. |
-| `Gallery.RowItemsTablet` | Integer | Items per row on tablet. |
-| `Gallery.RowItemsPhone` | Integer | Items per row on phone (often `1`). |
-| `Gallery.ItemsGap` | `Space` Identifier | Gap between items. Default `Entities.Space.Base`. |
-| `Gallery.ExtendedClass` | Text | Extra CSS. |
-
-| Placeholder | Contents |
-|---|---|
-| `Gallery.Content` | The items. **For data-bound galleries, this MUST contain a `List`.** |
 
 **Critical pattern** — when items come from an aggregate:
 
@@ -101,21 +73,9 @@ For static items (e.g., a fixed set of features), put the widgets directly in `G
 
 **Don't** put cards directly in `Gallery.Content` when the data is dynamic — the grid won't know to repeat them.
 
-
 ## MasterDetail
 
 Side-by-side list/detail on desktop, drill-down on phone.
-
-| Parameter | Type | Default | Purpose |
-|---|---|---|---|
-| `MasterDetail.Height` | Text (CSS) | `""` | Fixed height (e.g. `"500px"`); empty = auto. |
-| `MasterDetail.LeftPercentage` | Decimal | `40` | Left pane width as % of total (desktop). |
-| `MasterDetail.OpenedOnPhone` | Boolean | `False` | When `True`, the detail pane is shown on phone (drill-down state). |
-
-| Placeholder | Contents |
-|---|---|
-| `MasterDetail.LeftContent` | List pane (typically a search + `TableRecords`/`List`). |
-| `MasterDetail.RightContent` | Detail pane (typically a Form or read-only detail). |
 
 **Event** `MasterDetail.DetailClose` — fires when user dismisses the detail pane on phone. Handler assigns `OpenedOnPhone = False`.
 
@@ -131,10 +91,3 @@ Side-by-side list/detail on desktop, drill-down on phone.
 2. **Gallery + List is the canonical card-grid pattern** for data-bound layouts. `List` alone (no Gallery) gives you a vertical list, not a grid.
 3. **Don't combine `DisplayOnDevice` with an `If` on `IsPhone()`** for the same content — pick one approach. `DisplayOnDevice` is purely visual; `IsPhone()` lets you branch behavior, too.
 4. **`MasterDetail.LeftPercentage`** only applies on desktop/tablet — phone collapses to drill-down regardless.
-
-## Accessibility notes
-
-- Column blocks expose semantic `<section>` elements. Don't replace them with `<div>` via `ExtendedClass`.
-- `DisplayOnDevice` server-side renders only the matching device's content — no client-side hidden DOM. Screen readers see only what's rendered, which is correct.
-- `Gallery` items rendered through `List` should have meaningful focusable elements (Link/Button) for keyboard navigation.
-- `MasterDetail` traps focus inside the detail pane on phone when open. Don't break this with custom focus management.
