@@ -1,0 +1,50 @@
+name: directory-rules
+
+# Checks the Claude plugin folder against the Claude plugin directory's
+# rules for organizations that are not Verified, before a change reaches
+# `main`. `claude plugin validate --profile directory --strict` runs the
+# part of the directory's checks that Claude Code ships;
+# `.github/tests/directory-rules.py` covers the policy findings that command
+# does not run, past the known findings in
+# `.github/tests/directory-rules-baseline.json`. The credential finding is
+# the directory's own judgment, so a pass here does not replace validating
+# the branch in the directory's portal. No path filter, so it reports on
+# every pull request and can be a required check. Needs no secrets.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  directory-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Test the directory rules check
+        run: bash .github/tests/directory-rules.test.sh
+
+      - name: Check claude/ against the directory rules, past the baseline
+        run: python3 .github/tests/directory-rules.py --baseline .github/tests/directory-rules-baseline.json claude
+
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      # A pinned Claude Code release, run with an empty configuration: the
+      # command reads only the plugin folder and needs no sign-in.
+      - name: Run Claude Code's directory profile on claude/
+        env:
+          CLAUDE_CONFIG_DIR: ${{ runner.temp }}/claude-config
+          DISABLE_AUTOUPDATER: "1"
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+        run: npx --yes @anthropic-ai/claude-code@2.1.328 plugin validate --profile directory --strict claude

@@ -1,0 +1,74 @@
+[
+  {
+    "rule": "LOCAL_CODE_FILE_TYPE",
+    "path": "skills/outsystems-app-architecture/assets/template.html",
+    "key": ".html",
+    "why": "RDEV-10833: the page moves to a hosted viewer"
+  },
+  {
+    "rule": "LOCAL_CODE_FILE_TYPE",
+    "path": "skills/outsystems-app-architecture/scripts/build.py",
+    "key": ".py",
+    "why": "RDEV-10833: the processing moves to the hosted viewer"
+  },
+  {
+    "rule": "LOCAL_CODE_FILE_TYPE",
+    "path": "skills/outsystems-dependency-impact/assets/template.html",
+    "key": ".html",
+    "why": "RDEV-10833: the page moves to a hosted viewer"
+  },
+  {
+    "rule": "LOCAL_CODE_FILE_TYPE",
+    "path": "skills/outsystems-dependency-impact/scripts/build.py",
+    "key": ".py",
+    "why": "RDEV-10833: the processing moves to the hosted viewer"
+  },
+  {
+    "rule": "LOCAL_CODE_FILE_TYPE",
+    "path": "skills/outsystems-spec-driven-build/scripts/build.py",
+    "key": ".py",
+    "why": "RDEV-10833: its steps move to templates and instructions"
+  },
+  {
+    "rule": "LOCAL_CODE_FILE_TYPE",
+    "path": "skills/outsystems-tenant-architecture/assets/template.html",
+    "key": ".html",
+    "why": "RDEV-10833: the page moves to a hosted viewer"
+  },
+  {
+    "rule": "LOCAL_CODE_FILE_TYPE",
+    "path": "skills/outsystems-tenant-architecture/scripts/build.py",
+    "key": ".py",
+    "why": "RDEV-10833: the processing moves to the hosted viewer"
+  },
+  {
+    "rule": "MCP_FORWARDS_CREDENTIAL_ENV",
+    "path": "skills/outsystems-custom-code/SKILL.md",
+    "key": "$BUILDPLATFORM",
+    "why": "RDEV-10833: reword the Dockerfile example without a variable"
+  },
+  {
+    "rule": "MCP_FORWARDS_CREDENTIAL_ENV",
+    "path": "skills/outsystems/SKILL.md",
+    "key": "~/.mcp-auth",
+    "why": "RDEV-10833: name the sign-in folder in words, in all five skill docs"
+  },
+  {
+    "rule": "MCP_FORWARDS_CREDENTIAL_ENV",
+    "path": "skills/outsystems/SKILL.md",
+    "key": "credential word beside a URL or command",
+    "why": "RDEV-10833: describe the upload link without calling it a credential"
+  },
+  {
+    "rule": "MCP_FORWARDS_CREDENTIAL_ENV",
+    "path": "skills/outsystems/SKILL.md",
+    "key": "authorization code",
+    "why": "RDEV-10833: leave remote sign-in to the authenticate tool's own instructions"
+  },
+  {
+    "rule": "LOCAL_CODE_NOT_READ",
+    "path": ".mcp.json",
+    "key": "outsystems.url",
+    "why": "RDEV-10833: by design in the GitHub edition; the directory edition leaves the server out"
+  }
+]
