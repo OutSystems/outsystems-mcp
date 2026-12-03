@@ -272,9 +272,10 @@ the suites pin down:
   version. A new plugin needs only a SemVer version. A change elsewhere,
   or a bump alone, passes.
 - `skill-withheld-graph.test.sh` - the Caveats bullet for a deployment
-  that does not serve the app model graph, byte-identical in the five skill
-  docs, and the matching refusal rule in Branch B of the dependency-impact
-  skill, so an agent never reports that refusal as no dependencies.
+  or a tenant that does not have the app model graph, byte-identical in
+  the five skill docs, and the matching refusal rule in Branch B of the
+  dependency-impact skill, so an agent never reports that refusal as no
+  dependencies.
 - `skill-platform-check.test.sh` - the platform check near the top of the
   five skill docs (the block that opens with "Platform check, only when both
   OutSystems MCP servers are connected"), once per doc ahead of the first
