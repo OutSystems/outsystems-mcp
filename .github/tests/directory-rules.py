@@ -45,7 +45,8 @@ matches anything does, so that it is removed once its finding is fixed.
 
 Usage: directory-rules.py [--baseline FILE] PLUGIN_DIR
 Exits 0 when the check passes, 1 when it fails, 2 on a usage error or when
-the folder cannot be read (git failing included).
+the folder cannot be read (git failing, or a plugin.json or MCP server file
+that does not parse, included).
 """
 
 from __future__ import annotations
@@ -139,8 +140,8 @@ REGISTRY_LINE = re.compile(
     r"|--(?:extra-)?index-url\b"
     r"|\bPIP_(?:EXTRA_)?INDEX_URL\b"
     r"|\bnpm_config_registry\b"
-    r"|^\s*(?:@[\w.-]+:)?registry\s*=",
-    re.IGNORECASE,
+    r"|^[ \t]*(?:@[\w.-]+:)?registry[ \t]*=",
+    re.IGNORECASE | re.MULTILINE,
 )
 AT_DOT_FILE = re.compile(r"(?<![\w@./])@\.[\w.-]+")
 
@@ -153,7 +154,11 @@ CLAUDE_CODE_VARIABLES = {
     "CLAUDE_SESSION_ID",
     "CLAUDE_PROJECT_DIR",
 }
-ENV_VARIABLE = re.compile(r"\$\{([A-Z][A-Z0-9_]+)\}|\$([A-Z][A-Z0-9_]+)\b|%([A-Z][A-Z0-9_]+)%|\$env:([A-Za-z_]\w*)")
+# %VAR% stops short of a closing % followed by a hex pair, which is a
+# percent-encoded URL (%E2%80%99) rather than a Windows variable.
+ENV_VARIABLE = re.compile(
+    r"\$\{([A-Z][A-Z0-9_]+)\}|\$([A-Z][A-Z0-9_]+)\b|%([A-Z][A-Z0-9_]+)%(?![0-9A-Fa-f]{2})|\$env:([A-Za-z_]\w*)"
+)
 AUTH_CODE = re.compile(r"callback\?code=|[?&]code=[^&\s`'\"]*&state=", re.IGNORECASE)
 SECRET_SOURCE = re.compile(
     r"\b(?:find|add)-generic-password\b"
@@ -180,7 +185,11 @@ URL_OR_COMMAND = re.compile(
     r"https?://|\bURL\b|`(?:claude|npx|npm|curl|wget|python3?|dotnet|docker|gh|git|security)\b[^`]*`"
 )
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+PARAGRAPH = re.compile(r"[^\n]+(?:\n[^\n]+)*")
 GRANT_ALLOWED = {"Read", "Grep", "Glob", "LS"}
+# One tool in an allowed-tools value: a name with an optional (...) rule,
+# whose spaces and commas belong to the rule.
+TOOL_ENTRY = re.compile(r"[^\s,()\[\]]+(?:\([^)]*\))?")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 FENCE = re.compile(r"^(```|~~~).*?^\1", re.DOTALL | re.MULTILINE)
 CODE_SPAN = re.compile(r"`[^`\n]+`")
@@ -267,11 +276,27 @@ def plugin_entries(root: pathlib.Path) -> list[tuple[str, str]]:
     return sorted(entries.items())
 
 
+class Unreadable(Exception):
+    """A configuration file the plugin needs that does not parse."""
+
+
 def load_json(path: pathlib.Path) -> object:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return None
+
+
+def load_config(root: pathlib.Path, rel: str) -> dict:
+    """A JSON object the plugin's configuration needs; Unreadable when it
+    does not parse, so that a broken file cannot pass as an empty one."""
+    try:
+        data = json.loads((root / rel).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise Unreadable(f"{rel} does not parse: {exc}") from exc
+    if not isinstance(data, dict):
+        raise Unreadable(f"{rel} is not a JSON object")
+    return data
 
 
 def manifest_paths(value: object) -> list[str]:
@@ -398,15 +423,23 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
                 Finding(FILE_TYPE, rel, m.group(0), line_of(text, m.start()), f"{m.group(0)} attaches a dot file")
             )
     if is_doc and in_skill_or_command and (front := FRONTMATTER.match(text)):
-        for fm_line in front.group(1).split("\n"):
+        fm_lines = front.group(1).split("\n")
+        for index, fm_line in enumerate(fm_lines):
             name, _, value = fm_line.partition(":")
             if name.strip() != "allowed-tools":
                 continue
-            tools = {t.strip().strip("\"'") for t in re.split(r"[,\s]+", value.strip(" []")) if t.strip()}
+            # A YAML list puts one tool per following "- " line.
+            values = [value]
+            for item in fm_lines[index + 1 :]:
+                if not item.lstrip().startswith("- "):
+                    break
+                values.append(item.lstrip()[2:])
+            tools = {t for v in values for t in TOOL_ENTRY.findall(v.replace('"', "").replace("'", ""))}
             extra = sorted(t for t in tools if t.split("(")[0] not in GRANT_ALLOWED)
             if extra:
+                # The frontmatter starts after the opening --- line.
                 found.append(
-                    Finding(TOOL_GRANT, rel, "allowed-tools", 2, f"allowed-tools grants {', '.join(extra)}")
+                    Finding(TOOL_GRANT, rel, "allowed-tools", index + 2, f"allowed-tools grants {', '.join(extra)}")
                 )
     if not credentials:
         return found
@@ -433,16 +466,22 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
                 f"{m.group(0)} is a home-folder path; describe the location in words",
             )
         )
-    for lineno, line in enumerate(text.split("\n"), 1):
-        for sentence in SENTENCE_END.split(line):
-            if CREDENTIAL_WORD.search(sentence) and URL_OR_COMMAND.search(sentence):
+    # A paragraph is joined before it is split into sentences, so that a
+    # sentence wrapped over two lines is read whole.
+    for para in PARAGRAPH.finditer(text):
+        offset = para.start()
+        for sentence in SENTENCE_END.split(para.group(0)):
+            start = text.index(sentence, offset)
+            offset = start + len(sentence)
+            joined = " ".join(sentence.split())
+            if CREDENTIAL_WORD.search(joined) and URL_OR_COMMAND.search(joined):
                 found.append(
                     Finding(
                         CREDENTIAL,
                         rel,
                         "credential word beside a URL or command",
-                        lineno,
-                        f"'{CREDENTIAL_WORD.search(sentence).group(0)}' in a sentence with a URL or a command",
+                        line_of(text, start),
+                        f"'{CREDENTIAL_WORD.search(joined).group(0)}' in a sentence with a URL or a command",
                     )
                 )
     for pattern, key, message in (
@@ -467,9 +506,10 @@ def mcp_servers(root: pathlib.Path, manifest: dict) -> list[tuple[str, str, dict
     if (root / ".mcp.json").is_file() and ".mcp.json" not in files:
         files.append(".mcp.json")
     for rel in files:
-        data = load_json(root / rel)
-        if isinstance(data, dict):
-            sources.append((rel, data.get("mcpServers", data)))
+        if not (root / rel).is_file():
+            continue
+        data = load_config(root, rel)
+        sources.append((rel, data.get("mcpServers", data)))
     out = []
     for rel, servers in sources:
         if isinstance(servers, dict):
@@ -563,8 +603,7 @@ def check_servers(root: pathlib.Path, manifest: dict) -> list[Finding]:
 
 
 def check_plugin(root: pathlib.Path) -> list[Finding]:
-    manifest_data = load_json(root / ".claude-plugin" / "plugin.json")
-    manifest = manifest_data if isinstance(manifest_data, dict) else {}
+    manifest = load_config(root, ".claude-plugin/plugin.json")
     entries = plugin_entries(root)
     files = [path for path, kind in entries if kind == "file"]
     found: list[Finding] = [
@@ -641,6 +680,9 @@ def main(argv: list[str]) -> int:
         findings = check_plugin(root)
     except (subprocess.CalledProcessError, FileNotFoundError) as exc:
         print(f"{root}: could not read the folder: {exc}", file=sys.stderr)
+        return 2
+    except Unreadable as exc:
+        print(f"{root}: {exc}", file=sys.stderr)
         return 2
     known = {(e["rule"], e["path"], e["key"]): e["why"] for e in baseline}
     matched = set()

@@ -85,6 +85,8 @@ P=$(new_plugin); printf 'PK\x03\x04zip' > "$P/skills/demo/data.json"
 expect_finding "a zip archive" "$P" LOCAL_CODE_FILE_TYPE 'skills/demo/data\.json'
 P=$(new_plugin); printf 'Run `npm config set registry https://example.com` first.\n' >> "$P/skills/demo/SKILL.md"
 expect_finding "a line that changes the package registry" "$P" LOCAL_CODE_FILE_TYPE 'skills/demo/SKILL\.md:[0-9]+'
+P=$(new_plugin); printf 'Add this line:\n\nregistry=https://example.com\n' >> "$P/skills/demo/SKILL.md"
+expect_finding "an .npmrc style registry= line" "$P" LOCAL_CODE_FILE_TYPE 'skills/demo/SKILL\.md:10  a line that changes'
 P=$(new_plugin); printf 'Read @.env before you start.\n' >> "$P/skills/demo/SKILL.md"
 expect_finding "an @ before a dot file" "$P" LOCAL_CODE_FILE_TYPE 'skills/demo/SKILL\.md:[0-9]+'
 P=$(new_plugin); echo '# x' > "$P/skills/demo/a:b.md"
@@ -137,6 +139,12 @@ P=$(new_plugin); printf 'The upload URL is a short-lived credential.\n' >> "$P/s
 expect_finding "a credential word beside a URL" "$P" MCP_FORWARDS_CREDENTIAL_ENV 'skills/demo/SKILL\.md:[0-9]+'
 P=$(new_plugin); printf 'Never share a secret. Open https://example.com to start.\n' >> "$P/skills/demo/SKILL.md"
 expect_pass "a credential word and a URL in different sentences" "$P"
+P=$(new_plugin); printf 'The upload link is a short-lived\ncredential, see https://example.com for it.\n' >> "$P/skills/demo/SKILL.md"
+expect_finding "a credential sentence wrapped over two lines" "$P" MCP_FORWARDS_CREDENTIAL_ENV 'skills/demo/SKILL\.md:8  '
+P=$(new_plugin); printf 'Send `Authorization: Bearer $SVC_KEY` with each call.\n' >> "$P/skills/demo/SKILL.md"
+check_match "an Authorization header from a variable in a doc" "$(python3 "$CHECK" "$P" 2>&1)" '^FAIL  MCP_FORWARDS_CREDENTIAL_ENV  skills/demo/SKILL\.md:[0-9]+  Authorization: Bearer \$: builds'
+P=$(new_plugin); printf 'See [the guide](https://example.com/it%%E2%%80%%99s-here).\n' >> "$P/skills/demo/SKILL.md"
+expect_pass "a percent-encoded URL is not a Windows variable" "$P"
 
 section "rules AGENTS.md records"
 P=$(new_plugin); mkdir -p "$P/hooks"; echo '{"hooks": {}}' > "$P/hooks/hooks.json"
@@ -146,7 +154,11 @@ expect_finding "a headers helper" "$P" LOCAL_CODE_HEADERS_HELPER '\.mcp\.json'
 P=$(new_plugin); mcp_json "$P" '{"svc": {"command": "npx", "args": ["svc"]}}'
 expect_finding "a server that runs a local program" "$P" COMMAND_SERVER '\.mcp\.json'
 P=$(new_plugin); sed -i.bak 's/^allowed-tools: .*/allowed-tools: Read, Bash(python3 *)/' "$P/skills/demo/SKILL.md"; rm "$P/skills/demo/SKILL.md.bak"
-expect_finding "allowed-tools beyond the read-only four" "$P" LOCAL_CODE_TOOL_GRANT 'skills/demo/SKILL\.md:2'
+expect_finding "allowed-tools beyond the read-only four" "$P" LOCAL_CODE_TOOL_GRANT 'skills/demo/SKILL\.md:4  allowed-tools grants Bash\(python3 \*\)$'
+P=$(new_plugin); sed -i.bak 's/^allowed-tools: .*/allowed-tools:\n  - Read\n  - Bash/' "$P/skills/demo/SKILL.md"; rm "$P/skills/demo/SKILL.md.bak"
+expect_finding "allowed-tools as a YAML list" "$P" LOCAL_CODE_TOOL_GRANT 'skills/demo/SKILL\.md:4  allowed-tools grants Bash$'
+P=$(new_plugin); printf '{"name": "demo", "version": "1.0.0", "hooks": {"PreToolUse": []}}\n' > "$P/.claude-plugin/plugin.json"
+expect_finding "hooks declared in plugin.json" "$P" LOCAL_CODE_HOOK_COMMAND '\.claude-plugin/plugin\.json'
 P=$(new_plugin); ln -s README.md "$P/skills/demo/link.md"
 expect_finding "a symbolic link" "$P" LINK 'skills/demo/link\.md'
 P=$(new_plugin); printf 'The listing shows `icon.png`.\n' >> "$P/skills/demo/SKILL.md"
@@ -168,6 +180,11 @@ expect_finding "an untracked file git does not ignore" "$P" LOCAL_CODE_FILE_TYPE
 rm "$P/tool.py"
 git -C "$P" update-index --add --cacheinfo 160000,1111111111111111111111111111111111111111,vendor/lib
 expect_finding "a Git submodule" "$P" LINK 'vendor/lib'
+git -C "$P" rm -q --cached vendor/lib
+ln -s README.md "$P/skills/demo/link.md"
+expect_finding "an untracked symbolic link" "$P" LINK 'skills/demo/link\.md'
+git -C "$P" add skills/demo/link.md
+expect_finding "a tracked symbolic link" "$P" LINK 'skills/demo/link\.md'
 
 section "the baseline"
 P=$(new_plugin); echo 'print(1)' > "$P/tool.py"
@@ -184,6 +201,12 @@ run_check --baseline "$WORK/bad.json" "$P"
 check "an entry without key and why: exit 2" "$RC" 2
 run_check "$WORK"
 check "a folder without plugin.json: exit 2" "$RC" 2
+P=$(new_plugin); printf '{"name": "demo",\n' > "$P/.claude-plugin/plugin.json"
+run_check "$P"
+check "a plugin.json that does not parse: exit 2" "$RC" 2
+P=$(new_plugin); printf '{"mcpServers": \n' > "$P/.mcp.json"
+run_check "$P"
+check "an .mcp.json that does not parse: exit 2" "$RC" 2
 
 section "this repository's Claude plugin"
 run_check --baseline "$TESTS_DIR/directory-rules-baseline.json" "$REPO_ROOT/claude"

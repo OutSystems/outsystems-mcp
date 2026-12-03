@@ -33,7 +33,7 @@ jobs:
       - name: Check claude/ against the directory rules, past the baseline
         run: python3 .github/tests/directory-rules.py --baseline .github/tests/directory-rules-baseline.json claude
 
-  validate:
+  directory-validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
