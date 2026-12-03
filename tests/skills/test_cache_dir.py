@@ -7,8 +7,9 @@ import sys
 import pytest
 
 SKILLS = pathlib.Path(__file__).resolve().parents[2] / "claude" / "skills"
-NAMES = ["outsystems-tenant-architecture", "outsystems-app-architecture",
-         "outsystems-dependency-impact"]
+# outsystems-dependency-impact runs no script since RDEV-10833: its page is a
+# hosted viewer, tested under tests/viewer/.
+NAMES = ["outsystems-tenant-architecture", "outsystems-app-architecture"]
 
 
 def _run(name, *args, home):
@@ -42,40 +43,6 @@ def test_unsafe_ids_are_refused(name, bad, tmp_path):
     p = _run(name, *bad, home=tmp_path)
     assert p.returncode == 2
     assert not (tmp_path / ".cache").exists()
-
-
-DEP = "outsystems-dependency-impact"
-
-
-@pytest.mark.parametrize("folder", ["impact", "impact-named"])
-def test_dependency_impact_clears_only_its_record_folders(folder, tmp_path):
-    """`--clear` replaces the shell `rm -rf` the skill's allowed tools do not grant."""
-    p = _run(DEP, "t1", home=tmp_path)
-    base = pathlib.Path(p.stdout.strip())
-    (base / folder / "raw").mkdir(parents=True, exist_ok=True)
-    (base / folder / "old.json").write_text("{}")
-    (base / "targets.json").write_text("[]")            # a sibling the clear must keep
-    p = _run(DEP, "t1", "--clear", folder, home=tmp_path)
-    assert p.returncode == 0, p.stderr
-    cleared = pathlib.Path(p.stdout.strip())
-    assert cleared == base / folder
-    assert sorted(x.name for x in cleared.iterdir()) == ["raw"]
-    assert (base / "targets.json").exists()
-
-
-@pytest.mark.parametrize("bad", ["..", "raw", "", "impact/../.."])
-def test_dependency_impact_refuses_any_other_folder(bad, tmp_path):
-    p = _run(DEP, "t1", "--clear", bad, home=tmp_path)
-    assert p.returncode == 2
-
-
-def test_dependency_impact_waits_within_bounds(tmp_path):
-    script = str(SKILLS / DEP / "scripts" / "build.py")
-    ok = subprocess.run([sys.executable, script, "--wait", "1"], capture_output=True, text=True)
-    assert ok.returncode == 0 and ok.stdout.strip() == "waited 1s"
-    for bad in ("0", "61", "x", ""):
-        p = subprocess.run([sys.executable, script, "--wait", bad], capture_output=True, text=True)
-        assert p.returncode == 2, bad
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -114,7 +81,7 @@ def test_cache_age_and_peek_replace_inline_python(name, tmp_path):
         assert subprocess.run([sys.executable, script, *bad], capture_output=True, text=True).returncode == 2
 
 
-@pytest.mark.parametrize("name", ["outsystems-app-architecture", "outsystems-dependency-impact"])
+@pytest.mark.parametrize("name", ["outsystems-app-architecture"])
 def test_copy_writes_only_inside_the_skill_cache(name, tmp_path):
     env = {"HOME": str(tmp_path), "USERPROFILE": str(tmp_path), "PATH": "/usr/bin:/bin"}
     script = str(SKILLS / name / "scripts" / "build.py")
@@ -128,7 +95,3 @@ def test_copy_writes_only_inside_the_skill_cache(name, tmp_path):
         p = subprocess.run([sys.executable, script, "--copy", str(src), str(outside)], capture_output=True, text=True, env=env)
         assert p.returncode == 2 and not pathlib.Path(outside).exists(), outside
 
-
-def test_dependency_impact_cache_dir_creates_the_record_folder(tmp_path):
-    p = _run(DEP, "t2", home=tmp_path)
-    assert (pathlib.Path(p.stdout.strip()) / "impact" / "raw").is_dir()

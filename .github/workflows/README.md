@@ -185,8 +185,11 @@ skill doc, to the README, to the Claude plugin's hook, or to a file that
 carries the plugin version.
 `skills-tests.yml` runs one of its suites, `skill-platform-check.test.sh`, on
 its own, on pull requests that touch the skill docs, the README, `lib.sh` or
-that suite; the same workflow also runs the Beta skills' Python suites and
-the legacy-modernization plugin's script suites.
+that suite; the same workflow also runs the Beta skills' Python suites, the
+viewer pages' Node.js suites (`node --test tests/viewer/*/*.test.mjs`, on
+Node.js 20 and 24), and the legacy-modernization plugin's script suites.
+`viewer-pages.yml` publishes `viewer/` to GitHub Pages on every push to
+`main` that changes it; it runs no test.
 `plugin-version.yml` runs `plugin-version-lockstep.test.sh` and
 `directory-edition.test.sh` on their own on every pull request and on every
 push to `main`. On every pull request, it
@@ -341,6 +344,12 @@ Set once, at the repo level:
 
 The IAM role's trust policy must include a subject condition allowing
 `repo:OutSystems/outsystems-mcp:*`.
+
+`viewer-pages.yml` needs GitHub Pages turned on with "GitHub Actions" as
+its source (repository Settings, Pages), which a repository admin does
+once. Until then its deployment fails, and the viewer address the skill
+docs give, `https://outsystems.github.io/outsystems-mcp/<skill>/`, does not
+load.
 
 ## Re-running
 

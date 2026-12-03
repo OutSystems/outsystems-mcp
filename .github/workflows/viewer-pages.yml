@@ -1,0 +1,50 @@
+name: viewer-pages
+
+# Publishes viewer/ to GitHub Pages, so each viewer page serves at
+# https://outsystems.github.io/outsystems-mcp/<skill>/, the address the
+# skill docs give. The Beta skills that used to run a script write their
+# results to a folder in the user's workspace, and the page reads that
+# folder in the browser and uploads nothing. The Claude plugin directory
+# accepts no .py or .html file from an organization that is not Verified,
+# so the pages live here instead of in the plugin. Needs Pages turned on
+# with "GitHub Actions" as its source (repository Settings, Pages).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "viewer/**"
+      - ".github/workflows/viewer-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time, and a running one is never cancelled.
+concurrency:
+  group: viewer-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: viewer
+
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,7 +1,9 @@
 name: skills-tests
 
-# Offline tests for the bundled Beta skills' scripts (tests/skills), plus the
-# check that the Cursor and Kiro copies match the Claude source, the
+# Offline tests for the bundled Beta skills' scripts and shipped text
+# (tests/skills), the hosted viewer pages that replace a skill's script
+# (viewer/, tested by tests/viewer), plus the check that the Cursor and Kiro
+# copies match the Claude source, the
 # legacy-modernization plugin's script suites (tests/legacy-modernization),
 # and the platform-check suite from .github/tests (the O11 exclusions in the
 # skill docs and the README troubleshooting row). Needs no tenant and no
@@ -14,6 +16,8 @@ on:
       - "cursor/skills/outsystems-*/**"
       - "kiro/outsystems/skills/outsystems-*/**"
       - "tests/skills/**"
+      - "viewer/**"
+      - "tests/viewer/**"
       - "legacy-modernization/skills/**"
       - "tests/legacy-modernization/**"
       - ".github/workflows/skills-tests.yml"
@@ -32,6 +36,8 @@ on:
       - "cursor/skills/outsystems-*/**"
       - "kiro/outsystems/skills/outsystems-*/**"
       - "tests/skills/**"
+      - "viewer/**"
+      - "tests/viewer/**"
       - "legacy-modernization/skills/**"
       - "tests/legacy-modernization/**"
       - ".github/workflows/skills-tests.yml"
@@ -85,3 +91,24 @@ jobs:
 
       - name: Check the platform rule, the skill descriptions and the README troubleshooting row
         run: bash .github/tests/skill-platform-check.test.sh
+
+  viewer:
+    # The viewer pages run in the browser; their logic is plain JavaScript
+    # modules that Node.js tests directly. The shell expands the glob, so
+    # every viewer's suite runs, on the oldest and the newest Node.js the
+    # suites were written for.
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: ["20", "24"]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Run the viewer suites
+        run: node --test tests/viewer/*/*.test.mjs

@@ -278,8 +278,6 @@ def test_every_page_control_works_from_the_keyboard():
     assert tenant.count("keyActivate(") >= 5          # helper + type rows + radios + two tables
     app = (skills / "outsystems-app-architecture" / "assets" / "template.html").read_text()
     assert "role', 'checkbox'" in app and 'id="view-list"' in app and "function renderListing" in app
-    dep = (skills / "outsystems-dependency-impact" / "assets" / "template.html").read_text()
-    assert "row.setAttribute('role', 'button')" in dep and "aria-sort" in dep
     for html in (tenant, app):
         assert 'aria-live="polite"' in html
 
