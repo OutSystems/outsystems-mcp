@@ -44,7 +44,8 @@ A finding it lists does not fail the check; an entry that no longer
 matches anything does, so that it is removed once its finding is fixed.
 
 Usage: directory-rules.py [--baseline FILE] PLUGIN_DIR
-Exits 0 when the check passes, 1 when it fails, 2 on a usage error.
+Exits 0 when the check passes, 1 when it fails, 2 on a usage error or when
+the folder cannot be read (git failing included).
 """
 
 from __future__ import annotations
@@ -432,8 +433,7 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
                 f"{m.group(0)} is a home-folder path; describe the location in words",
             )
         )
-    offset = 0
-    for line in text.split("\n"):
+    for lineno, line in enumerate(text.split("\n"), 1):
         for sentence in SENTENCE_END.split(line):
             if CREDENTIAL_WORD.search(sentence) and URL_OR_COMMAND.search(sentence):
                 found.append(
@@ -441,11 +441,10 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
                         CREDENTIAL,
                         rel,
                         "credential word beside a URL or command",
-                        line_of(text, offset),
+                        lineno,
                         f"'{CREDENTIAL_WORD.search(sentence).group(0)}' in a sentence with a URL or a command",
                     )
                 )
-        offset += len(line) + 1
     for pattern, key, message in (
         (AUTH_CODE, "authorization code", "takes an OAuth authorization code from a callback URL"),
         (SECRET_SOURCE, None, "reads a secret store or credential file"),
@@ -638,7 +637,11 @@ def main(argv: list[str]) -> int:
         print(exc, file=sys.stderr)
         return 2
 
-    findings = check_plugin(root)
+    try:
+        findings = check_plugin(root)
+    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
+        print(f"{root}: could not read the folder: {exc}", file=sys.stderr)
+        return 2
     known = {(e["rule"], e["path"], e["key"]): e["why"] for e in baseline}
     matched = set()
     failures = 0
