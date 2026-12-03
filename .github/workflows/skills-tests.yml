@@ -1,9 +1,9 @@
 name: skills-tests
 
-# Offline tests for the bundled Beta skills' scripts and shipped text
-# (tests/skills), the hosted viewer pages that replace a skill's script
-# (viewer/, tested by tests/viewer), plus the check that the Cursor and Kiro
-# copies match the Claude source, the
+# Offline checks of the bundled Beta skills' folders and shipped text
+# (tests/skills), the hosted viewer pages that replaced the architecture
+# skills' scripts (viewer/, tested by tests/viewer), plus the check that the
+# Cursor and Kiro copies match the Claude source, the
 # legacy-modernization plugin's script suites (tests/legacy-modernization),
 # and the platform-check suite from .github/tests (the O11 exclusions in the
 # skill docs and the README troubleshooting row). Needs no tenant and no
@@ -58,8 +58,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # The skills promise Python 3.10+, the oldest version setup-python
-        # still provides on ubuntu-latest, and the newest.
+        # The oldest Python setup-python still provides on ubuntu-latest, and
+        # the newest.
         python-version: ["3.10", "3.x"]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4

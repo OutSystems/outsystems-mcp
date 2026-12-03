@@ -45,9 +45,9 @@ claude/                   # The Claude plugin folder: what `claude plugin instal
   skills/
     outsystems/
       SKILL.md            # Agent-facing skill loaded by the Claude Code plugin (and Claude Desktop via the same plugin)
-    outsystems-tenant-architecture/   # Beta skill: SKILL.md, scripts/build.py, assets/template.html, agents/openai.yaml
-    outsystems-app-architecture/      # Beta skill, same layout
-    outsystems-dependency-impact/     # Beta skill: SKILL.md, agents/openai.yaml (no script; its page is viewer/outsystems-dependency-impact/)
+    outsystems-tenant-architecture/   # Beta skill: SKILL.md, agents/openai.yaml (no script; its page is viewer/outsystems-tenant-architecture/)
+    outsystems-app-architecture/      # Beta skill, same layout (its page is viewer/outsystems-app-architecture/)
+    outsystems-dependency-impact/     # Beta skill, same layout (its page is viewer/outsystems-dependency-impact/)
     outsystems-design-to-app/         # Beta skill: SKILL.md, references/, assets/enriched-blueprint.json, agents/openai.yaml (no script)
     outsystems-spec-driven-build/     # Beta skill: SKILL.md, templates/ (spec, interview and Mentor prompt templates), references/, assets/report-template.md, agents/openai.yaml
     outsystems-custom-code/           # Beta skill: SKILL.md, agents/openai.yaml (no script)
@@ -73,12 +73,12 @@ kiro/
         SKILL.md          # Agent-facing skill loaded into Kiro Chat
       outsystems-*/       # Byte-identical copies of the six Beta skills under claude/skills/
 viewer/
-  outsystems-dependency-impact/   # The Beta skill's viewer page, published to GitHub Pages by viewer-pages.yml
+  outsystems-*/           # The architecture Beta skills' viewer pages, published to GitHub Pages by viewer-pages.yml
 legacy-modernization/     # Second plugin in both marketplaces: the legacy migration skills, commands, roles and playbooks (own version, own README)
   .claude-plugin/plugin.json   # Its Claude manifest, the source of its version
   .cursor-plugin/plugin.json   # Its Cursor manifest
 tests/
-  skills/                 # Offline pytest suites for the Beta skills' scripts, with anonymised fixtures
+  skills/                 # pytest checks of the Beta skill folders and spec-driven-build's templates, and the viewers' anonymised fixtures
   viewer/                 # Node.js suites for the viewer pages under viewer/
   legacy-modernization/   # Offline suites for the legacy-modernization skills' scripts
 SKILL.md                  # Generic skill content for other harnesses
@@ -140,7 +140,7 @@ Apart from the Beta skills' scripts, the shipped content has no automated test s
 
 Run `run.sh` when you touch that workflow, a skill doc, the README, or a file that carries the plugin version. No CI runs `run.sh` itself. `.github/workflows/skills-tests.yml` runs `skill-platform-check.test.sh` on its own, on pull requests that touch the skill docs, the README or that suite. The `plugin-version.yml` workflow runs the plugin version check and the directory edition suite on every pull request (see "Versioning and Releases").
 
-The three architecture Beta skills' scripts have offline suites in `tests/skills/` (Python 3.10+ and `pytest`; the scripts themselves use only the standard library), and `tests/skills/spec-driven-build/` checks the Mentor prompt templates and shipped text of `outsystems-spec-driven-build`, which runs no script: `python3 -m pytest -q -p no:cacheprovider tests/skills`. They also check that the Cursor and Kiro copies match `claude/skills/`. `.github/workflows/skills-tests.yml` runs them on every pull request that touches those folders. They test the scripts against recorded responses; a change to a Beta skill still needs a live run through an agent against a tenant. The viewer pages under `viewer/` have Node.js suites in `tests/viewer/<skill>/` (Node.js 20 or later, no dependencies): `node --test tests/viewer/*/*.test.mjs`. `skills-tests.yml` runs them too, and `dependency-impact`'s recorded fixtures stay in `tests/skills/dependency-impact/fixtures/`.
+The architecture Beta skills' viewer pages have Node.js suites in `tests/viewer/<skill>/` (Node.js 20 or later, no dependencies): `node --test tests/viewer/*/*.test.mjs`. They read the anonymised recordings in `tests/skills/<skill>/fixtures/`. `tests/skills/` also holds the Python checks (Python 3.10+ and `pytest`): the Cursor and Kiro copies match `claude/skills/`, no Beta skill folder holds a script, and `tests/skills/spec-driven-build/` checks the Mentor prompt templates and shipped text of `outsystems-spec-driven-build`: `python3 -m pytest -q -p no:cacheprovider tests/skills`. `.github/workflows/skills-tests.yml` runs both on every pull request that touches those folders. They test against recorded responses; a change to a Beta skill still needs a live run through an agent against a tenant.
 
 ### Claude Code (plugin + skills)
 
