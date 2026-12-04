@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>Implemented architecture</title>
+<style>body{margin:0;background:#fff}#d svg{display:block}</style>
+<div id="d"></div>
+<script src="../diagram-kit.js"></script>
+<script>
+// Synthetic example (Northwind Traders is a made-up client).
+// The landscape layout over the RECOMMENDED apps (the Business Spec's Recommended
+// migration): built apps carry their stats, a recommended app the build lacks is
+// "not built", and a reference not implemented or not confirmed is unconfirmed.
+DiagramKit.render("landscape", {
+  eyebrow: "Northwind Orders · Implemented architecture",
+  title: "Recommended migration vs what was built",
+  subtitle: "Four apps recommended in two waves · three built · Approvals folded into Order Desk",
+  stat: { value: "3/4", label: ["recommended apps", "built · 75%"], pct: 75 },
+  personas: [{ name: "Approvers", uses: ["orders"] }, { name: "Sales and warehouse", uses: ["orders", "shipping", "approvals"] }],
+  personasNote: "user groups from the spec's Used by lines",
+  waves: [
+    { name: "Wave 1", label: "foundations", apps: ["users", "orders"] },
+    { name: "Wave 2", label: "fulfilment", apps: ["shipping", "approvals"] }
+  ],
+  apps: [
+    { id: "users", name: "User Access", subtitle: "Users, roles, sign-in", revision: 9, done: 14, total: 15,
+      entities: ["UserAccount", "Region", "ApproverRole"], screens: 5, tests: "18 screen tests pass" },
+    { id: "orders", name: "Order Desk", subtitle: "Customers, orders, approvals", revision: 12, done: 52, total: 58,
+      entities: ["Customer", "Order", "OrderLine", "Product"], screens: 11, tests: "31 screen tests pass" },
+    { id: "shipping", name: "Shipments", subtitle: "Picking, packing, shipping", revision: 6, done: 20, total: 23,
+      entities: ["Shipment", "Carrier"], screens: 4, tests: "9 screen tests pass" },
+    { id: "approvals", name: "Approvals", kind: "workflow", status: "not built",
+      note: "folded into Order Desk (agreed with the client, see the scope section)" }
+  ],
+  refs: [
+    { from: "orders", to: "users", label: ["UserAccount", "for the header"] },
+    { from: "shipping", to: "orders", label: ["Order", "ship actions"] },
+    { from: "approvals", to: "users", label: "approver lookup", unconfirmed: true }
+  ],
+  libraries: [{ name: "Northwind Theme", version: "v1.0.3", subtitle: "Recommended and built · used by all three apps",
+                usedBy: ["users", "orders", "shipping"], facts: [["Screens", "20"]] }],
+  source: "Source: Business Spec · Recommended migration · Implementation Report · section 0"
+}, document.getElementById("d"));
+</script>

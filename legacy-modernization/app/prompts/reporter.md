@@ -276,12 +276,40 @@ lives in a data app or a screen in another delivered app is not lost.
      the section-4 tables only; the screen and entity counts come from sections
      4 and 3, and the AO count from the sources "Counting AOs" names (those
      inventories plus the `BuildReport`'s `ao_inventory`). **When two or more apps are built or planned**, add
-     one card per app (its requirements implemented as `done/total (%)`) and
-     follow the cards with the **app landscape** diagram (see "App landscape —
-     built vs recommended" below); the landscape may run onto page 2, the cards
-     may not.
+     one card per app (its requirements implemented as `done/total (%)`); the
+     **app landscape** diagram goes in the *Implemented architecture* part below
+     (see "App landscape — built vs recommended"). The landscape may run onto
+     page 2, the cards may not.
    - *Overview* — what the source application is, what was built, and how the
      build re-frames or extends it. Honest framing if the product shape changed.
+   - *Implemented architecture* — the last part of section 0, under its own
+     `### Implemented architecture` heading: what was actually built against the
+     Business Spec's **Recommended migration** (the spec's opening section: the
+     app count, the `Wave | App | Domains | Entities | Screens | Programs`
+     table, *How the apps connect*, *Libraries*, one *Wave N: <app>* block per
+     app). Keep the spec's app names and order, and its domain names. Four
+     parts, then the picture:
+     1. *Apps* — one row per recommended app: wave · recommended app · built as
+        (app name and revision, or `not built`) · domains covered (of the
+        app's domains) · entities recommended / built · screens recommended /
+        built · status (the fixed vocabulary). The recommended counts are the
+        spec's wave-table cells; the built ones come from `context_entities` and
+        `context_screens` per built app key, never from the spec.
+     2. *Not in the recommendation* — each built app or library the
+        recommendation didn't have (a merge, a split, a rename, an extra
+        library), with the reason and where it was agreed.
+     3. *References and libraries* — each "builds on" arrow and each library
+        the spec names: recommended vs implemented, from the `BuildReport`'s
+        `app_landscape` (`app_refs`). A reference the build lacks is a gap; one
+        whose app's `refs.coverage` is `unknown` is `not confirmed`, never absent.
+     4. *User groups* — who works in each built app, against the spec's *Used
+        by* lines (the people on top of its diagram).
+     Then the **app landscape** picture (see "App landscape — built vs
+     recommended"). Every built claim is one the build backs: a count, a
+     revision or a reference nobody read on the tenant or in the `BuildReport`
+     is left out, not guessed. When the spec has no Recommended migration
+     section, say so in one line and skip the comparison; still draw the
+     landscape when two or more apps are built.
 1. **Scope** — the spec's in-scope and out-of-scope lists and assumptions, what
    changed in scope during the build and why, and the gaps framed as the next
    milestones, plus policy notes (e.g. auth wired-but-not-activated).
@@ -314,7 +342,8 @@ lives in a data app or a screen in another delivered app is not lost.
      UI-flow tree as it stands on the tenant (`context_screens` scoped to each
      built app's key: each UI flow and its screens, read-only), with the links the
      journeys drove as edges (entry / login → menu → list → detail / create /
-     edit, plus the back paths). Tag every node with its status (a colour per
+     edit, plus the back paths: give each screen the screens it returns to in
+     the kit's `back`, since the tree alone shows only the way in). Tag every node with its status (a colour per
      status plus a legend), and draw each expected screen the tenant lacks as a
      dashed Not built or Deferred node so the gap shows on the map. For a
      localized app, label each node with its English name in parentheses.
@@ -506,23 +535,25 @@ translate between the two.
    Report · after the build" here), the same fonts, colours, table style, KPI
    cards and section numerals. See "The PDF look" for the conventions and the
    tokens; never restyle the report in the built app's brand (rule 9).
-2. **The same pictures, drawn the same way.** Three diagrams appear in both
-   documents, with the same layout, direction, node shapes, colours and legend,
-   so planned and built can be compared box for box:
+2. **The same pictures, compared box for box.** Three diagrams appear in both
+   documents with the same names, order, direction and legend (the Spec's are
+   mermaid, the Report's are the kit's), so planned and built can be compared
+   box for box:
    - the **data model (ER)** — the spec's data-model diagram vs the built ER in
-     3.4 (and the legacy-vs-built diff in 3.3), a mermaid `classDiagram` in
-     both;
+     3.4 (and the legacy-vs-built diff in 3.3);
    - the **site map** — the spec's navigation / site map vs the built site map in
      4.1;
    - the **app landscape**, "How the apps connect" — the planned landscape from
      the spec's Recommended migration vs the built one from the `BuildReport`'s
-     `app_landscape`, in section 0 when two or more apps are built or planned.
+     `app_landscape`, in section 0's *Implemented architecture* part when two
+     or more apps are built or planned.
 
    When the spec carries one of these diagrams, start from its source (its
-   mermaid block): keep its node names, order, direction and legend, then add the
-   built status to each node (a colour per status plus the status in words) and
-   draw what the plan has and the build lacks as a dashed node. Draw a picture
-   from scratch only when the spec has none, and then in the same style.
+   mermaid block): keep its node names, order, direction and legend, then add the built
+   status to each node (the status in words on its mark) and draw what the plan
+   has and the build lacks as a dashed node. The layout itself is the report
+   diagram kit's (Skill `outsystems-report-diagrams`), in the family palette,
+   so every report draws these pictures the same way.
 3. **The same section skeleton.** The 0–9 + A sections above, so each report
    section answers the matching spec section item by item ("section 3" is the
    data model in both; a `BR-nn` sits in the same section in both).
@@ -533,7 +564,8 @@ tested verdicts, live captures), the run metrics appendix (only on request, rule
 11), "Loading real data", the design-phase appendix and the closing
 requirements checklist (appendix Z). The spec keeps its
 Recommended migration section, which the report does not reproduce: the report
-answers it with the built app landscape. Everything else — look, pictures,
+answers it in section 0's *Implemented architecture* part, app by app, with the
+built app landscape. Everything else — look, pictures,
 numbering — matches.
 
 ## The second deliverable — the client Business Brief
@@ -555,6 +587,17 @@ follow it rather than inventing a second convention here.
 
 ## Diagrams & flowcharts — include by default, always as images
 
+**Draw the seven core pictures with the report diagram kit — invoke Skill
+`outsystems-report-diagrams`.** It has one fixed layout per picture in the family
+palette: the app landscape (section 0), the legacy-vs-built mapping and one
+drill-down per app (3.3), the built ER (3.4), the site map (4.1), the journeys
+(4.3, beside the journeys table) and the workflow state diagram (6). You write
+the facts as JSON; the kit draws them. The content rules below (what each
+picture must show, `app_landscape`, `refs.coverage`, dashed not-built items,
+per-app requirement counts) still decide what goes in. Mermaid stays the source
+format for the other pictures: the system-architecture, concept and sequence
+diagrams.
+
 **Every report ships visual diagrams — this is a default, not a nice-to-have.**
 A wall of tables is harder to grasp than a diagram; a good schematic makes the
 data model, the architecture, and the domain concepts legible at a glance. Reach
@@ -564,17 +607,10 @@ unless genuinely not applicable (say so explicitly if you skip one):
 
 - **Entity / data-model diagram (ER)** — the built data model: entities, key
   attributes, and relationships (FK / M:N / parent-child) as edges, in
-  section 3.4. Always include one; draw it as a UML class diagram in mermaid
-  **`classDiagram`** with `direction TB`, one class per entity, its key attributes
-  as members, and every link drawn the way the extractor draws the Business
-  Spec's: one association arrow `-->` with a multiplicity on both ends and a
-  label (`Order "1" --> "*" OrderLine : has`). Write the multiplicities the
-  source states as `1`, `0..1`, `*` or `1..*`; `"?"` means the source does not
-  state one, so write `"?"` there rather than guessing. Label a stated relation
-  with its verb, a field typed as another entity with the field's name, and a
-  bare reference with `references`. Split a high-fan-out model by domain
-  (see the layout note below). Show attributes for the core entities, not just
-  boxes. When the Business Spec carries a data-model diagram, draw this one the
+  section 3.4. Always include one, drawn with the kit's `er` layout (one
+  panel per app, PK / FK / cross-app id per field); split an ER whose picture
+  would be taller than the kit's page limit into one diagram per app or
+  domain. Show attributes for the core entities, not just boxes. When the Business Spec carries a data-model diagram, draw this one the
   same way (same entity order, direction and legend) so the two compare box for
   box. When porting a source, ALSO include the legacy-vs-built **diff** diagram
   of section 3.3 (renames, consolidations, drops, net-new).
@@ -586,7 +622,12 @@ unless genuinely not applicable (say so explicitly if you skip one):
   app is more than a trivial single-screen CRUD — it's usually the single most
   clarifying picture in the report.
 - **App landscape — built vs recommended** — **mandatory whenever two or more
-  apps are built or planned**. Draw it from the **approved plan and the build as
+  apps are built or planned**, in section 0's *Implemented architecture* part,
+  with the kit's `landscape` layout over the **recommended** apps: a built app
+  gets its stats, a recommended app the build lacks gets `status: "not built"`
+  (dashed), and a reference not implemented or not confirmed gets
+  `unconfirmed: true`; an app the recommendation didn't have is added in the
+  wave it was built in. Draw it from the **approved plan and the build as
   verified**: the apps delivered and the references between them, from the
   `BuildReport`'s **`app_landscape`** (the developer reads the references with
   `app_refs` after its last publish, and the orchestrator passes them to you),
@@ -605,7 +646,9 @@ unless genuinely not applicable (say so explicitly if you skip one):
   coverage is `complete`, and never call the landscape complete while any
   app's coverage is unknown. It shows
   the planned landscape against what was delivered: user groups on top with an
-  arrow into each app they work in; apps below in rows by wave, each above the
+  arrow into each app they work in (the kit's `personas[].uses`, from the spec's
+  *Used by* lines; a group with no `uses` gets no arrow, and a not-built app
+  none either); apps below in rows by wave, each above the
   apps it builds on, with an arrow per dependency (label it with its link count
   when the spec gives one); the shared-data apps framed as one row; libraries in
   a row of their own (theme, logic), with the apps that use them. Name each app's
@@ -613,9 +656,8 @@ unless genuinely not applicable (say so explicitly if you skip one):
   each box by its asset type**, the same palette as the Business Spec's diagram,
   with a small legend of the types shown: app white (border `#80858C`), mobile
   app `#E8F1FB` (border `#2F6FB0`), workflow `#FFF4DE` (border `#C98A00`), AI
-  agent `#F1EAFB` (border `#7A4FC4`), library `#E7F5EC` (border `#2E8B57`). In
-  mermaid that is one `classDef` per type, e.g. `classDef agent
-  fill:#F1EAFB,stroke:#7A4FC4`, and a `class` line naming its nodes. **Each app box
+  agent `#F1EAFB` (border `#7A4FC4`), library `#E7F5EC` (border `#2E8B57`). The
+  kit draws that palette from each app's `kind`. **Each app box
   carries its requirements done**: `Claims Management · 18/24 requirements (75%)`,
   counted from the section-5 list's **App** column with the same
   status rules as the KPI cards, so the per-app numbers add up to the headline
@@ -625,24 +667,21 @@ unless genuinely not applicable (say so explicitly if you skip one):
   recommended migration in the spec collection carries a *How the apps connect*
   mermaid block, start from its nodes and edges (its `%% wave N: <app>` comments
   give each app's row), then correct them to the build as verified and add the %
-  to each app's label. When there is none, draw it from the plan and the verified
-  references alone. Author it as a mermaid
-  `flowchart TB` with one `subgraph` per wave and one for libraries, and render
-  it as an image like every other diagram. Keep it free of crossing lines: when
-  an arrow would cross another, reorder the apps in its row, and state a link
-  that still cannot be drawn cleanly in a line under the diagram instead.
+  to each app's data. When there is none, draw it from the plan and the verified
+  references alone. The kit lays out the waves, the libraries band and the
+  arrows; when an arrow still reads badly, reorder the apps in their wave, and
+  state a link that cannot be drawn cleanly in a line under the diagram.
 - **Site map** — the section-4.1 picture of how a user moves through the BUILT
   app: the tenant's UI flows and screens (`context_screens`), entry / login →
   menu → list → detail / create / edit, with the links and back paths, every
-  node tagged by status and the expected-but-missing screens dashed. Mermaid
-  **`flowchart TB`**, one `subgraph` per UI flow or menu group, a `classDef`
-  per status and a legend. Always include one. When the Business Spec carries a
+  node tagged by status and the expected-but-missing screens dashed, drawn with
+  the kit's `sitemap` layout (one panel per app, one tree per UI flow).
+  Always include one. When the Business Spec carries a
   site map, start from it (see "One document family with the Business Spec").
 - **Workflow / state-machine diagram** — for any status lifecycle or BPT /
   approval / multi-step process the app implements (e.g. Draft → Submitted →
-  Approved), draw the states and transitions in section 6. Prefer mermaid
-  **`stateDiagram-v2`**. Include whenever the source or build has a stateful
-  flow.
+  Approved), draw the states and transitions in section 6 with the kit's
+  `states` layout. Include whenever the source or build has a stateful flow.
 - **Concept / domain diagram** — when a domain idea is non-obvious (how the core
   business concepts relate, a scoring / pricing / calculation pipeline, a
   role-and-permission model), a small schematic earns its place. Use whichever
@@ -651,7 +690,7 @@ unless genuinely not applicable (say so explicitly if you skip one):
 - Any other **schematic** (integration `sequenceDiagram`, bootstrap / seed flow)
   that clarifies a non-obvious part of the build.
 
-**Prefer mermaid, oriented vertically.** Author every diagram in mermaid — it's
+**For the pictures the kit doesn't draw, prefer mermaid, oriented vertically.** Author them in mermaid — it's
 the default source format (readable, consistent, and the type names above map
 straight to it) — and lay it out **top-to-bottom / portrait** so it fits the
 PDF's vertical page without shrinking to an unreadable strip. Use `flowchart TB`
@@ -681,7 +720,8 @@ time. Field-proven on the earlier `erDiagram` form: an ER with attribute blocks
 failed to render until it was reduced to relationships-only.
 
 **Render every diagram as an IMAGE and embed it base64** — a fenced ```mermaid
-block does NOT render in the PDF (the terminal deliverable). Author it in
+block does NOT render in the PDF (the terminal deliverable). The seven core
+pictures come from the kit (below); for any other picture, author it in
 mermaid, then render to PNG — the reliable path here is to render the mermaid in
 the **preview browser and screenshot it**: write the diagram as an HTML page that
 loads `mermaid.js`, serve the folder detached (`setsid bash -c 'cd <dir> &&
@@ -692,11 +732,20 @@ on some diagrams); fall back to Graphviz (`apt-get install -y graphviz`;
 `dot -Tpng`) only when mermaid genuinely can't express the shape. Embed the PNG
 as a base64 data URI (see "Embed screenshots (and diagrams)" and PDF-polish rule
 4 below for the exact mechanics). Place each diagram in the section it
-illustrates: the app landscape in 0 after the KPI cards, legacy-vs-built in 3.3,
+illustrates: the app landscape in 0's *Implemented architecture* part, legacy-vs-built in 3.3,
 the built ER in 3.4, the site map in 4.1, state machines in 6 beside the
 workflow they describe, architecture in 7.
 
-**Rendering needs a shell.** Serving the mermaid page takes `Bash`, which the
+A kit diagram renders the same way: its page in `reports/diagrams/` loads the
+copied `diagram-kit.js` instead of `mermaid.js` (set the copied example's
+script `src` to `diagram-kit.js`: the examples load `../diagram-kit.js`), at a
+900 px wide viewport. **Embed a kit PNG with the title `diagram-kit`**:
+`![Built entity model](data:image/png;base64,… "diagram-kit")`. Every page of
+the report is A4 portrait, never landscape: `render_pdf` prints a picture with
+that title at the full content width, in the flow, with the heading just before
+it kept on its page, where its smallest type stays at 6 pt.
+
+**Rendering needs a shell.** Serving the mermaid or kit page takes `Bash`, which the
 `reporter` subagent does not have. In multi-agent mode, write each diagram's
 HTML page under `reports/diagrams/` anyway and name every unrendered diagram
 as OUTSTANDING in the prose above your `ReportRef` (the same escape hatch as
@@ -988,17 +1037,16 @@ The rendered PDF is what clients actually read; these make it land:
    too. Keep raw HTML to the rare thing markdown can't say (an inline status
    badge), never for layout.
 4. **Diagrams as images, not code fences.** A fenced `mermaid` block does NOT
-   render in the PDF. Author in mermaid, laid out **vertically** (`flowchart TB`
-   / `graph TD`; `stateDiagram-v2` is vertical; `classDiagram` with `direction TB`;
-   split a high-fan-out data model by domain, see the diagram section), then
-   produce a real image — render the mermaid in the preview browser and
-   screenshot it (Graphviz `dot -Tpng` is the fallback when mermaid can't express
-   the shape) — and embed it base64. This is the render mechanics for the
-   diagrams the "Diagrams & flowcharts — include by default" section above
-   makes mandatory: the ER / data-model (and legacy-vs-built diff when
-   porting), the site map, the system-architecture diagram, and the workflow /
-   state-machine diagram — plus any other schematic that
-   clarifies the build.
+   render in the PDF. The seven core pictures (landscape, mapping, drill-down,
+   ER, site map, journeys, workflow states) come from the report diagram kit,
+   embedded with the title `diagram-kit` so they print at the full portrait width.
+   Everything else (the system-architecture diagram, concept and sequence
+   diagrams) is authored in mermaid, laid out **vertically** (`flowchart TB` /
+   `graph TD`), rendered in the preview browser and screenshotted (Graphviz
+   `dot -Tpng` is the fallback when mermaid can't express the shape). Embed
+   every one base64, straight under the heading it illustrates: `render_pdf`
+   keeps a heading with the figure right after it, so a figure that doesn't fit
+   on the page takes its heading along instead of leaving it at the foot.
 5. **Never write the "§" symbol** — some clients dislike it; spell out the word
    ("Section N").
 6. **Localized (non-English) apps:** give the English name in parentheses for
