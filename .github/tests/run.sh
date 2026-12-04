@@ -8,6 +8,8 @@
 # `plugin-version.yml` runs plugin-version-lockstep.test.sh on every pull
 # request and on every push to `main`, and plugin-version-bump.test.sh on
 # every pull request.
+# `directory-rules.yml` runs directory-rules.test.sh on every pull request
+# and on every push to `main`.
 #
 # Needs: bash, git, jq, python3 with PyYAML.
 
