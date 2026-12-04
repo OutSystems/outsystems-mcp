@@ -73,8 +73,12 @@ kiro/
       outsystems/
         SKILL.md          # Agent-facing skill loaded into Kiro Chat
       outsystems-*/       # Byte-identical copies of the six Beta skills under claude/skills/
+legacy-modernization/     # Second plugin in both marketplaces: the legacy migration skills, commands, roles and playbooks (own version, own README)
+  .claude-plugin/plugin.json   # Its Claude manifest, the source of its version
+  .cursor-plugin/plugin.json   # Its Cursor manifest
 tests/
   skills/                 # Offline pytest suites for the Beta skills' scripts, with anonymised fixtures
+  legacy-modernization/   # Offline suites for the legacy-modernization skills' scripts
 SKILL.md                  # Generic skill content for other harnesses
 README.md                 # Install instructions for each supported harness
 ```
@@ -126,7 +130,7 @@ Apart from the Beta skills' scripts, the shipped content has no automated test s
 
 1. `.github/workflows/ai-review.yml`: its shell steps and structural guarantees.
 2. The deployment-impact recipe in all five skill docs. `.github/tests/skill-deploy-impact-recipe.test.sh` pins it word for word and checks that it is byte-identical across them. `.github/tests/spec_deploy_impact_recipe.test.sh` checks it against the recipe's requirements.
-3. The Caveats bullet for a deployment that does not serve the app model graph. `.github/tests/skill-withheld-graph.test.sh` checks it in all five skill docs and holds it byte-identical across them. The same suite checks the `refs_fallback_unavailable` rule in Branch B of the three dependency-impact skill docs.
+3. The Caveats bullet for a deployment or a tenant that does not have the app model graph. `.github/tests/skill-withheld-graph.test.sh` checks it in all five skill docs and holds it byte-identical across them. The same suite checks the `refs_fallback_unavailable` rule in Branch B of the three dependency-impact skill docs.
 4. The platform check near the top of the five skill docs (the block that opens with "Platform check, only when both OutSystems MCP servers are connected"). `.github/tests/skill-platform-check.test.sh` checks that it occurs once per doc ahead of the first section and is byte-identical across them. The same suite checks the sentences in the "Go straight to the task", "Never guess opaque IDs" and "Confirm before tenant-state mutations" Rules bullets that keep those rules from overriding it, and the "Platform first" Rules bullet, byte-identical across the five skill docs. It also checks the O11 exclusions in the skill and Beta skill descriptions and in the feedback scope, and the README troubleshooting row for a request that lands on the wrong platform.
 5. The Caveats bullet that states what a `context_graph` match proves (an import or a reference, not a use) and routes the search for the apps that import or reference an entity to `context_search`. `.github/tests/skill-graph-root-list.test.sh` checks it in all five skill docs and holds it byte-identical across them. It also checks that no skill doc names `graph_root_not_found` or the phrase "apps that use an entity".
 6. The plugin version. `.github/tests/plugin-version-lockstep.test.sh` checks it in every file that carries it.
@@ -257,11 +261,11 @@ This section is the one list of the files that carry the plugin version. The ver
 
 **Claude:**
 - `claude/.claude-plugin/plugin.json` → `version`
-- `.claude-plugin/marketplace.json` → `plugins[0].version`
+- `.claude-plugin/marketplace.json` → the `outsystems` entry's `version`
 
 **Cursor:**
 - `cursor/.cursor-plugin/plugin.json` → `version`
-- `.cursor-plugin/marketplace.json` → `plugins[0].version`
+- `.cursor-plugin/marketplace.json` → the `outsystems` entry's `version`
 
 **Kiro:**
 - `kiro/outsystems/plugin.json` → `version`
@@ -302,6 +306,17 @@ Versioning follows [Semantic Versioning](https://semver.org/):
 - **PATCH** — fixes and clarifications that don't change how a user installs or invokes the integration.
 
 There is no automated release pipeline yet. After the version-bump commit lands on `main`, users pick up the change on their next `claude plugin install` or Claude Code auto-update, Claude Desktop plugin install or reinstall, Cursor Team Marketplace refresh, or Kiro Power re-fetch. Cursor and Kiro users then also run the refresh prompt in README.md, so that the plugin version header in their MCP config matches the new version.
+
+### The `legacy-modernization` plugin
+
+The second plugin in both marketplaces has a version of its own, independent of the `outsystems` one, and sends no header. The source of truth is `legacy-modernization/.claude-plugin/plugin.json` → `version`. The version lives in five places, which must stay in sync:
+- `legacy-modernization/.claude-plugin/plugin.json` → `version`
+- `legacy-modernization/.cursor-plugin/plugin.json` → `version`
+- `legacy-modernization/skills/legacy-requirements-extraction/SKILL.md` → the "Plugin version of this copy" line, which the skill compares with the released version to tell the user when their copy is older
+- the `legacy-modernization` entry of `.claude-plugin/marketplace.json` → `version`
+- the `legacy-modernization` entry of `.cursor-plugin/marketplace.json` → `version`
+
+`.github/tests/plugin-version-lockstep.test.sh` checks them against the source. A PR that changes a file under `legacy-modernization/` raises this version, not the `outsystems` one: `.github/tests/plugin-version-bump.sh` fails it otherwise. The same SemVer rules apply.
 
 ## License
 
