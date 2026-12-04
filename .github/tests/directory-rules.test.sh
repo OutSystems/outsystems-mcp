@@ -6,6 +6,8 @@
 # checks that a listed finding passes, an entry that matches nothing fails,
 # a finding past an entry's count fails and an entry with fewer findings
 # than its count is stale, and that a malformed file is a usage error.
+# It does not check `claude/` itself: `directory-rules.yml` does that in
+# the step after this suite, and prints the full report.
 
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -235,10 +237,5 @@ check "a plugin.json that does not parse: exit 2" "$RC" 2
 P=$(new_plugin); printf '{"mcpServers": \n' > "$P/.mcp.json"
 run_check "$P"
 check "an .mcp.json that does not parse: exit 2" "$RC" 2
-
-section "this repository's Claude plugin"
-run_check --baseline "$TESTS_DIR/directory-rules-baseline.json" "$REPO_ROOT/claude"
-check "claude/ has nothing beyond the baseline" "$RC" 0
-[ "$RC" = 0 ] || printf '%s\n' "$OUT" | grep -E '^(FAIL|STALE) ' | sed 's/^/    /'
 
 finish
