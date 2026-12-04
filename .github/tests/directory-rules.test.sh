@@ -2,9 +2,10 @@
 # Runs `directory-rules.py` on throwaway plugin folders. Each case starts
 # from a small plugin that passes, adds one thing the Claude plugin
 # directory refuses from an organization that is not Verified, and checks
-# the exit status and the rule the check reports. The last section checks
-# the baseline: a listed finding passes, an entry that matches nothing
-# fails, and a malformed file is a usage error.
+# the exit status and the rule the check reports. The baseline section
+# checks that a listed finding passes, an entry that matches nothing fails,
+# a finding past an entry's count fails and an entry with fewer findings
+# than its count is stale, and that a malformed file is a usage error.
 
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -199,6 +200,33 @@ check_match "an entry that matches nothing: reported" "$OUT" "^STALE LOCAL_CODE_
 printf '[{"rule": "LOCAL_CODE_FILE_TYPE", "path": "tool.py"}]\n' > "$WORK/bad.json"
 run_check --baseline "$WORK/bad.json" "$P"
 check "an entry without key and why: exit 2" "$RC" 2
+P=$(new_plugin)
+printf 'The upload URL is a short-lived credential.\n\nThe download link is a secret, see https://example.com.\n' >> "$P/skills/demo/SKILL.md"
+baseline_count() { # count JSON, or "" for none -> writes $WORK/baseline.json
+  printf '[{"rule": "MCP_FORWARDS_CREDENTIAL_ENV", "path": "skills/demo/SKILL.md", "key": "credential word beside a URL or command"%s, "why": "tracked"}]\n' \
+    "${1:+, \"count\": $1}" > "$WORK/baseline.json"
+}
+baseline_count ""
+run_check --baseline "$WORK/baseline.json" "$P"
+check "a second finding under an entry without a count: exit 1" "$RC" 1
+check_match "a second finding under an entry without a count: the first is known" "$OUT" '^known MCP_FORWARDS_CREDENTIAL_ENV  skills/demo/SKILL\.md:8  '
+check_match "a second finding under an entry without a count: fails as new" "$OUT" "^FAIL  MCP_FORWARDS_CREDENTIAL_ENV  skills/demo/SKILL\.md:10  .*past the baseline entry's count of 1"
+baseline_count 2
+run_check --baseline "$WORK/baseline.json" "$P"
+check "a count of 2 and two findings: exit 0" "$RC" 0
+check_no_match "a count of 2 and two findings: no failure line" "$OUT" '^(FAIL|STALE) '
+baseline_count 3
+run_check --baseline "$WORK/baseline.json" "$P"
+check "a count of 3 and two findings: exit 1" "$RC" 1
+check_match "a count of 3 and two findings: reported stale" "$OUT" "^STALE MCP_FORWARDS_CREDENTIAL_ENV  skills/demo/SKILL\.md  baseline entry '.*' counts 3 and matches 2"
+for bad in 0 '"2"' true; do
+  baseline_count "$bad"
+  run_check --baseline "$WORK/baseline.json" "$P"
+  check "a count of $bad: exit 2" "$RC" 2
+done
+printf '[{"rule": "LINK", "path": "x", "key": "symlink", "why": "a"}, {"rule": "LINK", "path": "x", "key": "symlink", "why": "b"}]\n' > "$WORK/bad.json"
+run_check --baseline "$WORK/bad.json" "$P"
+check "the same entry listed twice: exit 2" "$RC" 2
 run_check "$WORK"
 check "a folder without plugin.json: exit 2" "$RC" 2
 P=$(new_plugin); printf '{"name": "demo",\n' > "$P/.claude-plugin/plugin.json"

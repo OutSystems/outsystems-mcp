@@ -40,8 +40,11 @@ in backticks, a code block or a manifest field other than `icon`
 at least 40 words outside code blocks (README_WORDS).
 
 A baseline file lists findings that are known and tracked, each with why.
-A finding it lists does not fail the check; an entry that no longer
-matches anything does, so that it is removed once its finding is fixed.
+An entry matches a finding's rule, path and key, and covers one finding,
+or `count` findings when it gives one. A finding it covers does not fail
+the check; one past the count does, and so does an entry that matches
+fewer findings than its count, so that it is lowered or removed once its
+findings are fixed.
 
 Usage: directory-rules.py [--baseline FILE] PLUGIN_DIR
 Exits 0 when the check passes, 1 when it fails, 2 on a usage error or when
@@ -650,14 +653,26 @@ def check_plugin(root: pathlib.Path) -> list[Finding]:
     return found
 
 
-def load_baseline(path: pathlib.Path) -> list[dict]:
+def load_baseline(path: pathlib.Path) -> dict[tuple[str, str, str], tuple[str, int]]:
+    """The baseline as (rule, path, key) -> (why, count). An entry without
+    a count covers one finding."""
     entries = load_json(path)
     if not isinstance(entries, list) or not all(
-        isinstance(e, dict) and all(isinstance(e.get(k), str) and e[k] for k in ("rule", "path", "key", "why"))
+        isinstance(e, dict)
+        and all(isinstance(e.get(k), str) and e[k] for k in ("rule", "path", "key", "why"))
+        and (type(e.get("count", 1)) is int and e.get("count", 1) >= 1)
         for e in entries
     ):
-        raise ValueError(f"{path}: expected a JSON list of objects with rule, path, key and why")
-    return entries
+        raise ValueError(
+            f"{path}: expected a JSON list of objects with rule, path, key and why, and an optional count of 1 or more"
+        )
+    known = {}
+    for e in entries:
+        k = (e["rule"], e["path"], e["key"])
+        if k in known:
+            raise ValueError(f"{path}: {' '.join(k)} is listed twice; give one entry a count instead")
+        known[k] = (e["why"], e.get("count", 1))
+    return known
 
 
 def main(argv: list[str]) -> int:
@@ -671,7 +686,7 @@ def main(argv: list[str]) -> int:
         print(f"{root}: no .claude-plugin/plugin.json", file=sys.stderr)
         return 2
     try:
-        baseline = load_baseline(args.baseline) if args.baseline else []
+        known = load_baseline(args.baseline) if args.baseline else {}
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 2
@@ -684,21 +699,30 @@ def main(argv: list[str]) -> int:
     except Unreadable as exc:
         print(f"{root}: {exc}", file=sys.stderr)
         return 2
-    known = {(e["rule"], e["path"], e["key"]): e["why"] for e in baseline}
-    matched = set()
+    # An entry covers as many findings as its count, in the order they are
+    # found; the ones past it fail as new.
+    matched: dict[tuple[str, str, str], int] = {}
     failures = 0
     for f in findings:
         where = f"{f.path}:{f.line}" if f.line else f.path
-        why = known.get((f.rule, f.path, f.key))
-        if why is None:
+        k = (f.rule, f.path, f.key)
+        if k not in known:
             failures += 1
             print(f"FAIL  {f.rule}  {where}  {f.message}")
+            continue
+        why, count = known[k]
+        matched[k] = matched.get(k, 0) + 1
+        if matched[k] > count:
+            failures += 1
+            print(f"FAIL  {f.rule}  {where}  {f.message}  (past the baseline entry's count of {count})")
         else:
-            matched.add((f.rule, f.path, f.key))
             print(f"known {f.rule}  {where}  {f.message}  ({why})")
-    stale = [k for k in known if k not in matched]
-    for rule, path, key in stale:
-        print(f"STALE {rule}  {path}  baseline entry '{key}' matches nothing; remove it")
+    stale = [(k, count, matched.get(k, 0)) for k, (_, count) in known.items() if matched.get(k, 0) < count]
+    for (rule, path, key), count, found in stale:
+        if found:
+            print(f"STALE {rule}  {path}  baseline entry '{key}' counts {count} and matches {found}; lower its count")
+        else:
+            print(f"STALE {rule}  {path}  baseline entry '{key}' matches nothing; remove it")
 
     print(f"{len(findings)} findings, {len(findings) - failures} in the baseline, {len(stale)} stale baseline entries")
     if failures or stale:

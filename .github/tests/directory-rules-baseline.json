@@ -45,6 +45,7 @@
     "rule": "MCP_FORWARDS_CREDENTIAL_ENV",
     "path": "skills/outsystems-custom-code/SKILL.md",
     "key": "$BUILDPLATFORM",
+    "count": 2,
     "why": "reword the Dockerfile example without a variable"
   },
   {
