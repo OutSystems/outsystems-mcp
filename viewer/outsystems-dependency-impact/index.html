@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!--
+  OutSystems Dependency Impact viewer.
+  Opens the folder the outsystems-dependency-impact skill writes
+  (outsystems-skills/outsystems-dependency-impact/<tenant id> in the user's
+  workspace) and renders it in the browser. The files are read locally;
+  nothing is uploaded, and the page loads nothing but its own files.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <title>OutSystems Dependency Impact</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="viewer.css" id="viewer-css" />
+  <script src="bundle.js" defer></script>
+  <script src="report.js" defer></script>
+  <script src="viewer.js" defer></script>
+</head>
+<body>
+  <section class="empty-state viewer-pick" id="pick">
+    <div class="mark">D</div>
+    <h1>Dependency Impact</h1>
+    <p class="lede">Open the folder the <code>outsystems-dependency-impact</code> skill wrote.</p>
+    <p>It is <code class="path">outsystems-skills/outsystems-dependency-impact/&lt;tenant id&gt;</code>
+      in the workspace your agent worked in. Your agent told you its full path.</p>
+    <div class="dropzone" id="dropzone">
+      <button type="button" class="btn primary" id="choose-folder">Choose folder</button>
+      <span>or drop the folder here</span>
+    </div>
+    <input type="file" id="folder-input" webkitdirectory multiple hidden />
+    <p class="viewer-note">The page reads the files in your browser. Nothing is uploaded and nothing
+      is stored. If your browser asks whether to "upload" the files, that is how it asks to let
+      this page read them.</p>
+    <div class="viewer-error" id="pick-error" role="alert" hidden></div>
+    <div class="viewer-choices" id="pick-choices" hidden></div>
+  </section>
+
+  <section class="viewer-missing" id="missing" hidden>
+    <h1 id="missing-title">Some files are outside this folder</h1>
+    <p id="missing-intro">Your agent saved these files outside the folder you picked (its harness
+      keeps large tool results in a folder of its own). Add them here; the page matches each one by
+      its file name.</p>
+    <ul class="missing-list" id="missing-list"></ul>
+    <p class="viewer-note">In the file dialog, paste a file's folder to go straight to it: on macOS
+      press Cmd+Shift+G (and Cmd+Shift+. to show hidden folders); on Windows paste it into the
+      address bar.</p>
+    <div class="missing-actions">
+      <div class="dropzone" id="missing-drop">
+        <button type="button" class="btn primary" id="add-files">Add files</button>
+        <span>or drop them here</span>
+      </div>
+      <input type="file" id="files-input" multiple hidden />
+      <button type="button" class="btn" id="render-anyway">Show the report without them</button>
+      <button type="button" class="btn" id="missing-restart">Open another folder</button>
+    </div>
+    <div class="viewer-error" id="missing-error" role="alert" hidden></div>
+  </section>
+
+  <div class="viewer-toolbar" id="toolbar" hidden>
+    <div class="summary" id="toolbar-summary"></div>
+    <button type="button" class="btn primary" id="save-html">Save as HTML</button>
+    <button type="button" class="btn" id="restart">Open another folder</button>
+  </div>
+
+  <div id="app-root"></div>
+</body>
+</html>
