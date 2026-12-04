@@ -279,7 +279,7 @@ This section is the one list of the files that carry the plugin version. The ver
 The Claude plugin sends no header: with a literal value in `claude/.mcp.json`, the server config would change at each release and Claude Code would ask every user to sign in again, and the `headersHelper` that used to send it without that cost is accepted by the Claude plugin directory only from a Verified organization (see AGENTS.md, "The Claude plugin declares the MCP server"). Its version reaches the server as the `plugin_version` argument on the `auth_status` tool instead: the skill doc tells the agent to make that call first in each session, with the version as a literal, and the server reads the argument in place of the header when no header arrives. The bump commit edits only the files in this list.
 
 The Claude plugin, the Copilot recipes and the other copied-file recipes do not send the header. The value means a different thing on each harness:
-- Claude Code and Claude Desktop report the version of the installed skill doc, once per session, through the `auth_status` argument. A session in which the agent never makes that call reports nothing.
+- Claude Code and Claude Desktop report the version of the installed skill doc, once per session, through the `auth_status` argument. A session in which the agent never makes that call, or whose server does not list the argument in that call's input schema, reports nothing.
 - Kiro reports the version of the last setup or refresh. Its default engine sends the GET request on `/mcp` and the sign-in discovery requests without the header. Its POST requests carry it.
 - Cursor reports the version of the last Cursor setup or refresh, App or CLI. A project `.cursor/mcp.json` entry can hide the global one.
 
