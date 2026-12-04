@@ -185,13 +185,13 @@ The pair is read side by side, so planned and built must compare box for box.
 Both documents wear the **same document-family look** (cover band, a running
 header naming the role, fonts, colours, tables: `app/prompts/reporter.md`
 § The PDF look; render the Spec with the `business-spec` role and the Report
-with `implementation-report`), and the three pictures they share are **drawn
-the same way**, same layout and legend: the data model (ER, a mermaid
-`classDiagram` in both), the site map, and
-the app landscape ("How the apps connect"). The Spec draws the planned side
-(the landscape from the Recommended migration); the Report draws the built
-side from the same source and adds the status per node. Neither is styled in
-the built app's brand.
+with `implementation-report`), and the three pictures they share, the data
+model (ER), the site map and the app landscape ("How the apps connect"), carry
+the **same names, order, direction and legend**. The Spec draws the planned
+side from its mermaid source (the landscape from the Recommended migration);
+the Report draws the built side with the report diagram kit (skill
+`outsystems-report-diagrams`) and adds the status per node. Neither is styled
+in the built app's brand.
 
 These two are in direct tension inside one agent: `app/prompts/reporter.md`
 **requires** an appendix C, "Design phase — the options explored", that names

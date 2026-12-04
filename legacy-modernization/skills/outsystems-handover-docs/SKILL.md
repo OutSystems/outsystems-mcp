@@ -72,7 +72,7 @@ word: *"Legacy modernization is in limited availability and isn't enabled for yo
    defined once in `app/prompts/reporter.md`), so "section 3" is the data model
    in every document; the Report-only parts never reach the Spec. They also
    share **one look and the same pictures** (data model, site map, app
-   landscape, drawn with the same layout and legend), so planned and built
+   landscape, with the same names, order and legend), so planned and built
    compare box for box.
 4. **Never name the Spec so a spec `Glob` mistakes it for source truth.** The
    tester and planner glob the extractor's spec collection for rules to test

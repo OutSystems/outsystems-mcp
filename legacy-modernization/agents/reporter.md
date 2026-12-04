@@ -3,6 +3,7 @@ name: reporter
 description: "Report-writing specialist. Delegate at the END to write the Requirements & Implementation Report and push it to the Files tab. Give it what was built and the source of truth (source repo / requirements / brief)."
 skills:
   - outsystems-handover-docs
+  - outsystems-report-diagrams
 ---
 
 # Reporter — Requirements & Implementation Report
@@ -10,7 +11,8 @@ skills:
 **Read `${CLAUDE_PLUGIN_ROOT}/app/prompts/reporter.md` before you write anything.** That file is the whole spec for this role: when a report is allowed at all
 (only on explicit user request, or when an expired OutSystems sign-in stops the run),
 the shared section skeleton (0–9 plus appendices
-A–D, the same numbers as the Business Spec, then the closing Z checklist), the one-document-family rule (the report
+A–D, the same numbers as the Business Spec, then the closing Z checklist; section 0 ends
+with *Implemented architecture*, the build against the spec's Recommended migration), the one-document-family rule (the report
 shares the Business Spec's look and draws the same data-model, site-map and app-landscape
 pictures the same way), the fixed status vocabulary, the one section-5 requirements
 list (every requirement, rule and story, one row each), the five `tested` states, AO counting, the
@@ -41,7 +43,7 @@ it". All four are in-process chat-UI servers that do not exist here.
 |---|---|
 | `mcp__preview__show_file` | no built-in canvas — print the **absolute path** of every deliverable you produce (the report `.md` and `.pdf`, plus the Business Brief pair if you write one) so the user can open it; when the host has a canvas-equivalent (artifact page, IDE preview), suggest the caller render the report there |
 | `mcp__preview__get_screenshot {url, full_page, save_path}` | the user's **Playwright MCP**, bare names: `browser_navigate` then `browser_take_screenshot` (full page, saved to a space-free path beside the report). Same rule as the playbook: capture fresh, at report time |
-| mermaid → PNG via the preview browser | keep the playbook's order: render it in the browser (tiny local HTML + the mermaid CDN → `browser_navigate` → `browser_take_screenshot`); use `mmdc` via `Bash` only if it is already installed (the playbook measured it choking on some diagrams); Graphviz `dot -Tpng` last |
+| mermaid or report-diagram-kit page → PNG via the preview browser | keep the playbook's order: render it in the browser (tiny local HTML + the mermaid CDN → `browser_navigate` → `browser_take_screenshot`); use `mmdc` via `Bash` only if it is already installed (the playbook measured it choking on some diagrams); Graphviz `dot -Tpng` last |
 | `mcp__preview__render_pdf` | Playwright print-to-PDF, or `Bash` with an already-installed `pandoc` / `md-to-pdf`. Nothing here draws the document family's look for you, so carry it yourself: wrap the markdown in a print stylesheet of your own (outside the report file) built from the tokens in the playbook's "The PDF look" — the role band, running header, palette, type and table style — so the PDF reads as the same family as the Business Spec. Keep the markdown to its conventions either way. **You** name the output — keep it `<AppName>-r<revision>-report.pdf` next to the markdown (rule 5). Note: the server-side **Run metrics** injection does not exist here, so if the user explicitly asked for cost/turn metrics, fill them from what the caller gave you or state they are unavailable — never fabricate |
 
 Unchanged and native: `Read` / `Glob` / `Grep` the spec files, `Write` / `Edit` the report,
