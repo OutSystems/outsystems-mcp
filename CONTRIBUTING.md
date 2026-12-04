@@ -128,7 +128,7 @@ Common scopes: `plugin`, `power`, `kiro`, `skill`, `mentor`, `README`.
 
 ## Testing
 
-Apart from the Beta skills' scripts, the shipped content has no automated test suite: verify changes manually, accounting for every harness in the AGENTS.md table as step 4 above requires. `.github/tests/run.sh` covers seven parts:
+Beyond the suites listed below, the shipped content has no automated test suite: verify changes manually, accounting for every harness in the AGENTS.md table as step 4 above requires. `.github/tests/run.sh` covers seven parts:
 
 1. `.github/workflows/ai-review.yml`: its shell steps and structural guarantees.
 2. The deployment-impact recipe in all five skill docs. `.github/tests/skill-deploy-impact-recipe.test.sh` pins it word for word and checks that it is byte-identical across them. `.github/tests/spec_deploy_impact_recipe.test.sh` checks it against the recipe's requirements.
@@ -319,13 +319,17 @@ There is no automated release pipeline yet. After the version-bump commit lands 
 The Claude plugin directory lists the directory edition of `claude/`, which leaves the MCP server out (see AGENTS.md, "The Claude plugin directory edition"). To release to it, build the edition of the released commit onto the `claude-directory` branch and push that branch:
 
 ```bash
-git fetch origin main claude-directory
-git branch -f claude-directory origin/claude-directory
+git fetch origin main
+# The edition branch exists after the first release only; the first release has none to fetch.
+git fetch origin claude-directory 2>/dev/null || true
+if git rev-parse --verify -q origin/claude-directory >/dev/null; then
+  git branch -f claude-directory origin/claude-directory
+fi
 bash .github/tests/directory-edition.sh --branch claude-directory origin/main
 git push origin claude-directory
 ```
 
-Skip the second command the first time, when the branch does not exist yet. The script moves the branch forward with a commit whose parents are the previous edition and the released commit, so the push needs no force. Then validate that branch in the directory's portal, with plugin path `claude`, and submit it.
+The first time, the branch does not exist yet, so the `if` block does nothing and the script starts it. The script moves the branch forward with a commit whose parents are the previous edition and the released commit, so the push needs no force. Then validate that branch in the directory's portal, with plugin path `claude`, and submit it.
 
 ### The `legacy-modernization` plugin
 

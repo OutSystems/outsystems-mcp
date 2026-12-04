@@ -120,6 +120,7 @@ COMPLETE="the header appears only in the listed files"
 NO_LITERAL="$SOURCE: no header key in any letter case"
 INLINE="$SOURCE: declares the outsystems server inline"
 NO_MCP_FILE="claude/.mcp.json does not exist"
+TENANT_OPTION="$SOURCE: tenant_hostname is a required string option"
 MANIFESTS="the manifests are exactly the listed seven"
 LISTED="CONTRIBUTING.md lists exactly the files that carry the version"
 
@@ -175,6 +176,10 @@ check_root() { # dir, command that lists the files of the dir NUL-separated
     "$(jq -e '.mcpServers.outsystems | .type == "http" and .url == "https://${user_config.tenant_hostname}/mcp"' \
       "$dir/$SOURCE" >/dev/null 2>&1 && echo yes)" yes
   check "$NO_MCP_FILE" "$([ -e "$dir/claude/.mcp.json" ] || echo yes)" yes
+  # The server URL above reads this option, so removing it would break the server.
+  check "$TENANT_OPTION" \
+    "$(jq -e '.userConfig.tenant_hostname | .type == "string" and .required == true' \
+      "$dir/$SOURCE" >/dev/null 2>&1 && echo yes)" yes
 
   section "header in the setup recipes"
   for f in "${HEADER_MD[@]}"; do
@@ -353,7 +358,7 @@ jq_edit "$SOURCE" --arg d "$drift" '.version = $d'
 expect_failure "$SOURCE: changed version" "${VALUE_CHECKS[@]}"
 sed_edit "$SOURCE" '$d'
 expect_failure "$SOURCE: corrupt JSON" "$NEWLINE" "$NONEMPTY" "$SEMVER_CHECK" "${VALUE_CHECKS[@]}" \
-  "$NO_LITERAL" "$INLINE"
+  "$NO_LITERAL" "$INLINE" "$TENANT_OPTION"
 for f in "${PLUGINS[@]}"; do
   jq_edit "$f" --arg d "$drift" '.version = $d'
   expect_failure "$f: changed version" "$f: version"
@@ -439,6 +444,8 @@ expect_failure "$SOURCE: lowercase literal header outside mcpServers" "$NO_LITER
 # also the version source.
 jq_edit "$SOURCE" '.mcpServers.outsystems.url = "https://example.invalid/mcp"'
 expect_failure "$SOURCE: server with a fixed URL" "$INLINE"
+jq_edit "$SOURCE" 'del(.userConfig)'
+expect_failure "$SOURCE: userConfig removed" "$TENANT_OPTION"
 jq_edit "$SOURCE" '.mcpServers.outsystems.type = "sse"'
 expect_failure "$SOURCE: server of another type" "$INLINE"
 jq_edit "$SOURCE" 'del(.mcpServers)'

@@ -34,8 +34,10 @@ export LC_ALL=C
 
 MANIFEST=claude/.claude-plugin/plugin.json
 MCP_FILE=claude/.mcp.json
+# The options the server URL reads are the ones dropped (passed as $refs); any
+# other option stays, and a reference left elsewhere is refused below.
 FILTER='del(.mcpServers)
-  | if .userConfig then .userConfig |= del(.tenant_hostname) else . end
+  | if .userConfig then .userConfig |= with_entries(select(.key as $k | any($refs[]; . == $k) | not)) else . end
   | if .userConfig == {} then del(.userConfig) else . end'
 
 usage() {
@@ -62,12 +64,17 @@ fi
 rev=$(git rev-parse --verify --quiet "$rev_arg^{commit}") || die "not a commit: $rev_arg"
 git cat-file -e "$rev:$MANIFEST" 2>/dev/null || die "no $MANIFEST at $rev_arg"
 
+# The option names the server's URL (or headers) read, whatever they are called.
+refs=$(git cat-file blob "$rev:$MANIFEST" | jq -c '[.mcpServers // {} | .. | strings | scan("user_config[.]([A-Za-z0-9_]+)") | .[0]] | unique') || refs='[]'
 # The edition's manifest, pretty-printed as the repository writes JSON: two
 # spaces, key order kept, and a final newline (added by the printf below).
-manifest=$(git cat-file blob "$rev:$MANIFEST" | jq "$FILTER") || die "$MANIFEST at $rev_arg is not valid JSON"
+manifest=$(git cat-file blob "$rev:$MANIFEST" | jq --argjson refs "$refs" "$FILTER") || die "$MANIFEST at $rev_arg is not valid JSON"
 if grep -q 'user_config' <<<"$manifest"; then
   die "$MANIFEST at $rev_arg still refers to a plugin option once the server is left out:
 $(grep -n 'user_config' <<<"$manifest")" 1
+fi
+if [ "$(jq 'has("mcpServers")' <<<"$manifest")" = true ]; then
+  die "$MANIFEST at $rev_arg still declares an MCP server once it is left out" 1
 fi
 
 if [ -z "$branch" ]; then
@@ -114,9 +121,15 @@ parents+=(-p "$rev")
 
 # `git commit-tree` ignores `commit.gpgsign`, so ask for the signature here.
 sign=()
-if [ "$(git config --type=bool --get commit.gpgsign || true)" = true ]; then
-  sign=(-S)
-fi
+# Exit 1 means unset; any other failure is an invalid value, which must not
+# silently produce an unsigned commit.
+gpgsign_rc=0
+gpgsign=$(git config --type=bool --get commit.gpgsign) || gpgsign_rc=$?
+case "$gpgsign_rc" in
+  0) [ "$gpgsign" = true ] && sign=(-S) ;;
+  1) ;;
+  *) die "commit.gpgsign is not a valid boolean in this repository's git config" 1 ;;
+esac
 
 short=$(git rev-parse --short "$rev")
 commit=$(git commit-tree "${sign[@]+"${sign[@]}"}" "${parents[@]}" "$tree" <<EOF

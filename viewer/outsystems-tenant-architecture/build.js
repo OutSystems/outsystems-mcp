@@ -1037,6 +1037,7 @@
   function aiPart(ctx, assets, args) {
     const incomplete = [];
     const files = [];
+    const undated = [];  // agent keys whose last-update date does not parse
     const sections = {};
     for (const [tool, refs] of [['context_agents', args.ai_agents], ['context_connections', args.ai_connections]]) {
       const pageFiles = refs.map(ctx.file);
@@ -1075,7 +1076,9 @@
       if (date) {
         try {
           stale = Math.floor((now - parseIso(date)) / 86400000) >= AI_STALE_DAYS;  // "180+ days" includes 180
-        } catch (e) { /* not a date: not stale */ }
+        } catch (e) {
+          undated.push(key);  // not a date: not stale, but the build says so
+        }
       }
       return {
         k: key, n: name,
@@ -1105,7 +1108,7 @@
     const unlisted = [...agents, ...connections].filter(r => !r.listed).map(r => r.k);
     return {
       data: { status: 'complete', agents, connections, stats, unlisted, coveredTypes: AI_COVERED_TYPES.slice() },
-      incomplete, files
+      incomplete, files, undated
     };
   }
 
@@ -1199,6 +1202,9 @@
       ai = part.data;
       incomplete.push(...part.incomplete);
       overlayFiles.push(...part.files);
+      if (part.undated.length) {
+        warnings.push(`${part.undated.length} agent(s) have no readable last-update date, so they are not counted as stale`);
+      }
     }
 
     if (incomplete.length) throw new Incomplete(incomplete);
@@ -1270,7 +1276,7 @@
     }
     const kinds = {
       object: [isObj, 'an object'], string: [v => typeof v === 'string', 'a string'],
-      list: [Array.isArray, 'a list']
+      list: [Array.isArray, 'a list'], count: [isInt, 'a whole number']
     };
     const expect = (path, value, kind, name) => {
       if (!kinds[kind][0](value)) {
@@ -1321,6 +1327,10 @@
           });
         }
         expect('ai.stats', ai.stats, 'object');
+        // The page writes these three into HTML, so they must be whole numbers.
+        for (const key of ['totalAgents', 'totalConnections', 'staleDays']) {
+          expect(`ai.stats.${key}`, ai.stats[key], 'count');
+        }
       } else if (ai.status !== 'skipped') {
         throw new BadBundle(`ai.status: expected 'complete' or 'skipped', got ${pyRepr(ai.status)}`);
       }

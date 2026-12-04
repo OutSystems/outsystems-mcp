@@ -250,8 +250,9 @@
         copy.className = 'btn';
         copy.textContent = 'Copy path';
         copy.addEventListener('click', () => {
-          const done = () => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy path'; }, 1500); };
-          if (navigator.clipboard) navigator.clipboard.writeText(m.path).then(done, () => {});
+          const flash = msg => { copy.textContent = msg; setTimeout(() => { copy.textContent = 'Copy path'; }, 1500); };
+          if (navigator.clipboard) navigator.clipboard.writeText(m.path).then(() => flash('Copied'), () => flash('Copy failed'));
+          else flash('Copy failed');
         });
         li.append(role, code, copy);
         list.appendChild(li);

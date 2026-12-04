@@ -402,7 +402,10 @@
     drop.classList.remove('is-over');
     setStatus('Reading what you dropped…');
     let list;
-    try { list = await fromDrop(e.dataTransfer); } catch (err) { list = []; }
+    try { list = await fromDrop(e.dataTransfer); } catch (err) {
+      setStatus('Could not read what you dropped: the browser refused some of its files. Pick the folder instead.');
+      return;
+    }
     if (!list.length) { setStatus('Nothing readable was dropped: drop the app\'s folder or its files.'); return; }
     take(list, describeSource);
   });

@@ -33,6 +33,7 @@
   // Start loading the graph library now, so the graph is ready once a folder is picked.
   V.preload();
 
+  const MAX_MANIFESTS = 50;  // the most manifest.json files one pick may hold
   let pool = [];          // every file picked, dropped or added: [{path, file}]
   let current = null;     // the manifest being opened: {path, baseDir, args}
   let waitingForFiles = false;
@@ -121,8 +122,13 @@
     waitingForFiles = false;
     const found = B.classifyPaths(files.map(f => f.path));
     if (found.kind === 'manifest') {
+      // Refuse a folder with too many manifests rather than reading a prefix and hiding the rest.
+      if (found.paths.length > MAX_MANIFESTS) {
+        return showError([`USAGE: ${found.paths.length} manifest.json files were picked; this viewer reads at most ${MAX_MANIFESTS}. `
+          + `Pick one tenant folder, outsystems-skills/${B.SKILL}/<tenant id>, not its parent.`]);
+      }
       const candidates = [];
-      for (const path of found.paths.slice(0, 50)) {
+      for (const path of found.paths) {
         const entry = files.find(f => f.path === path);
         const c = { path, manifest: null, error: null };
         try { c.manifest = JSON.parse(await entry.file.text()); } catch (err) { c.error = err; }
@@ -238,18 +244,26 @@
   // The view's stylesheet as text, for the saved file.
   function viewCss() {
     const sheet = [...document.styleSheets].find(s => s.ownerNode && s.ownerNode.id === 'view-css');
+    if (!sheet) throw new Error('the view stylesheet is not loaded');
     return [...sheet.cssRules].map(r => r.cssText).join('\n');
   }
 
   function saveHtml(bundle, summaryLines, warnings) {
-    const html = B.composeHtml({
-      css: viewCss(),
-      appTemplate: $('tpl-app').outerHTML,
-      renderSource: window.TenantViewFactory.toString(),
-      bundle,
-      summary: summaryLines,
-      warnings
-    });
+    let html;
+    try {
+      html = B.composeHtml({
+        css: viewCss(),
+        appTemplate: $('tpl-app').outerHTML,
+        renderSource: window.TenantViewFactory.toString(),
+        bundle,
+        summary: summaryLines,
+        warnings
+      });
+    } catch (err) {
+      // Say so: a silent failure would look like a download that never came.
+      showStatus('The file was not saved: the view could not be packed into one file. Reload the page and try again.', true);
+      return;
+    }
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     const a = document.createElement('a');
     a.href = url;
@@ -277,8 +291,12 @@
 
   function copyText(text, btn) {
     const label = btn.textContent;
-    const done = () => { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = label; }, 1500); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => {});
+    const flash = msg => { btn.textContent = msg; setTimeout(() => { btn.textContent = label; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => flash('Copied'), () => flash('Copy failed'));
+    } else {
+      flash('Copy failed');
+    }
   }
 
   function showError(lines, source) {

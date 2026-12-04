@@ -136,6 +136,26 @@ check "exit status" "$status" 1
 check_match "names the reference" "$out" 'user_config\.region'
 check_file_absent "writes nothing" "$WORK/ed5"
 
+section "the option the server reads goes, whatever its name"
+new_repo
+jq '.mcpServers.outsystems.url = "https://${user_config.tenant_url}/mcp"
+  | .userConfig = { "tenant_url": { "type": "string", "title": "Tenant", "required": true } }' \
+  "$REPO/claude/.claude-plugin/plugin.json" >"$WORK/m.json"
+cp "$WORK/m.json" "$REPO/claude/.claude-plugin/plugin.json"
+git -C "$REPO" commit -q -am "server URL under another variable"
+run HEAD "$WORK/ed12"
+check "exit status" "$status" 0
+check "no required option is left without a reader" "$(jq 'has("userConfig")' "$WORK/ed12/claude/.claude-plugin/plugin.json")" false
+check "no tenant_url left" "$(grep -c 'tenant_url' "$WORK/ed12/claude/.claude-plugin/plugin.json" || true)" 0
+
+section "an invalid commit.gpgsign stops the branch write"
+new_repo
+git -C "$REPO" config commit.gpgsign maybe
+run --branch dir-bad HEAD
+check "exit status" "$status" 1
+check_match "says the value is invalid" "$out" 'commit.gpgsign is not a valid boolean'
+check "no branch was created" "$(git -C "$REPO" rev-parse --verify -q refs/heads/dir-bad || echo none)" none
+
 section "usage errors"
 new_repo
 run

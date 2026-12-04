@@ -26,15 +26,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # Builds the artifact with read-only rights: the steps that run here never
+  # hold the token that can publish, so the upload cannot grant it to them.
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      pages: read
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -50,5 +48,17 @@ jobs:
         with:
           path: viewer
 
+  # Only the deployment holds the OIDC and Pages write rights, and it runs no
+  # checkout or repository code.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

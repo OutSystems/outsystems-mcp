@@ -420,7 +420,7 @@ function TenantViewFactory() {
         count: ASSETS.filter(a => isAiType(a.t) && !aiOf(a.k)).length,
         title: 'Agent definitions, knowledge bases and non-model connections are not covered by context_agents / context_connections' });
       radioRows(aiList, rows, aiFilter, v => { aiFilter = v; applyFilters(); });
-      aiNote.innerHTML = `${st.totalAgents} agents and ${st.totalConnections} AI model connections from context_agents / context_connections. ` +
+      aiNote.innerHTML = `${esc(st.totalAgents)} agents and ${esc(st.totalConnections)} AI model connections from context_agents / context_connections. ` +
         `These cover <b>Agent</b> apps and <b>AI model connections</b> only: agent definitions, knowledge bases and MCP / search / A2A connections are not reported by this source.` +
         (AI.unlisted && AI.unlisted.length ? ` <b>${AI.unlisted.length}</b> indexed row(s) are not in the asset list (see the AI governance view).` : '');
     }
