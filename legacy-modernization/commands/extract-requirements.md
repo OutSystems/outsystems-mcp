@@ -212,6 +212,11 @@ never print them or put them in a report. Errors the tools return by name:
 - `analysis_incomplete` or `pdf_unavailable` (a terminal poll): the service couldn't finish
   the analysis or render the Business Spec PDF. Don't retry the same source; report it and use
   the fallbacks below.
+- `analysis_out_of_time` (a terminal poll): "The analysis stopped before it finished any part
+  of the spec and could not be carried on, so no spec was produced. Prompt again; if it stops
+  the same way again, upload a smaller part of the application." Start the run again once on
+  the same uploaded source. If it stops the same way again, ask the user for a smaller part of
+  the application.
 - `run_lost` or `run_failed` (a terminal poll): the session is still good. Start the run
   again on the same uploaded source; this is a new parse, not a resume. If the error says
   the source did not survive, upload again in this session first. Retry once at most.
@@ -229,6 +234,10 @@ never print them or put them in a report. Errors the tools return by name:
   the extractor ends each of its incomplete-run warnings (standard analysis, degraded run)
   with that sentence. Name the causes from `analysis_incomplete` when the result carries
   them. Any other warning (a simplified or skipped PDF) never makes the spec incomplete.
+- The two agent-minute warnings never make the spec incomplete either: "This analysis is
+  estimated at about N agent minutes. The spec is not affected." and "The analysis has used
+  X agent minutes so far. The spec is not affected." They can appear while `status` is still
+  `running` and stay on the finished run. Pass each one on to the user.
 - A finished run with a non-empty `analysis_incomplete` list, whatever `analysis` says, is
   incomplete: a pass fell short. The usual case is a Notes, AB Suite, MS Access or AS/400
   run, which has no `analysis` field, that degraded past part of its derived layer. Name the
@@ -379,6 +388,9 @@ every crossing.
 If the extract carried `budget_exhausted: true`, the loop must **switch path** (offline /
 deterministic) rather than repeat a capped live analysis run. When no offline path exists for that
 stack, stop looping, go to `report`, and record the shortfall.
+
+A run that failed with `analysis_out_of_time` after its one retry produced no spec, and the same upload stops the same way. Don't loop back to `extract`
+with it: go to `report`, say no spec was produced, and ask for a smaller part of the application.
 
 An incomplete spec (an incomplete standard analysis, a degraded run with a non-empty
 `analysis_incomplete` list whatever `analysis` says, or a run whose warnings say "Do not report
