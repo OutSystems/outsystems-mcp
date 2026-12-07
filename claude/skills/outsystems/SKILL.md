@@ -208,6 +208,8 @@ For what an `app_refs` answer covers (`indexedKinds`, `origin`, `coverage`), rea
 
 ## Workflows
 
+**Build a new app from a design (Claude Code):** a request to build an app from a Figma URL, a screenshot, an HTML mockup or front-end code belongs to the `outsystems-design-to-app` skill. If that skill isn't among your skills, don't build from the design with this skill: tell the user that Design to App (Beta) has been a plugin of its own since 2.0.0, offer to run `claude plugin install outsystems-design-to-app@outsystems` (without a shell, they install it from the same marketplace as this plugin), and ask them to restart Claude Code once it's installed. Build from the design without it only if the user asks you to.
+
 **Describe an existing app (no OML needed):**
 1. If you only have a name, search the apps for it, or pass the name directly to `app` on the context lookups and let it resolve.
 2. Run the per-type context lookups in parallel — screens for the UI surface, entities for the data model, actions for logic, roles for security — plus the app's references for dependencies on other modules / external libraries.
