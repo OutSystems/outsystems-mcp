@@ -24,7 +24,7 @@ reading the code and writing the spec yourself.
 |---|---|
 | Legacy source code (a tree, a zip, a `.dxl`) and wants its specs or requirements | **this skill** |
 | A spec collection that is already extracted, to build from | the `/workflow-legacy-app` command |
-| A request, brief or design for a new app, no legacy source | the `outsystems` plugin's Skill `outsystems-spec-driven-build` (a written brief) or `outsystems-design-to-app` (a design) |
+| A request, brief or design for a new app, no legacy source | the `outsystems` plugin's Skill `outsystems-spec-driven-build` (a written brief), or the `outsystems-design-to-app` plugin's Skill of that name (a design) |
 
 When the plugin's `extract-requirements` command is installed, **follow its
 steps exactly** (`detect`, `extract`, `review`, `report`, and its gate): it is

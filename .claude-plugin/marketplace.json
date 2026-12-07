@@ -24,6 +24,15 @@
         "name": "OutSystems"
       },
       "source": "./legacy-modernization"
+    },
+    {
+      "name": "outsystems-design-to-app",
+      "description": "[Beta] Build a draft OutSystems app through your ODC tenant's Mentor from a design: a Figma URL, a screenshot, an HTML mockup, or front-end code. Needs the outsystems plugin, which carries the main OutSystems skill and connects your tenant's MCP server.",
+      "version": "1.16.1",
+      "author": {
+        "name": "OutSystems AI Platform"
+      },
+      "source": "./design-to-app"
     }
   ]
 }

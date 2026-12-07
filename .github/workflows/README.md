@@ -191,7 +191,7 @@ Node.js 20 and 24), and the legacy-modernization plugin's script suites.
 `viewer-pages.yml` publishes `viewer/` to GitHub Pages on every push to
 `main` that changes it; it runs no test.
 `plugin-version.yml` runs `plugin-version-lockstep.test.sh` and
-`directory-edition.test.sh` on their own on every pull request and on every
+`claude-plugin-size.test.sh` on their own on every pull request and on every
 push to `main`. On every pull request, it
 also runs `plugin-version-bump.test.sh` and then `plugin-version-bump.sh`.
 
