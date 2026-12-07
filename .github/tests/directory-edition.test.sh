@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Tests for directory-edition.sh, which builds the Claude plugin directory
 # edition of `claude/`: the manifest without its MCP server and the
-# `tenant_hostname` option, everything else byte for byte. Each case runs
-# the script in a scratch repository; the last section runs it on this
-# repository's own HEAD.
+# `tenant_hostname` option, without the design-to-app skill, everything else
+# byte for byte, and at most 500 KiB of text. Each case runs the script in a
+# scratch repository; the last section runs it on this repository's own HEAD.
 
 set -uo pipefail
 # A caller's environment must not point the git calls at another repository.
@@ -43,11 +43,14 @@ EOF
 
 new_repo() { # extra userConfig members
   rm -rf "$REPO"
-  mkdir -p "$REPO/claude/.claude-plugin" "$REPO/claude/skills/outsystems" "$REPO/other"
+  mkdir -p "$REPO/claude/.claude-plugin" "$REPO/claude/skills/outsystems" "$REPO/other" \
+    "$REPO/claude/skills/outsystems-design-to-app/references"
   git -C "$REPO" init -q -b main
   manifest_with "${1-}" >"$REPO/claude/.claude-plugin/plugin.json"
   printf '{ "mcpServers": {} }\n' >"$REPO/claude/.mcp.json"
   printf 'Register with `claude mcp add`.\n' >"$REPO/claude/skills/outsystems/SKILL.md"
+  printf 'design\n' >"$REPO/claude/skills/outsystems-design-to-app/SKILL.md"
+  printf 'reference\n' >"$REPO/claude/skills/outsystems-design-to-app/references/a.md"
   printf 'readme\n' >"$REPO/claude/README.md"
   printf 'not shipped\n' >"$REPO/other/file.txt"
   git -C "$REPO" add -A
@@ -72,6 +75,7 @@ check "key order kept" "$(jq -r 'keys_unsorted | join(",")' "$M")" "name,version
 check "two-space indent" "$(sed -n 2p "$M")" '  "name": "outsystems",'
 check "final newline" "$(tail -c1 "$M" | od -An -c | tr -d ' ')" '\n'
 check_file_absent "claude/.mcp.json dropped" "$WORK/ed1/claude/.mcp.json"
+check_file_absent "the design-to-app skill left out" "$WORK/ed1/claude/skills/outsystems-design-to-app"
 check "the skill is byte for byte" "$(cmp -s "$REPO/claude/skills/outsystems/SKILL.md" "$WORK/ed1/claude/skills/outsystems/SKILL.md"; echo $?)" 0
 check "the README is byte for byte" "$(cmp -s "$REPO/claude/README.md" "$WORK/ed1/claude/README.md"; echo $?)" 0
 check_file_absent "only claude/ is written" "$WORK/ed1/other"
@@ -136,6 +140,69 @@ check "exit status" "$status" 1
 check_match "names the reference" "$out" 'user_config\.region'
 check_file_absent "writes nothing" "$WORK/ed5"
 
+section "the edition holds at most 500 KiB of text"
+# Bytes the edition of new_repo's commit holds before a filler file: the
+# README, the skill and the edition's manifest.
+base_bytes() {
+  run HEAD "$WORK/size-probe"
+  find "$WORK/size-probe/claude" -type f -exec cat {} + | wc -c | tr -d ' '
+  rm -rf "$WORK/size-probe"
+}
+filler() { # path, bytes
+  mkdir -p "$(dirname "$REPO/$1")"
+  head -c "$2" /dev/zero | tr '\0' a >"$REPO/$1"
+}
+new_repo
+base=$(base_bytes)
+filler claude/skills/outsystems/big.md $((512000 - base))
+git -C "$REPO" add -A
+git -C "$REPO" commit -q -m "exactly the limit"
+run HEAD "$WORK/size1"
+check "exactly 512000 bytes passes" "$status" 0
+check "and holds 512000 bytes" "$(find "$WORK/size1/claude" -type f -exec cat {} + | wc -c | tr -d ' ')" 512000
+printf 'b' >>"$REPO/claude/skills/outsystems/big.md"
+git -C "$REPO" commit -q -am "one byte over"
+run HEAD "$WORK/size2"
+check "one byte over fails" "$status" 1
+check_match "gives the total" "$out" 'holds 512001 bytes of text'
+check_match "names the largest file" "$out" 'claude/skills/outsystems/big\.md'
+check_file_absent "writes nothing" "$WORK/size2"
+run --branch size-edition HEAD
+check "the branch build fails too" "$status" 1
+check "and creates no branch" "$(git -C "$REPO" rev-parse --verify --quiet refs/heads/size-edition)" ""
+
+new_repo
+base=$(base_bytes)
+filler claude/skills/outsystems/big.md $((512000 - base))
+filler claude/.claude-plugin/icon.png 600000
+filler claude/skills/outsystems/Photo.JPG 600000
+filler claude/skills/outsystems-design-to-app/references/big.md 600000
+printf '{}\n' >"$REPO/claude/.mcp.json"
+git -C "$REPO" add -A
+git -C "$REPO" commit -q -m "images and left-out files"
+run HEAD "$WORK/size3"
+check "images and the left-out skill do not count" "$status" 0
+
+new_repo
+base=$(base_bytes)
+filler claude/skills/outsystems/big.md $((512000 - base))
+filler claude/skills/outsystems/diagram.svg 1
+git -C "$REPO" add -A
+git -C "$REPO" commit -q -m "an svg"
+run HEAD "$WORK/size4"
+check "an SVG counts as text" "$status" 1
+
+new_repo
+base=$(base_bytes)
+filler claude/skills/outsystems/big.md $((512000 - base - 1))
+git -C "$REPO" add -A
+git -C "$REPO" commit -q -m "room for one byte"
+jq '.description = "x"' "$REPO/claude/.claude-plugin/plugin.json" >"$WORK/m.json"
+cp "$WORK/m.json" "$REPO/claude/.claude-plugin/plugin.json"
+git -C "$REPO" commit -q -am "a longer manifest"
+run HEAD "$WORK/size5"
+check "the edition's manifest counts" "$status" 1
+
 section "usage errors"
 new_repo
 run
@@ -173,10 +240,12 @@ check "exit status" "$status" 0
 b1=$(git -C "$REPO" rev-parse --verify --quiet refs/heads/dir-edition)
 check "prints the branch tip" "$out" "$b1"
 check "its only parent is the source" "$(git -C "$REPO" rev-list --parents -n1 "$b1" | cut -d' ' -f2-)" "$src1"
-check "only the manifest and .mcp.json differ" \
+check "only the manifest, .mcp.json and the design-to-app skill differ" \
   "$(git -C "$REPO" diff --name-status "$src1" "$b1" | tr '\t' ' ')" \
   "M claude/.claude-plugin/plugin.json
-D claude/.mcp.json"
+D claude/.mcp.json
+D claude/skills/outsystems-design-to-app/SKILL.md
+D claude/skills/outsystems-design-to-app/references/a.md"
 check "the committed manifest has no server" \
   "$(git -C "$REPO" show "$b1:claude/.claude-plugin/plugin.json" | jq 'has("mcpServers") or has("userConfig")')" false
 check "the manifest keeps its file mode" "$(git -C "$REPO" ls-tree "$b1" -- claude/.claude-plugin/plugin.json | cut -d' ' -f1)" 100644
@@ -235,9 +304,14 @@ check "exit status" "$status" 0
 R="$WORK/real/claude/.claude-plugin/plugin.json"
 check "no server, no plugin option" "$(jq 'has("mcpServers") or has("userConfig")' "$R")" false
 check_file_absent "no claude/.mcp.json" "$WORK/real/claude/.mcp.json"
+check_file_absent "no design-to-app skill" "$WORK/real/claude/skills/outsystems-design-to-app"
+check "at most 500 KiB of text other than images" \
+  "$(find "$WORK/real/claude" -type f | grep -viE '\.(png|jpe?g|gif|webp|ico|bmp|avif)$' |
+     while read -r f; do cat "$f"; done | wc -c | awk '{ print ($1 <= 512000) ? "within" : $1 " bytes" }')" within
 check_no_match "no variable left in the manifest" "$(cat "$R")" '\$\{'
 check "every other file matches HEAD" \
-  "$(cd "$REPO_ROOT" && git ls-tree -r --name-only HEAD -- claude | grep -vxF -e claude/.claude-plugin/plugin.json -e claude/.mcp.json | while read -r f; do
+  "$(cd "$REPO_ROOT" && git ls-tree -r --name-only HEAD -- claude | grep -vxF -e claude/.claude-plugin/plugin.json -e claude/.mcp.json |
+     grep -v '^claude/skills/outsystems-design-to-app/' | while read -r f; do
        if ! git cat-file blob "HEAD:$f" >"$WORK/blob"; then echo "$f: git could not read it"
        elif ! cmp -s "$WORK/blob" "$WORK/real/$f"; then echo "$f: differs from HEAD"; fi
      done)" ""

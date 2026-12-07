@@ -27,7 +27,7 @@ Generate a new OutSystems app from a structured, text-only spec via ODC Mentor. 
 ## When NOT to use
 
 - **Adding features to an existing app** → drive Mentor directly with your prompt. Mentor preserves more context with an alive session.
-- **Building from a design source** (Figma, screenshot, HTML mockup, front-end code) → use `outsystems-design-to-app`.
+- **Building from a design source** (Figma, screenshot, HTML mockup, front-end code) → use `outsystems-design-to-app`. If that skill isn't installed, tell the user, and don't build from the design with this skill. The plugin's edition in the Claude plugin directory leaves it out; the edition installed from https://github.com/OutSystems/outsystems-mcp carries it.
 - **Building an app via free-form conversation** → drive Mentor directly with your prompt. This skill's value-add is only meaningful when there's a spec to be disciplined about.
 - **Quick prototyping where you don't care about access rules or quality** → this skill's overhead doesn't pay off. A direct Mentor prompt is fine.
 
