@@ -49,7 +49,7 @@ step, so a skills-only install can still run the extraction.
   stop. See [Authorize before you run](../../README.md#authorize-before-you-run).
   Never report an unauthenticated server as a missing feature, a disabled
   tenant or an outage, and never work around it.
-- **Check the installed skills are current.** Plugin version of this copy: `3.1.7`.
+- **Check the installed skills are current.** Plugin version of this copy: `3.1.8`.
   Read the latest released version from the plugin's `.claude-plugin/plugin.json`:
   `gh api repos/OutSystems/outsystems-mcp/contents/legacy-modernization/.claude-plugin/plugin.json --jq .content | base64 --decode`,
   or, without `gh`, `curl -fsSL https://raw.githubusercontent.com/OutSystems/outsystems-mcp/main/legacy-modernization/.claude-plugin/plugin.json`.
@@ -158,7 +158,17 @@ step, so a skills-only install can still run the extraction.
    unless you know the stack (arguments per the tool's description). For a redacted
    `.dxl`, also pass the client, the Domino organisation: read it from the original
    export before redacting, or ask the user. The default is headless: the service authors the whole spec, so nothing
-   comes back for you to write.
+   comes back for you to write. If it answers `status: needs_confirmation`, nothing
+   was started: part of the run would be processed in another region. Read that
+   region from the answer's `analysis_region` and ask the user once: "Your code will
+   be analysed in <analysis_region>. OK?" On yes, call `modernize_run_start` again
+   with the same arguments and `region_redirect_ok` set to that region, and pass the
+   same `region_redirect_ok` on every later `modernize_run_start` in this extraction
+   (a retry, a new session, a correction), so the user isn't asked again. On no,
+   start nothing, close the session and tell the user the extraction stopped because
+   the region wasn't agreed. Never set `region_redirect_ok` without the user's yes. A
+   `region_redirect_mismatch` error means the region changed: ask once more, naming
+   the region its message names.
 4. Poll `modernize_run_get` every 15 to 30 seconds until the run is done, per the
    tool's description.
    Between polls, wait with the host's background mechanism and end the turn (the

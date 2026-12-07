@@ -114,6 +114,14 @@ MCP**. Check that MCP's tool list at runtime and call the tools by their bare na
    most of the evidence the service would infer it from. The default is headless: the service
    authors the whole spec, Business Spec included, so no authoring round trip comes back to
    you. There is no engine choice to pass; the service picks the analysis for the stack.
+   If it answers `status: needs_confirmation`, nothing was started: part of the run would be
+   processed in another region. Read that region from the answer's `analysis_region` and ask
+   the user once: "Your code will be analysed in <analysis_region>. OK?" On yes, call
+   `modernize_run_start` again with the same arguments and `region_redirect_ok` set to that
+   region, and pass the same `region_redirect_ok` on every later `modernize_run_start` in this
+   extraction (a retry, a new session, a correction), so the user isn't asked again. On no,
+   start nothing, close the session and tell the user the extraction stopped because the
+   region wasn't agreed. Never set `region_redirect_ok` without the user's yes.
 4. Poll `modernize_run_get` every 15 to 30 seconds until the run is done, per the tool's
    description.
    A run takes about 10 minutes, so polling faster only adds tool calls.
@@ -212,9 +220,17 @@ never print them or put them in a report. Errors the tools return by name:
 - `analysis_incomplete` or `pdf_unavailable` (a terminal poll): the service couldn't finish
   the analysis or render the Business Spec PDF. Don't retry the same source; report it and use
   the fallbacks below.
+- `analysis_out_of_time` (a terminal poll): "The analysis stopped before it finished any part
+  of the spec and could not be carried on, so no spec was produced. Prompt again; if it stops
+  the same way again, upload a smaller part of the application." Start the run again once on
+  the same uploaded source. If it stops the same way again, ask the user for a smaller part of
+  the application.
 - `run_lost` or `run_failed` (a terminal poll): the session is still good. Start the run
   again on the same uploaded source; this is a new parse, not a resume. If the error says
   the source did not survive, upload again in this session first. Retry once at most.
+- `region_redirect_mismatch` (from `modernize_run_start`): the region the user agreed to isn't
+  the one this run would use. Ask the user once more, naming the region the message names, and
+  on yes retry with `region_redirect_ok` set to it.
 - `too_many_runs`: from `modernize_run_start`, the session is at its run cap, so close it, open
   a new session, upload again and start the run once more. As a terminal poll (the run stayed
   queued too long) the session is fine: start the run again.
@@ -229,6 +245,10 @@ never print them or put them in a report. Errors the tools return by name:
   the extractor ends each of its incomplete-run warnings (standard analysis, degraded run)
   with that sentence. Name the causes from `analysis_incomplete` when the result carries
   them. Any other warning (a simplified or skipped PDF) never makes the spec incomplete.
+- The two agent-minute warnings never make the spec incomplete either: "This analysis is
+  estimated at about N agent minutes. The spec is not affected." and "The analysis has used
+  X agent minutes so far. The spec is not affected." They can appear while `status` is still
+  `running` and stay on the finished run. Pass each one on to the user.
 - A finished run with a non-empty `analysis_incomplete` list, whatever `analysis` says, is
   incomplete: a pass fell short. The usual case is a Notes, AB Suite, MS Access or AS/400
   run, which has no `analysis` field, that degraded past part of its derived layer. Name the
@@ -379,6 +399,9 @@ every crossing.
 If the extract carried `budget_exhausted: true`, the loop must **switch path** (offline /
 deterministic) rather than repeat a capped live analysis run. When no offline path exists for that
 stack, stop looping, go to `report`, and record the shortfall.
+
+A run that failed with `analysis_out_of_time` after its one retry produced no spec, and the same upload stops the same way. Don't loop back to `extract`
+with it: go to `report`, say no spec was produced, and ask for a smaller part of the application.
 
 An incomplete spec (an incomplete standard analysis, a degraded run with a non-empty
 `analysis_incomplete` list whatever `analysis` says, or a run whose warnings say "Do not report
