@@ -318,7 +318,7 @@ Versioning follows [Semantic Versioning](https://semver.org/):
 
 There is no automated release pipeline yet. After the version-bump commit lands on `main`, users pick up the change on their next `claude plugin install` or Claude Code auto-update, Claude Desktop plugin install or reinstall, Cursor Team Marketplace refresh, or Kiro Power re-fetch. Cursor and Kiro users then also run the refresh prompt in README.md, so that the plugin version header in their MCP config matches the new version.
 
-The Claude plugin directory reads `claude/` on `main`, so a release there needs no step of its own: once the bump lands on `main`, the directory's scheduled scan reads it. Before merging a change to `claude/`, run the two local checks in the Claude Code testing section above. The directory does not list the `outsystems-design-to-app` plugin.
+The Claude plugin directory reads `claude/` on `main`, so a release there needs no step of its own in this repository: a new version reaches directory users once the directory's scan of `main` picks it up and it passes the directory's checks. Before merging a change to `claude/`, run the two local checks in the Claude Code testing section above. The directory does not list the `outsystems-design-to-app` plugin.
 
 ### The `legacy-modernization` plugin
 
