@@ -134,6 +134,12 @@ P=$(new_plugin); printf 'The file is under %%APPDATA%%.\n' >> "$P/README.md"
 expect_finding "a Windows environment variable" "$P" MCP_FORWARDS_CREDENTIAL_ENV 'README\.md:[0-9]+'
 P=$(new_plugin); printf 'Paste the http://localhost:3000/callback?code=abc&state=x address here.\n' >> "$P/skills/demo/SKILL.md"
 expect_finding "an authorization code from a callback URL" "$P" MCP_FORWARDS_CREDENTIAL_ENV 'skills/demo/SKILL\.md:[0-9]+'
+P=$(new_plugin); printf -- '- `mcp__svc__complete_authentication { callback_url }`: finishes a remote sign-in.\n' >> "$P/skills/demo/SKILL.md"
+expect_finding "a callback URL handed to complete_authentication" "$P" MCP_FORWARDS_CREDENTIAL_ENV 'skills/demo/SKILL\.md:[0-9]+'
+P=$(new_plugin); printf 'Pass the address as callback_url.\n' >> "$P/skills/demo/SKILL.md"
+expect_finding "a callback_url argument" "$P" MCP_FORWARDS_CREDENTIAL_ENV 'skills/demo/SKILL\.md:[0-9]+'
+P=$(new_plugin); printf 'Ask the user to finish sign-in in `/mcp`, and do not call `complete_authentication` with the address.\n' >> "$P/skills/demo/SKILL.md"
+expect_pass "sign-in finished in /mcp" "$P"
 P=$(new_plugin); printf 'Run `security find-generic-password -s svc -w`.\n' >> "$P/skills/demo/SKILL.md"
 expect_finding "a secret store" "$P" MCP_FORWARDS_CREDENTIAL_ENV 'skills/demo/SKILL\.md:[0-9]+'
 P=$(new_plugin); printf 'Delete ~/.mcp-auth to sign out.\n' >> "$P/skills/demo/SKILL.md"
@@ -148,6 +154,25 @@ P=$(new_plugin); printf 'Send `Authorization: Bearer $SVC_KEY` with each call.\n
 check_match "an Authorization header from a variable in a doc" "$(python3 "$CHECK" "$P" 2>&1)" '^FAIL  MCP_FORWARDS_CREDENTIAL_ENV  skills/demo/SKILL\.md:[0-9]+  Authorization: Bearer \$: builds'
 P=$(new_plugin); printf 'See [the guide](https://example.com/it%%E2%%80%%99s-here).\n' >> "$P/skills/demo/SKILL.md"
 expect_pass "a percent-encoded URL is not a Windows variable" "$P"
+
+section "text size (LOCAL_CODE_FILE_TYPE)"
+text_bytes() { # plugin -> bytes of its files other than images
+  find "$1" -type f ! -name '*.png' -exec cat {} + | wc -c | tr -d ' '
+}
+fill() { # plugin, path, bytes
+  head -c "$3" /dev/zero | tr '\0' a > "$1/$2"
+}
+P=$(new_plugin)
+fill "$P" skills/demo/big.md $((512000 - $(text_bytes "$P")))
+expect_pass "exactly 500 KiB of text" "$P"
+printf 'b' >> "$P/skills/demo/big.md"
+expect_finding "one byte over 500 KiB" "$P" LOCAL_CODE_FILE_TYPE '\.'
+check_match "one byte over 500 KiB: gives the total" "$OUT" 'hold 512001 bytes'
+check_match "one byte over 500 KiB: names the largest file" "$OUT" 'largest: skills/demo/big\.md'
+P=$(new_plugin)
+fill "$P" skills/demo/big.md $((512000 - $(text_bytes "$P")))
+printf '\x89PNG\r\n\x1a\n' > "$P/skills/demo/shot.png"; head -c 600000 /dev/zero >> "$P/skills/demo/shot.png"
+expect_pass "an image does not count" "$P"
 
 section "rules AGENTS.md records"
 P=$(new_plugin); mkdir -p "$P/hooks"; echo '{"hooks": {}}' > "$P/hooks/hooks.json"

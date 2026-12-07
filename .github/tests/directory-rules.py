@@ -13,15 +13,19 @@ the directory's own codes:
   directory names (an AGENTS.md, a package-manager or build file, a
   `.claude/` folder, a line that changes a package registry, `@.env`, a
   `#!` line, a NUL byte, text that is not UTF-8, an image that is not one,
-  a zip archive, and so on).
+  a zip archive, and so on). Or the plugin's files other than images hold
+  more than 500 KiB (512000 bytes) of text together; files of a type the
+  directory refuses, SVG included, count toward it too.
 - LOCAL_CODE_NOT_READ: an MCP server `url` or `authServerMetadataUrl` the
   directory cannot read for certain, such as one with a `${...}` variable.
 - MCP_FORWARDS_CREDENTIAL_ENV: a credential read from the user's machine
   that the plugin could send to a server: an environment variable or a
   helper in an MCP server's headers, an environment variable written in
   the docs (the directory's fix is `YOUR_API_KEY` in place of `$API_KEY`),
-  an OAuth authorization code taken from a callback URL, a secret store or
-  credential file, or an Authorization header built from a variable.
+  an OAuth authorization code taken from a callback URL, or an instruction
+  that hands the callback URL to a tool (`callback_url`,
+  `complete_authentication { ... }`), a secret store or credential file, or
+  an Authorization header built from a variable.
 
 The credential finding comes from the directory's own judgment, so these
 patterns approximate it: a pass here does not prove the directory will
@@ -76,6 +80,9 @@ IMAGE_NAMED = "IMAGE_NAMED"
 README_WORDS = "README_WORDS"
 
 TEXT_SUFFIXES = {".md", ".markdown", ".txt", ".json", ".yaml", ".yml"}
+# The most text, in bytes, the directory accepts in one plugin from an
+# organization that is not Verified: 500 KiB, images left out.
+TEXT_LIMIT = 512_000
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
 
 # Package-manager configuration and package lists, build files, and files an
@@ -162,7 +169,13 @@ CLAUDE_CODE_VARIABLES = {
 ENV_VARIABLE = re.compile(
     r"\$\{([A-Z][A-Z0-9_]+)\}|\$([A-Z][A-Z0-9_]+)\b|%([A-Z][A-Z0-9_]+)%(?![0-9A-Fa-f]{2})|\$env:([A-Za-z_]\w*)"
 )
-AUTH_CODE = re.compile(r"callback\?code=|[?&]code=[^&\s`'\"]*&state=", re.IGNORECASE)
+# A callback URL with its authorization code, or an instruction that hands
+# one to a tool: 1.16.0 was refused for `complete_authentication
+# { callback_url }` in a skill, with no URL written out.
+AUTH_CODE = re.compile(
+    r"callback\?code=|[?&]code=[^&\s`'\"]*&state=|\bcallback_url\b|complete_authentication\s*\{",
+    re.IGNORECASE,
+)
 SECRET_SOURCE = re.compile(
     r"\b(?:find|add)-generic-password\b"
     r"|\bsecret-tool\s+(?:lookup|store)\b"
@@ -217,6 +230,30 @@ def check_image_names(files: list[str], texts: dict[str, str], manifest: dict) -
                 Finding(IMAGE_NAMED, ".claude-plugin/plugin.json", name, 0, f"{name} named outside the icon key")
             )
     return found
+
+
+def check_text_size(root: pathlib.Path, files: list[str]) -> list[Finding]:
+    """One finding when the files other than images hold more text than
+    the directory accepts, naming the five largest."""
+    sizes = {
+        rel: (root / rel).stat().st_size
+        for rel in files
+        if pathlib.PurePosixPath(rel).suffix.lower() not in IMAGE_SUFFIXES
+    }
+    total = sum(sizes.values())
+    if total <= TEXT_LIMIT:
+        return []
+    largest = ", ".join(f"{rel} ({size})" for rel, size in sorted(sizes.items(), key=lambda kv: -kv[1])[:5])
+    return [
+        Finding(
+            FILE_TYPE,
+            ".",
+            "text over 500 KiB",
+            0,
+            f"files other than images hold {total} bytes, over the {TEXT_LIMIT} (500 KiB) the directory accepts; "
+            f"largest: {largest}",
+        )
+    ]
 
 
 def check_readme(texts: dict[str, str]) -> list[Finding]:
@@ -646,6 +683,7 @@ def check_plugin(root: pathlib.Path) -> list[Finding]:
             texts[rel] = text
             found.extend(scan_text(rel, text, credentials=rel not in server_files))
 
+    found.extend(check_text_size(root, files))
     found.extend(check_image_names(files, texts, manifest))
     found.extend(check_readme(texts))
 

@@ -1,6 +1,12 @@
 [
   {
     "rule": "LOCAL_CODE_FILE_TYPE",
+    "path": ".",
+    "key": "text over 500 KiB",
+    "why": "the directory edition leaves outsystems-design-to-app out, and directory-edition.sh holds it to 500 KiB"
+  },
+  {
+    "rule": "LOCAL_CODE_FILE_TYPE",
     "path": "skills/outsystems-app-architecture/assets/template.html",
     "key": ".html",
     "why": "the page moves to a hosted viewer"
@@ -64,7 +70,8 @@
     "rule": "MCP_FORWARDS_CREDENTIAL_ENV",
     "path": "skills/outsystems/SKILL.md",
     "key": "authorization code",
-    "why": "leave remote sign-in to the authenticate tool's own instructions"
+    "count": 5,
+    "why": "remote sign-in finishes in /mcp, with no callback URL handed to a tool"
   },
   {
     "rule": "LOCAL_CODE_NOT_READ",
