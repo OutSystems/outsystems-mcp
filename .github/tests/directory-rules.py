@@ -411,8 +411,18 @@ def image_matches(suffix: str, data: bytes) -> bool:
 
 
 def compiled_program(data: bytes) -> bool:
-    magics = (b"\x7fELF", b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe")
-    return data.startswith(magics + (b"\xca\xfe\xba\xbe", b"\0asm"))
+    # ELF, the four Mach-O forms, a fat Mach-O, WebAssembly.
+    return data.startswith(
+        (
+            b"\x7fELF",
+            b"\xfe\xed\xfa\xce",
+            b"\xfe\xed\xfa\xcf",
+            b"\xce\xfa\xed\xfe",
+            b"\xcf\xfa\xed\xfe",
+            b"\xca\xfe\xba\xbe",
+            b"\0asm",
+        )
+    )
 
 
 def check_content(rel: str, data: bytes) -> tuple[list[tuple[str, str]], str | None]:
