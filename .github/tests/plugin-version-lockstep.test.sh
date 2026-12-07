@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Every file that carries the plugin version agrees with
-# `claude/.claude-plugin/plugin.json`: the six other manifests (the Cursor
-# and Kiro ones, the `outsystems-design-to-app` Claude plugin's, and in the
-# two marketplaces the `outsystems` entry, and in the Claude one the
-# `outsystems-design-to-app` entry), and the `X-OutSystems-Plugin-Version`
-# header value in the five files that set it as a literal. The Claude plugin
-# sets no header and declares no MCP server and no plugin option: the Claude
+# `claude/.claude-plugin/plugin.json`: the three other plugin manifests (the
+# Cursor and Kiro ones and the `outsystems-design-to-app` Claude plugin's),
+# the three marketplace entries (the `outsystems` entry in both marketplaces
+# and the `outsystems-design-to-app` entry in the Claude one), and the
+# `X-OutSystems-Plugin-Version` header value in the five files that set it
+# as a literal. The two Claude plugins set no header and declare no MCP server
+# and no plugin option, and ship no `.mcp.json`: the Claude
 # plugin directory refuses a server URL built from a plugin option, so the
 # skill registers the server with `claude mcp add`, and the plugin ships no
 # `claude/.mcp.json` either. CONTRIBUTING.md "Versioning and Releases" lists those
@@ -130,6 +131,9 @@ COMPLETE="the header appears only in the listed files"
 NO_LITERAL="$SOURCE: no header key in any letter case"
 INLINE="$SOURCE: declares no MCP server and no plugin option"
 NO_MCP_FILE="claude/.mcp.json does not exist"
+D2A_MANIFEST=design-to-app/.claude-plugin/plugin.json
+D2A_INLINE="$D2A_MANIFEST: declares no MCP server and no plugin option"
+D2A_NO_MCP_FILE="design-to-app/.mcp.json does not exist"
 MANIFESTS="the manifests are exactly the listed ones"
 LISTED="CONTRIBUTING.md lists exactly the files that carry the version"
 
@@ -178,13 +182,16 @@ check_root() { # dir, command that lists the files of the dir NUL-separated
       "$(jq_true "$dir/$f" '[.. | objects | to_entries[] | select((.key | ascii_downcase) == ($h | ascii_downcase)) | .value == $s] | all')" yes
   done
 
-  section "no header in the Claude plugin"
+  section "no header and no server in the Claude plugins"
   check "$NO_LITERAL" \
     "$(jq -e --arg h "$name" '[.. | objects | keys[] | ascii_downcase] | index($h | ascii_downcase) | not' \
       "$dir/$SOURCE" >/dev/null 2>&1 && echo yes)" yes
   check "$INLINE" \
     "$(jq -e 'has("mcpServers") or has("userConfig") | not' "$dir/$SOURCE" >/dev/null 2>&1 && echo yes)" yes
   check "$NO_MCP_FILE" "$([ -e "$dir/claude/.mcp.json" ] || echo yes)" yes
+  check "$D2A_INLINE" \
+    "$(jq -e 'has("mcpServers") or has("userConfig") | not' "$dir/$D2A_MANIFEST" >/dev/null 2>&1 && echo yes)" yes
+  check "$D2A_NO_MCP_FILE" "$([ -e "$dir/design-to-app/.mcp.json" ] || echo yes)" yes
 
   section "header in the setup recipes"
   for f in "${HEADER_MD[@]}"; do
@@ -371,7 +378,11 @@ for f in "${PLUGINS[@]}"; do
   jq_edit "$f" --arg d "$drift" '.version = $d'
   expect_failure "$f: changed version" "$f: version"
   sed_edit "$f" '$d'
-  expect_failure "$f: corrupt JSON" "$f: version"
+  if [ "$f" = "$D2A_MANIFEST" ]; then
+    expect_failure "$f: corrupt JSON" "$f: version" "$D2A_INLINE"
+  else
+    expect_failure "$f: corrupt JSON" "$f: version"
+  fi
 done
 for f in "${MARKETPLACES[@]}"; do
   jq_edit "$f" --arg d "$drift" "$OS_VERSION = \$d"
@@ -467,6 +478,12 @@ jq_edit "$SOURCE" '.userConfig = {tenant_hostname: {type: "string", title: "Tena
 expect_failure "$SOURCE: a plugin option" "$INLINE"
 mkdir -p "$MUT/claude" && printf '{}\n' > "$MUT/claude/.mcp.json"
 expect_failure "claude/.mcp.json added back" "$NO_MCP_FILE"
+jq_edit "$D2A_MANIFEST" '.mcpServers = {outsystems: {type: "http", url: "https://example.invalid/mcp"}}'
+expect_failure "$D2A_MANIFEST: a server with a fixed URL" "$D2A_INLINE"
+jq_edit "$D2A_MANIFEST" '.userConfig = {tenant_hostname: {type: "string", title: "Tenant"}}'
+expect_failure "$D2A_MANIFEST: a plugin option" "$D2A_INLINE"
+printf '{}\n' > "$MUT/design-to-app/.mcp.json"
+expect_failure "design-to-app/.mcp.json added" "$D2A_NO_MCP_FILE"
 
 for f in "${HEADER_MD[@]}"; do
   # Each edit changes the first header of every line, so it reaches every

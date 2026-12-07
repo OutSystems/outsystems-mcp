@@ -33,9 +33,14 @@ sizes() { # dir
 total() { awk -F'\t' '{ s += $1 } END { print s + 0 }'; }
 
 # The report for one folder: "within <bytes>", or "<bytes> over" and the
-# five largest files.
+# five largest files, or "no files" when the listing fails or is empty, so
+# that a folder the check cannot read never passes.
 report() { # dir, command that lists its files NUL-separated
   local list n
+  if ! "$2" "$1" >/dev/null 2>&1 || [ -z "$("$2" "$1" 2>/dev/null | tr -d '\0')" ]; then
+    echo "no files listed in $1"
+    return
+  fi
   list=$("$2" "$1" | sizes "$1")
   n=$(printf '%s\n' "$list" | sed '/^$/d' | total)
   if [ "$n" -le "$LIMIT" ]; then
@@ -85,5 +90,13 @@ fresh
 fill skills/a/SKILL.md "$LIMIT"
 fill skills/a/notes-png 1
 check_match "a name that ends in png without a dot counts" "$(report "$SCRATCH" every_file)" '^[0-9]+ over'
+
+fresh
+check_match "an empty folder is not within" "$(report "$SCRATCH" every_file)" '^no files listed'
+check_match "a missing folder is not within" "$(report "$WORK/missing" every_file)" '^no files listed'
+check_match "a missing folder is not within, by Git" "$(report "$WORK/missing" tracked)" '^no files listed'
+fill skills/a/SKILL.md 1
+git -C "$SCRATCH" init -q
+check_match "a folder with no tracked file is not within" "$(report "$SCRATCH" tracked)" '^no files listed'
 
 finish
