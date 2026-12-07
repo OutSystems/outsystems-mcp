@@ -262,7 +262,7 @@ the suites pin down:
   manifests and the `X-OutSystems-Plugin-Version` header value in each
   Cursor and Kiro setup recipe and config. The source value is SemVer 2.0
   and at most 64 bytes, no file outside the list sets the header, the Claude
-  plugin's manifest declares its server inline with no header at all, and
+  plugin's manifest declares no MCP server and no plugin option, and
   the plugin ships no `claude/.mcp.json`. The `legacy-modernization`
   plugin's version, in its two manifests, its marketplace entries and its
   extraction skill's "Plugin version of this copy" line, agrees with
