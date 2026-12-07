@@ -126,7 +126,7 @@ The directory also refuses, from an organization that is not Verified, a plugin 
 - `.github/tests/claude-plugin-size.test.sh` counts the text in the files Git tracks under `claude/` and fails over 512000 bytes, naming the five largest files; `plugin-version.yml` runs it on every pull request. A change that grows `claude/` past it shortens files or moves another skill out into a plugin of its own, and says so in the READMEs.
 - The design-to-app plugin declares no server and needs the `outsystems` plugin, whose main skill carries the setup, session, polling and publish rules it relies on. Its README says so. It carries the `outsystems` version (see "Manifest version lockstep"), but its own `displayName`, `description` and `keywords`.
 - Cursor and Kiro still ship the skill inside their one plugin, as copies of `design-to-app/skills/outsystems-design-to-app/`.
-- A skill that points to design-to-app says what to do when it isn't installed, as `outsystems-spec-driven-build` and the legacy-modernization roles do.
+- A skill that points to design-to-app says what to do when it isn't installed, as `outsystems-spec-driven-build`, the legacy-modernization roles and the main Claude skill do. The main skill's two lines, the "Build a new app from a design (Claude Code)" workflow and the Design to App sentence in the Claude Code setup recipe, are in `claude/skills/outsystems/SKILL.md` only: the Cursor and Kiro plugins still carry the skill, and Copilot and the root `SKILL.md` have no Beta skills, so the five-doc lockstep does not apply to them.
 - The directory does not list this plugin; it is installed from this repository's marketplace only.
 
 ### The Claude plugin folder
