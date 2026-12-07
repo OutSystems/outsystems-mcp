@@ -106,8 +106,9 @@ Z needs exactly one of each there; a card line anywhere else is flagged (the PDF
 shows it as body text). The Gaps caption is nothing but its `N <kind>` parts, each
 kind once, and the requirements card carries its `X of N` count.
 
-A section-5 row's status agrees with its Tested verdict: `Implemented, tested`
-takes PASS, `Implemented, not tested` takes PARTIAL, NOT TESTED or NOT OBSERVABLE.
+A section-5 row's status agrees with its Tested verdict, an Additions row's too:
+`Implemented, tested` takes PASS, `Implemented, not tested` takes PARTIAL, NOT
+TESTED or NOT OBSERVABLE.
 
 Exit 1 on any mismatch, or with one FAIL line when an input file can't be
 read. Standard library only, Python 3.8+.
@@ -718,6 +719,9 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
                         where, token if rid == token else "{} (folded into {})".format(token, rid), seen[rid]))
                 seen.setdefault(rid, row.line_no)
                 spec_rows[section].setdefault(rid, row)
+        if section == "5":
+            # Additions aren't spec ids, so appendix Z never restates them; their own two halves still agree.
+            problems += status_pairing(name, headers, (row for row in rows if row.addition))
         missing = [rid for rid in expected if rid not in seen]
         if missing:
             shown = ", ".join(missing[:20]) + (" and {} more".format(len(missing) - 20) if len(missing) > 20 else "")
@@ -855,7 +859,7 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
         if rid not in listed and rid not in spec:
             problems.append("{}:{} (appendix Z): {} has no section-5 row; the checklist only restates section 5"
                             .format(name, ticked[rid].line_no, rid))
-    problems += status_pairing(name, headers, listed)
+    problems += status_pairing(name, headers, listed.values())
     counts = {"implemented": [0, 0], "tested": [0, 0]}  # type: Dict[str, List[int]]
     unreadable = set()  # type: Set[Tuple[int, str]]
     for rid, row in ticked.items():
@@ -907,16 +911,18 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
     return problems, figure
 
 
-def status_pairing(name: str, headers: Dict[int, List[str]], listed: Dict[str, Row]) -> List[str]:
-    """A section-5 row's `Implemented, ...` status agrees with its Tested verdict.
+def status_pairing(name: str, headers: Dict[int, List[str]], rows: Iterable[Row]) -> List[str]:
+    """A section-5 row's `Implemented, ...` status agrees with its Tested verdict, Additions rows included.
 
     `Implemented, tested` takes PASS; `Implemented, not tested` takes PARTIAL, NOT TESTED or NOT OBSERVABLE.
     Otherwise the row contradicts itself, and appendix Z, which restates both halves, would count it either way.
+    An addition isn't in appendix Z, but its Status and Tested columns are the same and must agree all the same.
     """
     problems = []  # type: List[str]
     statuses = {term: term for term in STATUS_VERDICTS}
     verdicts = {term: term for term in TESTED}
-    for rid, row in listed.items():
+    for row in rows:
+        rid = row.ids[0] if row.ids else row.first
         header = headers.get(row.table, [])
         status_index, tested_index = column(header, "status"), column(header, "tested")
         if status_index is None or tested_index is None:

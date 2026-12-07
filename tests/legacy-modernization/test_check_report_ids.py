@@ -328,6 +328,20 @@ class CheckReportIdsTest(unittest.TestCase):
                          ["- **100% REQs implemented and tested** 5 of 5", "  and tested** 5 of 5", "",
                           "  - next", "text continued", "\tcontinued"])
 
+    # Additions carry the same Status and Tested columns, so their two halves must agree too.
+    def test_an_addition_whose_status_and_tested_disagree_fails(self) -> None:
+        for row, needle in (("| ADD-01 | Dark mode | Implemented, tested | FAIL |",
+                             "ADD-01 is `Implemented, tested` but its Tested cell says FAIL"),
+                            ("| ADD-01 | Dark mode | Implemented, not tested | PASS |",
+                             "ADD-01 is `Implemented, not tested` but its Tested cell says PASS")):
+            with self.subTest(row=row):
+                self.assertFlags(GOOD.replace("| ADD-01 | Dark mode | Implemented, tested | PASS |", row), needle)
+
+    def test_an_addition_whose_status_and_tested_agree_passes(self) -> None:
+        report = GOOD.replace("| ADD-01 | Dark mode | Implemented, tested | PASS |",
+                              "| ADD-01 | Dark mode | Implemented, not tested | NOT TESTED: no theme switch driven |")
+        self.assertEqual(self.run_check(report), [])
+
     # A section-5 `Implemented, ...` status says whether the row was driven to PASS, so it must agree with Tested.
     def test_implemented_not_tested_with_a_pass_fails(self) -> None:
         report = (GOOD.replace("| Implemented, not tested | PARTIAL | Approvals |",
