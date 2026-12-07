@@ -1,11 +1,11 @@
-"""No Beta skill runs a script of its own (RDEV-10833).
+"""No bundled skill runs a script of its own (RDEV-10833).
 
 The Claude plugin directory accepts, from an organization that is not
 Verified, no file other than text and images, no file that starts with
 `#!`, and no `allowed-tools` beyond Read, Grep, Glob and LS. So the three
 architecture skills write their results to a folder in the user's workspace
 that a hosted page under `viewer/` renders, and spec-driven-build works from
-templates. These checks keep every copy of every Beta skill that way, and
+templates. These checks keep every copy of every bundled skill that way, and
 tie each architecture skill to its viewer page.
 """
 
@@ -20,7 +20,7 @@ COPIES = {
     "cursor": ROOT / "cursor" / "skills",
     "kiro": ROOT / "kiro" / "outsystems" / "skills",
 }
-BETA = sorted(p.name for p in COPIES["claude"].glob("outsystems-*") if p.is_dir())
+BUNDLED = sorted(p.name for p in COPIES["claude"].glob("outsystems-*") if p.is_dir())
 TEXT_AND_IMAGES = {".md", ".txt", ".json", ".yaml", ".yml", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
 VIEWER_SKILLS = ["outsystems-app-architecture", "outsystems-dependency-impact", "outsystems-tenant-architecture"]
 VIEWER_BASE = "https://outsystems.github.io/outsystems-mcp/"
@@ -30,13 +30,13 @@ def skill_doc(name):
     return (COPIES["claude"] / name / "SKILL.md").read_text(encoding="utf-8")
 
 
-def test_the_six_beta_skills_are_found():
-    assert len(BETA) == 6, BETA
+def test_the_six_bundled_skills_are_found():
+    assert len(BUNDLED) == 6, BUNDLED
 
 
 @pytest.mark.parametrize("copy", sorted(COPIES))
-@pytest.mark.parametrize("name", BETA)
-def test_a_beta_skill_ships_only_text_and_images(copy, name):
+@pytest.mark.parametrize("name", BUNDLED)
+def test_a_bundled_skill_ships_only_text_and_images(copy, name):
     files = [p for p in (COPIES[copy] / name).rglob("*") if p.is_file()]
     assert files, f"{copy}/{name} is empty"
     other = [str(p.relative_to(COPIES[copy])) for p in files if p.suffix.lower() not in TEXT_AND_IMAGES]
@@ -45,8 +45,8 @@ def test_a_beta_skill_ships_only_text_and_images(copy, name):
     assert not shebang, f"files that start with #!: {shebang}"
 
 
-@pytest.mark.parametrize("name", BETA)
-def test_no_beta_skill_declares_allowed_tools(name):
+@pytest.mark.parametrize("name", BUNDLED)
+def test_no_bundled_skill_declares_allowed_tools(name):
     assert re.search(r"^allowed-tools:", skill_doc(name), re.M) is None
 
 
@@ -65,7 +65,7 @@ def test_an_architecture_skill_links_its_own_viewer_page(name):
     assert (ROOT / "viewer" / name / "index.html").is_file()
 
 
-def test_every_viewer_page_belongs_to_a_beta_skill_and_has_a_suite():
+def test_every_viewer_page_belongs_to_a_bundled_skill_and_has_a_suite():
     pages = sorted(p.name for p in (ROOT / "viewer").iterdir() if p.is_dir())
     assert pages == VIEWER_SKILLS
     for name in pages:

@@ -48,7 +48,7 @@ claude/                   # The Claude plugin folder: what `claude plugin instal
     outsystems-tenant-architecture/   # Beta skill: SKILL.md, agents/openai.yaml (no script; its page is viewer/outsystems-tenant-architecture/)
     outsystems-app-architecture/      # Beta skill, same layout (its page is viewer/outsystems-app-architecture/)
     outsystems-dependency-impact/     # Beta skill, same layout (its page is viewer/outsystems-dependency-impact/)
-    outsystems-design-to-app/         # Beta skill: SKILL.md, references/, assets/enriched-blueprint.json, agents/openai.yaml (no script)
+    outsystems-design-to-app/         # Mentor skill (generally available): SKILL.md, references/, assets/enriched-blueprint.json, agents/openai.yaml (no script)
     outsystems-spec-driven-build/     # Beta skill: SKILL.md, templates/ (spec, interview and Mentor prompt templates), references/, assets/report-template.md, agents/openai.yaml
     outsystems-custom-code/           # Beta skill: SKILL.md, agents/openai.yaml (no script)
 copilot/
