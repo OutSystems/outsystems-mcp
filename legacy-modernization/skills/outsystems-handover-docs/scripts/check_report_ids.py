@@ -974,7 +974,8 @@ def with_wrapped_lines(lines: List[str]) -> List[str]:
     out = []  # type: List[str]
     for k, line in enumerate(lines):
         text = line.rstrip()
-        for nxt in lines[k + 1:]:
+        for j in range(k + 1, len(lines)):
+            nxt = lines[j]
             if nxt[:1] not in (" ", "\t") or not nxt.strip() or ANY_ITEM.match(nxt):
                 break
             text += " " + nxt.strip()

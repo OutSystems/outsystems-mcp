@@ -316,6 +316,18 @@ class CheckReportIdsTest(unittest.TestCase):
         stray = "\n## A. Traceability\n\n- **100% REQs implemented\n  and tested** 5 of 5 expected spec ids\n"
         self.assertFlags(GOOD.replace("\n## A. Traceability\n", stray, 1), "is not on the cover")
 
+    def test_wrapped_lines_are_joined_without_copying_the_rest_of_the_report(self) -> None:
+        class NoSlices(list):
+            def __getitem__(self, key):
+                if isinstance(key, slice):
+                    raise AssertionError("sliced the report: {!r}".format(key))
+                return super().__getitem__(key)
+
+        lines = NoSlices(["- **100% REQs implemented", "  and tested** 5 of 5", "", "  - next", "text", "\tcontinued"])
+        self.assertEqual(check_report_ids.with_wrapped_lines(lines),
+                         ["- **100% REQs implemented and tested** 5 of 5", "  and tested** 5 of 5", "",
+                          "  - next", "text continued", "\tcontinued"])
+
     # A section-5 `Implemented, ...` status says whether the row was driven to PASS, so it must agree with Tested.
     def test_implemented_not_tested_with_a_pass_fails(self) -> None:
         report = (GOOD.replace("| Implemented, not tested | PARTIAL | Approvals |",
