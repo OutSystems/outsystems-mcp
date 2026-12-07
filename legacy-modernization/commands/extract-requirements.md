@@ -114,6 +114,14 @@ MCP**. Check that MCP's tool list at runtime and call the tools by their bare na
    most of the evidence the service would infer it from. The default is headless: the service
    authors the whole spec, Business Spec included, so no authoring round trip comes back to
    you. There is no engine choice to pass; the service picks the analysis for the stack.
+   If it answers `status: needs_confirmation`, nothing was started: part of the run would be
+   processed in another region. Read that region from the answer's `analysis_region` and ask
+   the user once: "Your code will be analysed in <analysis_region>. OK?" On yes, call
+   `modernize_run_start` again with the same arguments and `region_redirect_ok` set to that
+   region, and pass the same `region_redirect_ok` on every later `modernize_run_start` in this
+   extraction (a retry, a new session, a correction), so the user isn't asked again. On no,
+   start nothing, close the session and tell the user the extraction stopped because the
+   region wasn't agreed. Never set `region_redirect_ok` without the user's yes.
 4. Poll `modernize_run_get` every 15 to 30 seconds until the run is done, per the tool's
    description.
    A run takes about 10 minutes, so polling faster only adds tool calls.
@@ -220,6 +228,9 @@ never print them or put them in a report. Errors the tools return by name:
 - `run_lost` or `run_failed` (a terminal poll): the session is still good. Start the run
   again on the same uploaded source; this is a new parse, not a resume. If the error says
   the source did not survive, upload again in this session first. Retry once at most.
+- `region_redirect_mismatch` (from `modernize_run_start`): the region the user agreed to isn't
+  the one this run would use. Ask the user once more, naming the region the message names, and
+  on yes retry with `region_redirect_ok` set to it.
 - `too_many_runs`: from `modernize_run_start`, the session is at its run cap, so close it, open
   a new session, upload again and start the run once more. As a terminal poll (the run stayed
   queued too long) the session is fine: start the run again.
