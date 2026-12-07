@@ -1,7 +1,7 @@
 *       @OutSystems/ide-team
 
 # AI Platform keeps these three skills: one copy per harness, plus each
-# skill's offline tests. A later line wins over the line above.
+# skill's offline tests and its hosted viewer page. A later line wins over the line above.
 /claude/skills/outsystems-app-architecture/               @OutSystems/rd-ai-platform
 /claude/skills/outsystems-dependency-impact/              @OutSystems/rd-ai-platform
 /claude/skills/outsystems-tenant-architecture/            @OutSystems/rd-ai-platform
@@ -14,6 +14,12 @@
 /tests/skills/app-architecture/                           @OutSystems/rd-ai-platform
 /tests/skills/dependency-impact/                          @OutSystems/rd-ai-platform
 /tests/skills/tenant-architecture/                        @OutSystems/rd-ai-platform
+/tests/viewer/outsystems-app-architecture/               @OutSystems/rd-ai-platform
+/tests/viewer/outsystems-dependency-impact/              @OutSystems/rd-ai-platform
+/tests/viewer/outsystems-tenant-architecture/            @OutSystems/rd-ai-platform
+/viewer/outsystems-app-architecture/                     @OutSystems/rd-ai-platform
+/viewer/outsystems-dependency-impact/                    @OutSystems/rd-ai-platform
+/viewer/outsystems-tenant-architecture/                  @OutSystems/rd-ai-platform
 
 # Legacy Modernization owns its plugin. A later line wins over the line above.
 /legacy-modernization/                                    @OutSystems/legacy-modernization
