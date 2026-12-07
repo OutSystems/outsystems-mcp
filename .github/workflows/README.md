@@ -185,10 +185,14 @@ skill doc, to the README, to the Claude plugin's hook, or to a file that
 carries the plugin version.
 `skills-tests.yml` runs one of its suites, `skill-platform-check.test.sh`, on
 its own, on pull requests that touch the skill docs, the README, `lib.sh` or
-that suite; the same workflow also runs the Beta skills' Python suites and
-the legacy-modernization plugin's script suites.
-`plugin-version.yml` runs `plugin-version-lockstep.test.sh` on its own on
-every pull request and on every push to `main`. On every pull request, it
+that suite; the same workflow also runs the Beta skills' Python suites, the
+viewer pages' Node.js suites (`node --test tests/viewer/*/*.test.mjs`, on
+Node.js 20 and 24), and the legacy-modernization plugin's script suites.
+`viewer-pages.yml` publishes `viewer/` to GitHub Pages on every push to
+`main` that changes it; it runs no test.
+`plugin-version.yml` runs `plugin-version-lockstep.test.sh` and
+`claude-plugin-size.test.sh` on their own on every pull request and on every
+push to `main`. On every pull request, it
 also runs `plugin-version-bump.test.sh` and then `plugin-version-bump.sh`.
 `directory-rules.yml` runs `directory-rules.test.sh`, then
 `directory-rules.py` on `claude/` with its baseline, and Claude Code's
@@ -257,12 +261,13 @@ the suites pin down:
   version agrees with `claude/.claude-plugin/plugin.json`: the five
   manifests and the `X-OutSystems-Plugin-Version` header value in each
   Cursor and Kiro setup recipe and config. The source value is SemVer 2.0
-  and at most 64 bytes, no file outside the list sets the header, and the
-  Claude plugin's `claude/.mcp.json` holds no header at all. The
-  `legacy-modernization` plugin's version, in its two manifests, its
-  marketplace entries and its extraction skill's "Plugin version of this
-  copy" line, agrees with `legacy-modernization/.claude-plugin/plugin.json`.
-  A self-test proves that each check fails on a mutated copy.
+  and at most 64 bytes, no file outside the list sets the header, the Claude
+  plugin's manifest declares its server inline with no header at all, and
+  the plugin ships no `claude/.mcp.json`. The `legacy-modernization`
+  plugin's version, in its two manifests, its marketplace entries and its
+  extraction skill's "Plugin version of this copy" line, agrees with
+  `legacy-modernization/.claude-plugin/plugin.json`. A self-test proves that
+  each check fails on a mutated copy.
 - `plugin-version-bump.test.sh` - `plugin-version-bump.sh` fails a pull
   request that changes a file under `claude/`, `cursor/` or
   `kiro/outsystems/` and does not raise the version by SemVer precedence,
@@ -271,9 +276,10 @@ the suites pin down:
   version. A new plugin needs only a SemVer version. A change elsewhere,
   or a bump alone, passes.
 - `skill-withheld-graph.test.sh` - the Caveats bullet for a deployment
-  that does not serve the app model graph, byte-identical in the five skill
-  docs, and the matching refusal rule in Branch B of the dependency-impact
-  skill, so an agent never reports that refusal as no dependencies.
+  or a tenant that does not have the app model graph, byte-identical in
+  the five skill docs, and the matching refusal rule in Branch B of the
+  dependency-impact skill, so an agent never reports that refusal as no
+  dependencies.
 - `skill-platform-check.test.sh` - the platform check near the top of the
   five skill docs (the block that opens with "Platform check, only when both
   OutSystems MCP servers are connected"), once per doc ahead of the first
@@ -343,6 +349,12 @@ Set once, at the repo level:
 
 The IAM role's trust policy must include a subject condition allowing
 `repo:OutSystems/outsystems-mcp:*`.
+
+`viewer-pages.yml` needs GitHub Pages turned on with "GitHub Actions" as
+its source (repository Settings, Pages), which a repository admin does
+once. Until then its deployment fails, and the viewer address the skill
+docs give, `https://outsystems.github.io/outsystems-mcp/<skill>/`, does not
+load.
 
 ## Re-running
 

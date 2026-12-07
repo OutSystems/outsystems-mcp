@@ -47,6 +47,7 @@ Extraction needs your tenant enabled for it. On an enabled tenant it currently r
 |---|---|
 | `legacy-requirements-extraction` | extracting the specs of legacy source code through the `modernize_*` tools |
 | `outsystems-handover-docs` | the client Business Specification and Implementation Report pair |
+| `outsystems-report-diagrams` | the Implementation Report's seven core diagrams (landscape, ER, mapping, drill-down, site map, journeys, workflow states) drawn by one SVG kit |
 | `outsystems-test-evidence-pack` | a Playwright test evidence pack shipped beside the app |
 | `legacy-modernization-overview` | the Legacy Modernization overview page behind `/how-it-works` |
 
@@ -72,8 +73,14 @@ from the same marketplace:
 claude plugin install legacy-modernization@outsystems
 ```
 
-Don't re-run the `outsystems` install command to get here: reinstalling it with
-`--config` overwrites the tenant you saved. If you installed an earlier copy of this
+The `developer` role reads the OutSystems UI references of the `outsystems-design-to-app`
+plugin, so install that one too:
+
+```bash
+claude plugin install outsystems-design-to-app@outsystems
+```
+
+If you installed an earlier copy of this
 plugin from another marketplace, uninstall that copy first: both carry the same
 commands and roles.
 

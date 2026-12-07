@@ -5,8 +5,9 @@
 # skill doc, whose deployment-impact recipe two suites here check and whose
 # withheld-graph caveat and root-list caveat one suite each checks.
 # `skills-tests.yml` runs one suite on its own: skill-platform-check.test.sh.
-# `plugin-version.yml` runs plugin-version-lockstep.test.sh on every pull
-# request and on every push to `main`, and plugin-version-bump.test.sh on
+# `plugin-version.yml` runs plugin-version-lockstep.test.sh and
+# claude-plugin-size.test.sh on every pull request and on every push to
+# `main`, and plugin-version-bump.test.sh on
 # every pull request.
 # `directory-rules.yml` runs directory-rules.test.sh on every pull request
 # and on every push to `main`.

@@ -101,6 +101,6 @@ Re-emit this block on every transition:
   three screens the option drew. Its `designer` role shows a supplied design rather than
   generating new options (`agents/designer.md`, and "Show a pasted design" in
   `app/prompts/designer.md`), and draws the remaining screens in the chosen direction.
-- The `outsystems` plugin's `outsystems-design-to-app` and `outsystems-spec-driven-build`
-  build from a design or a written spec with no legacy context. They don't score the build
+- The `outsystems-design-to-app` plugin and the `outsystems` plugin's
+  `outsystems-spec-driven-build` build from a design or a written spec with no legacy context. They don't score the build
   against the extracted requirements, so don't use them to build from these specs.

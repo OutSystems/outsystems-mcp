@@ -1,10 +1,10 @@
 # App Spec: <APP_NAME>
 
 > Fill in every section. Empty sections cause Mentor to confabulate.
-> The spec validator (`build.py validate-spec`) requires sections 1, 2,
-> 3 (with at least one entity), 4 and 8, no placeholder left from this
-> template, and a role defined in section 2 for every screen in section 4.
-> It warns when relationships or integrations are not stated.
+> The spec check requires sections 1, 2, 3 (with at least one entity),
+> 4 and 8, no placeholder left from this template, and a role defined in
+> section 2 for every screen in section 4. It warns when relationships or
+> integrations are not stated.
 
 ## 1. Overview
 
