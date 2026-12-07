@@ -130,7 +130,7 @@ Common scopes: `plugin`, `power`, `kiro`, `skill`, `mentor`, `README`.
 2. Make your changes. If you touch tool semantics, update every place that documents them (`claude/skills/outsystems/SKILL.md`, `kiro/outsystems/skills/outsystems/SKILL.md`, `copilot/skill.md`, `cursor/skills/outsystems/SKILL.md`, and the root `SKILL.md`) so they stay aligned.
 3. Open a PR targeting `main`.
 4. Account for every supported harness in the AGENTS.md table, each one verified, not applicable with the reason, or a recorded gap with a follow-up, and record the outcomes in the PR body (see "Testing" below).
-5. If the PR changes a file under `claude/`, `cursor/` or `kiro/outsystems/`, raise the plugin version in the same PR, in a separate bump commit (see [Versioning and Releases](#versioning-and-releases)). The `plugin-version.yml` workflow fails the PR otherwise. Users get the change when the PR merges.
+5. If the PR changes a file under `claude/`, `design-to-app/`, `cursor/` or `kiro/outsystems/`, raise the plugin version in the same PR, in a separate bump commit (see [Versioning and Releases](#versioning-and-releases)). The `plugin-version.yml` workflow fails the PR otherwise. Users get the change when the PR merges.
 
 ## Testing
 
