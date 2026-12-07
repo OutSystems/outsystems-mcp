@@ -49,8 +49,10 @@ FILTER='del(.mcpServers)
 # the GitHub edition.
 LEFT_OUT=(claude/skills/outsystems-design-to-app)
 TEXT_LIMIT=512000 # 500 KiB
-# Files the directory lets through as images, which do not count.
-IMAGE_RE='\.(png|jpe?g|gif|webp|ico|bmp|avif)$'
+# Files the directory lets through as images, which do not count. No
+# backslash: awk -v reads escape sequences, and gawk and mawk turn `\.`
+# into a plain `.` with a warning on stderr.
+IMAGE_RE='[.](png|jpe?g|gif|webp|ico|bmp|avif)$'
 
 usage() {
   printf 'usage: %s REV OUT_DIR\n       %s --branch NAME REV\n' "$0" "$0" >&2

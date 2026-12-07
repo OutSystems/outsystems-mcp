@@ -67,6 +67,7 @@ new_repo ',
     "region": { "type": "string", "title": "Region" }'
 run HEAD "$WORK/ed1"
 check "exit status" "$status" 0
+check "prints nothing" "$out" ""
 M="$WORK/ed1/claude/.claude-plugin/plugin.json"
 check "no mcpServers key" "$(jq 'has("mcpServers")' "$M")" false
 check "no tenant_hostname option" "$(jq '.userConfig | has("tenant_hostname")' "$M")" false
@@ -191,6 +192,15 @@ git -C "$REPO" add -A
 git -C "$REPO" commit -q -m "an svg"
 run HEAD "$WORK/size4"
 check "an SVG counts as text" "$status" 1
+
+new_repo
+base=$(base_bytes)
+filler claude/skills/outsystems/big.md $((512000 - base))
+filler claude/skills/outsystems/notes-png 1
+git -C "$REPO" add -A
+git -C "$REPO" commit -q -m "a name that only ends in png"
+run HEAD "$WORK/size6"
+check "a name that ends in png without a dot counts as text" "$status" 1
 
 new_repo
 base=$(base_bytes)
