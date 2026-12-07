@@ -108,7 +108,7 @@
   // anything reads it: a misspelling ("not bulit") is reported and comes back
   // as "unknown", so it can never pass for built.
   function statusOf(item, what) {
-    const st = String((item && item.status) || "").trim().toLowerCase();
+    const st = String((item && item.status) || "").trim().toLowerCase().replace(/\s+/g, " ");
     if (!st || MARKS[st]) return st;
     problem(`${what} has an unknown status "${item.status}": use one of ${Object.keys(MARKS).join(", ")}`);
     return "unknown";
@@ -986,10 +986,14 @@
     o = o || {};
     let s = "";
     const cross = item.app && o.ownApp && item.app !== o.ownApp;
-    s += rect(x, y, w, 28, { r: 7, fill: cross ? T.white : T.panel, stroke: cross ? T.grey : T.rule, dash: cross ? "4 3" : null });
+    const raw = [].concat(item.status || []);
+    const sts = raw.map((st) => statusOf({ status: st }, `"${item.name}"`));
+    const absent = sts.some((st) => ["not built", "deferred", "unknown"].includes(st));
+    const dashed = cross || absent;
+    s += rect(x, y, w, 28, { r: 7, fill: dashed ? T.white : T.panel, stroke: absent ? T.accent : cross ? T.grey : T.rule, dash: dashed ? "4 3" : null });
     if (o.bar) s += rect(x, y + 4, 4, 20, { r: 2, fill: T.ink });
     let right = x + w - 8;
-    const marks = [].concat(item.status || [], item.captured ? ["captured"] : [], item.service ? ["service"] : []);
+    const marks = [].concat(sts.map((st, i) => (st === "unknown" ? raw[i] : st)), item.captured ? ["captured"] : [], item.service ? ["service"] : []);
     marks.slice().reverse().forEach((m) => {
       const [svgM, mw] = mark(0, 0, m, { size: 11 });
       right -= mw;
