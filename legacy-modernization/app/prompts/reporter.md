@@ -101,12 +101,14 @@ scoring's `TestReport` and the `BuildReport`. Only three things differ:
   (they come later). Say so in one line in section 0.
 
 The gate reads this file: its pass rate is capped by the report's
-"REQs implemented" figure, the spec ids whose appendix-Z row answers
-Implemented Yes, over every spec id (report-local `IN-nn` / `CAP-nn` rows don't
+"REQs implemented and tested" figure, the spec ids whose appendix-Z row answers
+Implemented Yes AND Tested Yes (built, and PASS), over every expected spec id
+(NOT OBSERVABLE, FAIL, PARTIAL, NOT TESTED, Deferred and Not built rows stay in
+the denominator as not passing; report-local `IN-nn` / `CAP-nn` rows don't
 count; it is the same number the page-1 card shows, and the checker fails a
 card that says otherwise). `check_report_ids.py <requirements.json> <report.md>
 --figure`, with the same `--business-spec` / `--spec` arguments as below, prints
-it as `REQS IMPLEMENTED X of N (P%)` once the report passes the id check, with P
+it as `REQS IMPLEMENTED AND TESTED X of N (P%)` once the report passes the id check, with P
 rounded down (the in-app server reads it the same way). So the statuses you
 write here ARE the gate's score, and the report's numbers have to be right
 before it is rendered.
@@ -263,20 +265,58 @@ lives in a data app or a screen in another delivered app is not lost.
      list that the renderer draws as the family's **card grid** (not a table —
      see "The PDF look"). They are **mandatory**, sit immediately below the
      header, and MUST render on **page 1** of the PDF:
-     % requirements implemented, written `- **P% REQs implemented** X of N spec
-     ids` (the spec ids, every id `requirements.json` and the Business Spec
-     number, whose status is Implemented, tested / Implemented, not tested /
-     Changed, over every spec id: the `check_report_ids.py --figure` line, which
-     the checker holds this card to), % business rules
-     implemented AND tested (rule rows of section 5 at Implemented, tested —
-     include whenever a business-rules source exists; NOT OBSERVABLE rows leave
-     the denominator), % user journeys PASS (the section-4.3 journeys table), the
-     **AO count** (see "Counting AOs"), plus the counts of screens, entities and
-     journeys driven. Every percentage is computed from the section-5 list and
-     the section-4 tables only; the screen and entity counts come from sections
-     4 and 3, and the AO count from the sources "Counting AOs" names (those
-     inventories plus the `BuildReport`'s `ao_inventory`). **When two or more apps are built or planned**, add
-     one card per app (its requirements implemented as `done/total (%)`); the
+     the **first card** is % requirements implemented AND tested, written
+     `- **P% REQs implemented and tested** X of N expected spec ids`: X is the
+     spec ids (every id `requirements.json` and the Business Spec number) that
+     are built (Implemented, tested or Changed) AND whose tested verdict is
+     PASS, N is every expected spec id. NOT OBSERVABLE, FAIL, PARTIAL, NOT
+     TESTED, Deferred and Not built all stay in N as not passing. It is the
+     `check_report_ids.py --figure` line, which the checker holds this card to,
+     and the number the validator gate decides on. Then exactly five more
+     cards, in this order:
+     - the **Gaps** card, which splits the shortfall N − X by kind:
+       `- **690 Open** 12 not built · 3 failing · 675 not observable · 2
+       untested`, counted from the same section-5 spec-id rows: *not built* =
+       Not built and Deferred rows; of the built rest, by the tested verdict,
+       *failing* = FAIL or PARTIAL (and any Partial row), *not observable* =
+       NOT OBSERVABLE, *untested* = NOT TESTED. Leave a kind out when it is 0;
+       the parts always add up to Open, and Open is N − X. The checker holds
+       this card to appendix Z too.
+     - the **screens built** (`- **34 Screens** built`, the section-4 screen
+       count);
+     - the **AO count** (`- **41 AOs** <how counted>`, see "Counting AOs");
+     - the **browser tests** saved in the Test Evidence Pack
+       (`- **58 Browser tests** saved in the Test Evidence Pack, 55 passing on
+       revision 12`): read them from the full run's
+       `<pack>/evidence/summary.json` (`subset: false`), the total from
+       `tests.total`, the passing count from `tests.passed` and the revision
+       from `revision`;
+     - the **Design QA** score
+       (`- **97% Design QA** 33 of 34 screens match their design (loop 2 of 5)`):
+       the `pass_rate_pct` the workflow's `design_qa` gate recorded on its
+       last crossing (the % of built screens that PASS Skill
+       `outsystems-ui-exactness` claim-file scoring), with the screens passing over
+       the screens scored from that pass's claim files, and its `reruns_used`
+       as the loop count.
+
+     The browser-test and Design QA cards are counted by their runs, never
+     estimated: with no pack run the card reads `- **0 Browser tests** Test
+     Evidence Pack not run: <reason>`, and with no design QA step (no design
+     in scope, or the step skipped) `- **0 screens scored by Design QA**
+     Design QA not run: <reason>`, never a made-up percentage (a card must
+     open with a number, or `render_pdf` leaves the whole list out of the card
+     grid). No other page-1 cards: business rules and user journeys are rows
+     of section 5's requirements list (and journeys also the 4.3 table), and
+     the entity and journeys-driven counts stay in the header's
+     `| Item | Value |` table. Every percentage is computed from the section-5
+     list and the section-4 tables only; the screen count comes from section
+     4, the AO count from the sources "Counting AOs" names (the section-4 and
+     section-3 inventories plus the `BuildReport`'s `ao_inventory`), and the
+     test and Design QA counts from the runs named above.
+     **When two or more apps are built or planned**, add
+     one card per app (its requirements implemented AND tested as
+     `done/total (%)`, the same rule as the first card over that app's spec
+     ids, so the per-app numbers add up to the first card); the
      **app landscape** diagram goes in the *Implemented architecture* part below
      (see "App landscape — built vs recommended"). The landscape may run onto
      page 2, the cards may not.
@@ -370,7 +410,8 @@ lives in a data app or a screen in another delivered app is not lost.
      live data and verify the effect persisted. Cover at minimum navigation,
      CRUD, search/filter (incl. dropdown filters), pagination and sorting. Close
      with an honest write-path coverage note (which mutations were driven vs
-     which share the same engine). Denominator for the journeys %.
+     which share the same engine). Its verdicts are the ones the story rows of
+     section 5 carry.
    - *4.4 Look and feel* — bolded-lead paragraphs for navigation & layout and the
      design-system tokens actually built (colours, typeface, radii).
    - *4.5 Live captures* — one subsection per implemented screen: a **trimmed,
@@ -417,16 +458,18 @@ lives in a data app or a screen in another delivered app is not lost.
    five tested states are distinct, and two of them are NOT gaps: **PARTIAL** =
    some acceptance criteria driven, ≥1 couldn't be (note which); **NOT
    OBSERVABLE** = genuinely uncheckable by driving or read-only inspection —
-   **excluded from the tested-% denominator, never rewritten as NOT TESTED**
-   (that would invert its meaning and demand a bogus "why"). **NOT TESTED** =
+   **never rewritten as NOT TESTED** (that would invert its meaning), and like
+   every verdict but PASS it stays in the KPI denominator as not passing,
+   with its reason in the cell so the reader sees why. **NOT TESTED** =
    should have been checked but wasn't → a real gap. Every Partial / Deferred /
    Not built row and every PARTIAL / NOT TESTED cell carries its reason (scope
    decision, blocker, not reachable because X), in the evidence cell or after
    the status word in the same cell (`PARTIAL: region filter not driven`; the
    status or verdict always comes first) — a blank "why" is the same
-   unforgivable bug as a missing Not built row. The spec-id rows are the
-   denominator for the requirements % in the KPI cards; the rules rows are the
-   denominator for the rules %; the story rows mirror the 4.3 journeys table
+   unforgivable bug as a missing Not built row. The spec-id rows, all of them,
+   are the denominator for the requirements % in the KPI cards (built and PASS
+   over every expected id), the rule and story rows included like every other
+   spec id; the story rows mirror the 4.3 journeys table
    one-to-one (same verdicts — a story can't PASS there and be Not built here).
    Never a "wired" status; keep the driven-vs-present nuance in the evidence
    column. (A separate features table is redundant with this list plus the
@@ -939,8 +982,8 @@ draws the family look; you write plain markdown and never style it yourself:
 - **KPI cards**: a bullet list where EVERY item is
   `- **<number> <label>** <caption>` becomes the card grid, four to a row. The
   number may read `66%`, `~78` or `34 / 34`, e.g.
-  `- **66% REQs implemented** 53 of 80, tested or Changed`. Keep the label short;
-  the caption carries the denominator.
+  `- **66% REQs implemented and tested** 53 of 80 expected spec ids`.
+  Keep the label short; the caption carries the denominator.
 - **Section numbers**: write the skeleton's number into the heading
   (`## 3. Data model before and after`, `## A. ...`); `render_pdf` draws it as
   the red section numeral, the same way the Business Spec shows its sections.
