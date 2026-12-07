@@ -92,6 +92,13 @@ implemented` label), and the one the workflow's validator gate reads from the
 intermediate Implementation Report (`implemented_and_tested_figure`), so the gate
 and the report can't disagree.
 
+The page-1 Gaps card, `**G Open** a not built · b failing · c not observable ·
+d untested`, is held to the same rows when the report has one: G is N - X, and
+its parts are the spec ids that don't pass, by kind (not built = Not built or
+Deferred; of the built rest, by the section-5 tested verdict: failing = FAIL or
+PARTIAL, or a Partial row; not observable; untested = NOT TESTED). A kind it
+leaves out counts as 0, so the parts always add up to G.
+
 Exit 1 on any mismatch, or with one FAIL line when an input file can't be
 read. Standard library only, Python 3.8+.
 """
@@ -141,6 +148,11 @@ TOTALS = re.compile(r"\bImplemented:\s*([0-9]+) of ([0-9]+)\W+Tested:\s*([0-9]+)
 REQS_CARD = re.compile(r"^\s*[-*+]\s+\*\*\s*~?([0-9]+(?:\.[0-9]+)?)\s*%\s*REQs implemented(\s+and\s+tested)?\s*\*\*(.*)$",
                        re.I)
 REQS_LABEL = "REQs implemented and tested"
+# The page-1 Gaps card splits the shortfall from the requirements card, N - X, into its kinds:
+# `- **690 Open** 12 not built · 3 failing · 675 not observable · 2 untested`. A kind it leaves out is 0.
+GAPS_CARD = re.compile(r"^\s*[-*+]\s+\*\*\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s+Open\s*\*\*(.*)$", re.I)
+GAP_KINDS = ("not built", "failing", "not observable", "untested")
+GAP_PART = re.compile(r"\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s+(not built|failing|not observable|untested)\b", re.I)
 # `X of N` on a card; a count may group its thousands (`1,532 of 2,222`).
 CARD_COUNT = re.compile(r"\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*(?:of|/)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\b")
 Z_TITLE = re.compile(r"^(?:appendix\s+)?Z(?:[.):]|\s|$)", re.I)
@@ -857,6 +869,7 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
                     where, rid, answer_col, said, want.capitalize() if want != "n/a" else want))
     figure = (sum(1 for cols in passing.values() if cols == {"implemented", "tested"}), len(spec))
     problems += reqs_card(name, lines, figure)
+    problems += gaps_card(name, lines, figure, gap_kinds(headers, listed, ticked, spec, passing))
     totals = checklist_totals(lines)
     if totals is None:
         problems.append("{}: appendix Z has no `Implemented: X of N. Tested: Y of M.` totals line".format(name))
@@ -894,6 +907,66 @@ def reqs_card(name: str, lines: List[str], figure: Tuple[int, int]) -> List[str]
                             "and tested ({:g}%)".format(name, no, REQS_LABEL, m.group(1) + "%",
                                                         " ({} of {})".format(*count.groups()) if count else "",
                                                         done, total, figure_pct(done, total)))
+    return problems
+
+
+def gap_kinds(headers: Dict[int, List[str]], listed: Dict[str, Row], ticked: Dict[str, Row], spec: Set[str],
+              passing: Dict[str, Set[str]]) -> Dict[str, int]:
+    """Each spec id that is not implemented and tested, by kind: the Gaps card's parts.
+
+    not built: Implemented No (Not built, Deferred). Of the built rest, by the section-5 tested verdict:
+    failing (FAIL or PARTIAL, or a Partial row whatever its verdict), not observable, untested (NOT TESTED).
+    Without a readable section-5 verdict, appendix Z's answer decides (n/a is not observable, No is untested).
+    """
+    kinds = dict.fromkeys(GAP_KINDS, 0)
+    verdicts = {term: term for term in TESTED}
+    for rid in spec:
+        row = ticked.get(rid)
+        if row is None or passing.get(rid) == {"implemented", "tested"}:
+            continue
+        index = column(headers.get(row.table, []), "implemented")
+        implemented = row.cell(index).lower() if index is not None else ""
+        if implemented == "no":
+            kinds["not built"] += 1
+            continue
+        source = listed.get(rid)
+        index = column(headers.get(source.table, []), "tested") if source else None
+        verdict = leading_term(source.cell(index), verdicts) if source and index is not None else None
+        if verdict is None:
+            index = column(headers.get(row.table, []), "tested")
+            answer = row.cell(index).lower() if index is not None else ""
+            verdict = {"n/a": "not observable", "partial": "partial", "no": "not tested"}.get(answer, "pass")
+        if implemented == "partial" or verdict in ("fail", "partial", "pass"):
+            kinds["failing"] += 1
+        elif verdict == "not observable":
+            kinds["not observable"] += 1
+        else:
+            kinds["untested"] += 1
+    return kinds
+
+
+def gaps_card(name: str, lines: List[str], figure: Tuple[int, int], kinds: Dict[str, int]) -> List[str]:
+    """The page-1 `**G Open**` card shows N - X, split into the kinds `gap_kinds` counts, when there is one."""
+    problems = []  # type: List[str]
+    done, total = figure
+    for no, line in enumerate(lines, 1):
+        m = GAPS_CARD.match(line)
+        if not m:
+            continue
+        shown = dict.fromkeys(GAP_KINDS, 0)
+        for count, kind in GAP_PART.findall(visible(m.group(2))):
+            shown[kind.lower()] += card_number(count)
+        said = ", ".join("{} {}".format(shown[k], k) for k in GAP_KINDS if shown[k])
+        if card_number(m.group(1)) != total - done:
+            problems.append("{}:{}: the Gaps card says {} open, but appendix Z's spec-id rows leave {} of {} not "
+                            "implemented and tested".format(name, no, m.group(1), total - done, total))
+        if sum(shown.values()) != card_number(m.group(1)):
+            problems.append("{}:{}: the Gaps card's parts ({}) don't add up to its {} open".format(
+                name, no, said or "none", m.group(1)))
+        if shown != kinds:
+            problems.append("{}:{}: the Gaps card says {}, but the spec-id rows count {}".format(
+                name, no, said or "no parts", ", ".join("{} {}".format(kinds[k], k) for k in GAP_KINDS if kinds[k])
+                or "none"))
     return problems
 
 

@@ -361,7 +361,7 @@ def _migration_nodes(source: str) -> list[dict]:
             "report step finishes, written the same way (the reporter's "
             "skeleton, its fixed status vocabulary, the spec's ids unchanged, "
             "the page-1 KPI cards including `- **P% REQs implemented and tested** "
-            "X of N expected spec ids; K not observable`, appendix Z and its `Implemented: X of N. Tested: Y of M.` "
+            "X of N expected spec ids` and the Gaps card `- **G Open** ...`, appendix Z and its `Implemented: X of N. Tested: Y of M.` "
             "totals), from this scoring's TestReport and the BuildReport. Name "
             "it <AppName>-r<revision>-intermediate-report.md for the revision "
             "you scored, title it '<App> — Requirements & Implementation "
@@ -519,13 +519,18 @@ def _migration_nodes(source: str) -> list[dict]:
             "least a disposition note — a spec file with no trace in the "
             "report is a coverage bug. The report still OPENS with the "
             "page-1 KPI cards: % business requirements implemented AND tested "
-            "(built and PASS over every expected spec id, with the NOT "
-            "OBSERVABLE count beside it), % business rules implemented AND "
-            "tested (the same rule), % user journeys PASS, "
-            "and the app's AO count (Application Objects, the licensing "
+            "(built and PASS over every expected spec id), the Gaps card "
+            "(N - X open, split into not built, failing, not observable and "
+            "untested), the screens built, "
+            "the app's AO count (Application Objects, the licensing "
             "size metric — count per the reporter guide's 'Counting AOs' "
             "and verify the current definition at "
-            "https://success.outsystems.com/support/licensing/application_objects/). "
+            "https://success.outsystems.com/support/licensing/application_objects/), "
+            "the browser tests saved in the Test Evidence Pack (tests.total "
+            "and tests.passed of its full run's evidence/summary.json), "
+            "and the Design QA score (the design_qa gate's recorded "
+            "pass_rate_pct and loop count; 'Design QA not run' with the "
+            "reason when there was no design QA step). "
             "When gate loops happened, include the "
             "pass-rate progression across loops and reference the "
             "intermediate reports/progress-report-rev-*.md files. BEFORE "
@@ -553,7 +558,7 @@ def _migration_nodes(source: str) -> list[dict]:
                 "Includes the validator's scored checklist and final pass rate",
                 "Reconciles every expected requirement, business rule and user story — implemented? tested? and the why when not",
                 "Covers every spec file — per-item statuses for implementable slices, disposition notes for meta slices; none skipped",
-                "Opens with the page-1 KPI cards — requirements implemented and tested % over everything expected, business rules %, journeys %, and the AO count (per the OutSystems licensing definition)",
+                "Opens with the page-1 KPI cards — requirements implemented and tested % over everything expected, the gaps that leaves by kind, the screens built, the AO count (per the OutSystems licensing definition), the browser tests saved in the Test Evidence Pack and the Design QA score",
                 "Shows the pass-rate progression when gate loops happened",
                 "Writes and runs the Test Evidence Pack first: one Playwright test per verified flow, tagged with the spec's ids, plus the signed-out checks",
                 "Lists remaining gaps and next steps; lands on the Files tab",

@@ -94,7 +94,10 @@ capability. Re-frame each one, and keep the trace back to its source:
   NOT OBSERVABLE, FAIL, PARTIAL, NOT TESTED, not built or deferred row stays in the
   denominator as not passing. It is the page-1
   `**P% REQs implemented and tested** X of N expected spec ids` card, and the check
-  fails a card that says otherwise or keeps the old `REQs implemented` label. In
+  fails a card that says otherwise or keeps the old `REQs implemented` label. It
+  holds the Gaps card beside it, `**G Open** a not built · b failing · c not
+  observable · d untested`, to the same rows too: G must be N − X, and its parts
+  must match the spec-id rows by kind and add up to G. In
   `/workflow-legacy-app` the validator gate reads that figure from the
   **intermediate** Implementation Report (`implemented_and_tested_figure` in the
   script), and the final report, which is the last intermediate one made final,

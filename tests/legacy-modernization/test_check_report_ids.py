@@ -233,9 +233,27 @@ class CheckReportIdsTest(unittest.TestCase):
         self.assertTrue(any("no appendix Z heading" in p for p in problems), problems)
 
     def test_reqs_card_showing_the_figure_passes(self) -> None:
-        card = ("- **60% REQs implemented and tested** 3 of 5 expected spec ids; 1 not observable (reasons in "
-                "section 5)\n\n## 5. Requirements list")
+        card = "- **60% REQs implemented and tested** 3 of 5 expected spec ids\n\n## 5. Requirements list"
         self.assertEqual(self.run_check(GOOD.replace("## 5. Requirements list", card, 1)), [])
+
+    # The Gaps card splits N - X by kind. GOOD leaves REQ-002 (PARTIAL) and NFR-03 (NOT OBSERVABLE) open.
+    def _gaps(self, gaps: str) -> str:
+        return GOOD.replace("## 5. Requirements list", gaps + "\n\n## 5. Requirements list", 1)
+
+    def test_a_gaps_card_matching_the_rows_passes(self) -> None:
+        self.assertEqual(self.run_check(self._gaps("- **2 Open** 1 failing · 1 not observable")), [])
+
+    def test_a_gaps_card_with_the_wrong_total_fails(self) -> None:
+        self.assertFlags(self._gaps("- **3 Open** 1 failing · 2 not observable"),
+                         "the Gaps card says 3 open, but appendix Z's spec-id rows leave 2 of 5")
+
+    def test_a_gaps_card_whose_parts_dont_add_up_fails(self) -> None:
+        self.assertFlags(self._gaps("- **2 Open** 1 failing"),
+                         "the Gaps card's parts (1 failing) don't add up to its 2 open")
+
+    def test_a_gaps_card_that_misnames_a_kind_fails(self) -> None:
+        self.assertFlags(self._gaps("- **2 Open** 2 not observable"),
+                         "the Gaps card says 2 not observable, but the spec-id rows count 1 failing, 1 not observable")
 
     def test_the_old_implemented_only_card_fails(self) -> None:
         card = "- **100% REQs implemented** 5 of 5 spec ids\n\n## 5. Requirements list"
