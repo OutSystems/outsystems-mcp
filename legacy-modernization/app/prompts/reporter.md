@@ -101,12 +101,14 @@ scoring's `TestReport` and the `BuildReport`. Only three things differ:
   (they come later). Say so in one line in section 0.
 
 The gate reads this file: its pass rate is capped by the report's
-"REQs implemented" figure, the spec ids whose appendix-Z row answers
-Implemented Yes, over every spec id (report-local `IN-nn` / `CAP-nn` rows don't
+"REQs implemented and tested" figure, the spec ids whose appendix-Z row answers
+Implemented Yes AND Tested Yes (built, and PASS), over every expected spec id
+(NOT OBSERVABLE, FAIL, PARTIAL, NOT TESTED, Deferred and Not built rows stay in
+the denominator as not passing; report-local `IN-nn` / `CAP-nn` rows don't
 count; it is the same number the page-1 card shows, and the checker fails a
 card that says otherwise). `check_report_ids.py <requirements.json> <report.md>
 --figure`, with the same `--business-spec` / `--spec` arguments as below, prints
-it as `REQS IMPLEMENTED X of N (P%)` once the report passes the id check, with P
+it as `REQS IMPLEMENTED AND TESTED X of N (P%)` once the report passes the id check, with P
 rounded down (the in-app server reads it the same way). So the statuses you
 write here ARE the gate's score, and the report's numbers have to be right
 before it is rendered.
@@ -263,14 +265,20 @@ lives in a data app or a screen in another delivered app is not lost.
      list that the renderer draws as the family's **card grid** (not a table —
      see "The PDF look"). They are **mandatory**, sit immediately below the
      header, and MUST render on **page 1** of the PDF:
-     % requirements implemented, written `- **P% REQs implemented** X of N spec
-     ids` (the spec ids, every id `requirements.json` and the Business Spec
-     number, whose status is Implemented, tested / Implemented, not tested /
-     Changed, over every spec id: the `check_report_ids.py --figure` line, which
-     the checker holds this card to), % business rules
-     implemented AND tested (rule rows of section 5 at Implemented, tested —
-     include whenever a business-rules source exists; NOT OBSERVABLE rows leave
-     the denominator), % user journeys PASS (the section-4.3 journeys table), the
+     the **first card** is % requirements implemented AND tested, written
+     `- **P% REQs implemented and tested** X of N expected spec ids; K not
+     observable (why in section 5)`: X is the spec ids (every id
+     `requirements.json` and the Business Spec number) that are built
+     (Implemented, tested or Changed) AND whose tested verdict is PASS, N is
+     every expected spec id. NOT OBSERVABLE, FAIL, PARTIAL, NOT TESTED,
+     Deferred and Not built all stay in N as not passing; K is how many of
+     them are NOT OBSERVABLE, so a reader sees why they don't pass (their
+     reasons are in section 5's tested cells). It is the
+     `check_report_ids.py --figure` line, which the checker holds this card to,
+     and the number the validator gate decides on. Then % business rules
+     implemented AND tested (the same rule over the rule rows of section 5:
+     built and PASS, over every rule row, NOT OBSERVABLE included — include
+     whenever a business-rules source exists), % user journeys PASS (the section-4.3 journeys table), the
      **AO count** (see "Counting AOs"), plus the counts of screens, entities and
      journeys driven. Every percentage is computed from the section-5 list and
      the section-4 tables only; the screen and entity counts come from sections
@@ -417,16 +425,18 @@ lives in a data app or a screen in another delivered app is not lost.
    five tested states are distinct, and two of them are NOT gaps: **PARTIAL** =
    some acceptance criteria driven, ≥1 couldn't be (note which); **NOT
    OBSERVABLE** = genuinely uncheckable by driving or read-only inspection —
-   **excluded from the tested-% denominator, never rewritten as NOT TESTED**
-   (that would invert its meaning and demand a bogus "why"). **NOT TESTED** =
+   **never rewritten as NOT TESTED** (that would invert its meaning), and like
+   every verdict but PASS it stays in the KPI denominators as not passing,
+   with its reason in the cell so the reader sees why. **NOT TESTED** =
    should have been checked but wasn't → a real gap. Every Partial / Deferred /
    Not built row and every PARTIAL / NOT TESTED cell carries its reason (scope
    decision, blocker, not reachable because X), in the evidence cell or after
    the status word in the same cell (`PARTIAL: region filter not driven`; the
    status or verdict always comes first) — a blank "why" is the same
-   unforgivable bug as a missing Not built row. The spec-id rows are the
-   denominator for the requirements % in the KPI cards; the rules rows are the
-   denominator for the rules %; the story rows mirror the 4.3 journeys table
+   unforgivable bug as a missing Not built row. The spec-id rows, all of them,
+   are the denominator for the requirements % in the KPI cards (built and PASS
+   over every expected id); the rules rows, all of them, are the denominator
+   for the rules %; the story rows mirror the 4.3 journeys table
    one-to-one (same verdicts — a story can't PASS there and be Not built here).
    Never a "wired" status; keep the driven-vs-present nuance in the evidence
    column. (A separate features table is redundant with this list plus the
@@ -939,8 +949,8 @@ draws the family look; you write plain markdown and never style it yourself:
 - **KPI cards**: a bullet list where EVERY item is
   `- **<number> <label>** <caption>` becomes the card grid, four to a row. The
   number may read `66%`, `~78` or `34 / 34`, e.g.
-  `- **66% REQs implemented** 53 of 80, tested or Changed`. Keep the label short;
-  the caption carries the denominator.
+  `- **66% REQs implemented and tested** 53 of 80 expected spec ids; 4 not observable`.
+  Keep the label short; the caption carries the denominator.
 - **Section numbers**: write the skeleton's number into the heading
   (`## 3. Data model before and after`, `## A. ...`); `render_pdf` draws it as
   the red section numeral, the same way the Business Spec shows its sections.

@@ -46,8 +46,9 @@ _GATE_PROMPT_FIELDS = ("instructions", "loopPrep", "requirementsFromReport")
 # The validator step writes an INTERMEDIATE Implementation Report: the same
 # document the report step finishes, same skeleton, ids and KPI cards, named
 # `<AppName>-r<revision>` + this suffix. The validator gate reads its
-# "REQs implemented" figure (the spec ids whose appendix-Z row answers Implemented
-# Yes, over every spec id; IN-nn/CAP-nn rows don't count; the number the page-1
+# "REQs implemented and tested" figure (the spec ids whose appendix-Z row answers
+# Implemented Yes and Tested Yes, over every expected spec id, NOT OBSERVABLE
+# included as not passing; IN-nn/CAP-nn rows don't count; the number the page-1
 # card shows) instead of trusting a pass rate the run reports about
 # itself, so a report reading 5% can't follow a passed gate.
 INTERMEDIATE_REPORT_SUFFIX = "-intermediate-report.md"
@@ -292,7 +293,8 @@ def _migration_nodes(source: str) -> list[dict]:
             "FK, an audit field, an internal status) is checked via the "
             "same read-only Mentor inspection as the MainFlow check below — "
             "and when it can't be observed either way, record it NOT "
-            "OBSERVABLE and exclude it from the pass-rate denominator, "
+            "OBSERVABLE with the reason (it stays in the pass-rate "
+            "denominator as not passing), "
             "never guess and never blind-FAIL it. CATEGORY WINS OVER FILE: an "
             "item is scored by WHAT IT IS, not the file it sits in. A "
             "requirement, rule, user story, entity/attribute, screen, "
@@ -308,8 +310,9 @@ def _migration_nodes(source: str) -> list[dict]:
             "role/access/data-model requirement just because it was filed under "
             "a meta slice. PARTIAL and NOT OBSERVABLE are distinct verdicts: a "
             "PARTIAL (some acceptance criteria driven, >=1 not) counts as NOT a "
-            "pass in the rate (never round up to PASS); a NOT OBSERVABLE is "
-            "excluded from the denominator entirely. "
+            "pass in the rate (never round up to PASS); a NOT OBSERVABLE "
+            "can't be driven at all, and it too stays in the denominator as "
+            "not passing, with its reason. "
             "Beyond the drive-test matrix, verify the BUILD "
             "CONVENTIONS: the MainFlow canvas arranges the screens as a "
             "matrix/grid (rows of 3-4, grouped per entity — a read-only "
@@ -339,8 +342,10 @@ def _migration_nodes(source: str) -> list[dict]:
             "driven (a race, a rollback needing a half-failed transaction) is "
             "`not_observable` with the reason in its description — a verdict, "
             "not work in flight: it renders grey, counts as settled so the bar "
-            "and the ring can complete, and matches the TestReport, which "
-            "excludes it from the pass-rate denominator. PARTIAL takes "
+            "and the ring can complete, and matches the TestReport's NOT "
+            "OBSERVABLE verdict. Only done counts as passing: failed and "
+            "not_observable both stay in the gate's denominator as not "
+            "passing. PARTIAL takes "
             "whichever fits: `failed` if the part you drove broke, "
             "`not_observable` if the rest can't be reached. "
             "The canvas items and the TestReport's flows[] are the same "
@@ -355,8 +360,8 @@ def _migration_nodes(source: str) -> list[dict]:
             "validator's report, and the gate reads it: the SAME document the "
             "report step finishes, written the same way (the reporter's "
             "skeleton, its fixed status vocabulary, the spec's ids unchanged, "
-            "the page-1 KPI cards including `- **P% REQs implemented** X of N "
-            "spec ids`, appendix Z and its `Implemented: X of N. Tested: Y of M.` "
+            "the page-1 KPI cards including `- **P% REQs implemented and tested** "
+            "X of N expected spec ids; K not observable`, appendix Z and its `Implemented: X of N. Tested: Y of M.` "
             "totals), from this scoring's TestReport and the BuildReport. Name "
             "it <AppName>-r<revision>-intermediate-report.md for the revision "
             "you scored, title it '<App> — Requirements & Implementation "
@@ -391,7 +396,7 @@ def _migration_nodes(source: str) -> list[dict]:
                 "Checks the entities (ER) diagram was produced",
                 f"Marks each item PASS/FAIL and computes the pass rate for the ≥{PASS_THRESHOLD_PCT}% gate",
                 "Writes the intermediate Implementation Report (<AppName>-r<rev>-intermediate-report.md): the final report's structure and KPI cards, marked intermediate",
-                f"The ≥{PASS_THRESHOLD_PCT}% gate reads that report's 'REQs implemented' figure, so the final report can't show less than the gate passed on",
+                f"The ≥{PASS_THRESHOLD_PCT}% gate reads that report's 'REQs implemented and tested' figure (built and PASS over every expected id), so the final report can't show less than the gate passed on",
             ],
         ),
         _node(
@@ -487,7 +492,7 @@ def _migration_nodes(source: str) -> list[dict]:
             "same ids, same statuses unless the victory lap overturned one "
             "(say so in the evidence), the intermediate title suffix and lead "
             "line dropped, saved as <AppName>-r<revision>-report.md. Its "
-            "'REQs implemented' figure may not be LOWER than the last "
+            "'REQs implemented and tested' figure may not be LOWER than the last "
             "intermediate report's — the one the gate passed on: an item the "
             "victory lap overturned goes back through the validator gate "
             "(agent=running, validator=pending), never quietly into the final "
@@ -513,8 +518,10 @@ def _migration_nodes(source: str) -> list[dict]:
             "non-functional, disposition, suggestions, unknowns) with at "
             "least a disposition note — a spec file with no trace in the "
             "report is a coverage bug. The report still OPENS with the "
-            "page-1 KPI cards: % business requirements implemented, "
-            "% business rules implemented AND tested, % user journeys PASS, "
+            "page-1 KPI cards: % business requirements implemented AND tested "
+            "(built and PASS over every expected spec id, with the NOT "
+            "OBSERVABLE count beside it), % business rules implemented AND "
+            "tested (the same rule), % user journeys PASS, "
             "and the app's AO count (Application Objects, the licensing "
             "size metric — count per the reporter guide's 'Counting AOs' "
             "and verify the current definition at "
@@ -546,7 +553,7 @@ def _migration_nodes(source: str) -> list[dict]:
                 "Includes the validator's scored checklist and final pass rate",
                 "Reconciles every expected requirement, business rule and user story — implemented? tested? and the why when not",
                 "Covers every spec file — per-item statuses for implementable slices, disposition notes for meta slices; none skipped",
-                "Opens with the page-1 KPI cards — requirements %, business rules %, journeys %, and the AO count (per the OutSystems licensing definition)",
+                "Opens with the page-1 KPI cards — requirements implemented and tested % over everything expected, business rules %, journeys %, and the AO count (per the OutSystems licensing definition)",
                 "Shows the pass-rate progression when gate loops happened",
                 "Writes and runs the Test Evidence Pack first: one Playwright test per verified flow, tagged with the spec's ids, plus the signed-out checks",
                 "Lists remaining gaps and next steps; lands on the Files tab",
@@ -591,9 +598,9 @@ def _migration_gates() -> list[dict]:
             instructions=(
                 "THE GATE READS THE INTERMEDIATE IMPLEMENTATION REPORT: when the "
                 "extraction input has a requirements.json, the tool computes the "
-                "'REQs implemented' figure (the spec ids whose appendix-Z row answers "
-                "Implemented Yes, over every spec id; IN-nn/CAP-nn rows don't count; "
-                "the page-1 card) of the latest "
+                "'REQs implemented and tested' figure (the spec ids whose appendix-Z row "
+                "answers Implemented Yes AND Tested Yes, over every expected spec id; "
+                "IN-nn/CAP-nn rows don't count; the page-1 card) of the latest "
                 f"<AppName>-r<revision>{INTERMEDIATE_REPORT_SUFFIX} itself, and the "
                 "gate's pass rate is the LOWER of that figure and the "
                 "`pass_rate_pct` you report — so a report reading 5% can never "
@@ -609,7 +616,8 @@ def _migration_gates() -> list[dict]:
                 "counts toward the numerator; FAIL, NOT TESTED and PARTIAL count "
                 "as NOT a pass (a PARTIAL is never rounded up — its undriven "
                 "criterion keeps the item out of the numerator); NOT OBSERVABLE "
-                "is excluded from the denominator entirely. An item is scored by "
+                "also stays in the denominator as not passing, with its reason in "
+                "the report. An item is scored by "
                 "its CATEGORY, not its file: a role/access, data-model, rule, "
                 "story or screen requirement is on the checklist even when it "
                 "lives in a meta-slice file (e.g. an access-control rule filed "
@@ -1238,7 +1246,7 @@ def gate_accounting_violation(
     ``report_figure`` is the host's reading of the intermediate Implementation
     Report for a gate marked ``requirementsFromReport`` (see
     ``gate_reads_report``): ``{"done": X, "total": N, "pct": P, "path": ...}``
-    (``check_report_ids.implemented_figure``), or ``{"error": why}`` when the
+    (``check_report_ids.implemented_and_tested_figure``), or ``{"error": why}`` when the
     report is missing or fails the id check. None means there is no spec
     ``requirements.json`` to count against, and the gate keeps the reported pass
     rate alone. With a figure, the pass rate is the lower of the two.
@@ -1293,7 +1301,7 @@ def gate_accounting_violation(
         if figure < pass_rate_pct:
             pass_rate_pct = figure
             from_report = (
-                f" (the intermediate report's REQs implemented: {report_figure['done']} of "
+                f" (the intermediate report's REQs implemented and tested: {report_figure['done']} of "
                 f"{report_figure['total']} spec ids, lower than the pass rate you reported)"
             )
     used = int(reruns_used or 0)

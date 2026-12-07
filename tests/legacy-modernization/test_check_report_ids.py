@@ -178,12 +178,13 @@ class CheckReportIdsTest(unittest.TestCase):
     def test_aligned_report_passes(self) -> None:
         self.assertEqual(self.run_check(GOOD), [])
 
-    def test_implemented_figure_counts_spec_ids_only(self) -> None:
+    def test_figure_counts_implemented_and_tested_spec_ids_only(self) -> None:
         # Appendix Z's totals say 6 of 6 because they count the report-local IN-01 row too;
-        # the figure is over the 5 spec ids, so an IN-nn row can't lift it.
+        # the figure is over the 5 spec ids, so an IN-nn row can't lift it. Implemented alone would
+        # read 5 of 5: REQ-002 (PARTIAL) and NFR-03 (NOT OBSERVABLE) stay in N as not passing.
         path = self.dir / "report.md"
         path.write_text(GOOD, encoding="utf-8")
-        self.assertEqual(check_report_ids.implemented_figure(self.requirements, path), ((5, 5), []))
+        self.assertEqual(check_report_ids.implemented_and_tested_figure(self.requirements, path), ((3, 5), []))
 
     def test_figure_counts_business_spec_ids(self) -> None:
         spec_dir = self.dir
@@ -192,8 +193,9 @@ class CheckReportIdsTest(unittest.TestCase):
         report = with_rule(GOOD, "PMODEL-ORD100-0001")
         path = self.dir / "report.md"
         path.write_text(report, encoding="utf-8")
-        self.assertEqual(check_report_ids.implemented_figure(self.requirements, path, business_specs=[business]),
-                         ((6, 6), []))
+        self.assertEqual(check_report_ids.implemented_and_tested_figure(self.requirements, path,
+                                                                        business_specs=[business]),
+                         ((4, 6), []))
 
     def test_figure_pct_rounds_down(self) -> None:
         # 189 of 199 is 94.97%: printed as 95% it would pass a >=95% gate it failed.
@@ -202,36 +204,55 @@ class CheckReportIdsTest(unittest.TestCase):
         self.assertEqual(check_report_ids.figure_pct(0, 0), 0.0)
 
     def test_reqs_card_must_show_the_figure(self) -> None:
-        card = "- **5% REQs implemented** 1 of 20 spec ids\n\n## 5. Requirements list"
+        card = "- **5% REQs implemented and tested** 1 of 20 expected spec ids\n\n## 5. Requirements list"
         self.assertFlags(GOOD.replace("## 5. Requirements list", card, 1),
-                         "the REQs implemented card says 5% (1 of 20), but appendix Z's spec-id rows count 5 of 5")
+                         "the REQs implemented and tested card says 5% (1 of 20), but appendix Z's spec-id rows "
+                         "count 3 of 5 implemented and tested (60%)")
 
     def test_reqs_card_may_not_round_up(self) -> None:
-        # 4 of 5 is 80%: a card reading 80.5% overstates it (rounded up), 79% understates it by under a point (rounded down).
+        # 3 of 5 is 60%: a card reading 60.5% overstates it (rounded up), 59.5% understates it by under a point
+        # (rounded down).
         report = GOOD.replace("| REQ-002 | Approvers see pending orders | Implemented, not tested | PARTIAL |",
                               "| REQ-002 | Approvers see pending orders | Not built | NOT TESTED |")
         report = report.replace("| REQ-002 | Approvers see the orders waiting for them | Yes | Partial |",
                                 "| REQ-002 | Approvers see the orders waiting for them | No | No |")
         report = report.replace("Implemented: 6 of 6. Tested: 4 of 5.", "Implemented: 5 of 6. Tested: 4 of 5.")
         self.assertEqual(self.run_check(report), [])
-        up = report.replace("## 5. Requirements list", "- **80.5% REQs implemented** 4 of 5\n\n## 5. Requirements list", 1)
-        self.assertFlags(up, "the REQs implemented card says 80.5% (4 of 5)")
-        down = report.replace("## 5. Requirements list", "- **79.5% REQs implemented** 4 of 5\n\n## 5. Requirements list", 1)
+        up = report.replace("## 5. Requirements list",
+                            "- **60.5% REQs implemented and tested** 3 of 5\n\n## 5. Requirements list", 1)
+        self.assertFlags(up, "the REQs implemented and tested card says 60.5% (3 of 5)")
+        down = report.replace("## 5. Requirements list",
+                              "- **59.5% REQs implemented and tested** 3 of 5\n\n## 5. Requirements list", 1)
         self.assertEqual(self.run_check(down), [])
 
     def test_a_report_without_appendix_z_has_no_figure_and_says_why(self) -> None:
         path = self.dir / "report.md"
         path.write_text(GOOD[:GOOD.index("## Z. Requirements checklist")], encoding="utf-8")
-        figure, problems = check_report_ids.implemented_figure(self.requirements, path)
+        figure, problems = check_report_ids.implemented_and_tested_figure(self.requirements, path)
         self.assertIsNone(figure)
         self.assertTrue(any("no appendix Z heading" in p for p in problems), problems)
 
     def test_reqs_card_showing_the_figure_passes(self) -> None:
-        card = "- **100% REQs implemented** 5 of 5 spec ids\n\n## 5. Requirements list"
+        card = ("- **60% REQs implemented and tested** 3 of 5 expected spec ids; 1 not observable (reasons in "
+                "section 5)\n\n## 5. Requirements list")
         self.assertEqual(self.run_check(GOOD.replace("## 5. Requirements list", card, 1)), [])
 
-    def test_implemented_figure_counts_only_implemented_rows(self) -> None:
-        # The validator gate reads this figure: two rows Not built must lower it, not leave it at 6 of 6.
+    def test_the_old_implemented_only_card_fails(self) -> None:
+        card = "- **100% REQs implemented** 5 of 5 spec ids\n\n## 5. Requirements list"
+        self.assertFlags(GOOD.replace("## 5. Requirements list", card, 1),
+                         "label it `REQs implemented and tested`", "count 3 of 5 implemented and tested (60%)")
+
+    def test_a_card_that_counts_not_observable_as_passing_fails(self) -> None:
+        card = "- **80% REQs implemented and tested** 4 of 5 expected spec ids\n\n## 5. Requirements list"
+        self.assertFlags(GOOD.replace("## 5. Requirements list", card, 1), "card says 80% (4 of 5)")
+
+    def test_a_card_count_may_group_its_thousands(self) -> None:
+        card = ["- **68% REQs implemented and tested** 1,532 of 2,222 expected spec ids; 689 not observable"]
+        self.assertEqual(check_report_ids.reqs_card("r.md", card, (1532, 2222)), [])
+        self.assertTrue(check_report_ids.reqs_card("r.md", card, (1532, 1533)))
+
+    def test_figure_counts_only_implemented_and_tested_rows(self) -> None:
+        # The validator gate reads this figure: a passing row Not built must lower it.
         report = GOOD
         for rid, z in (("REQ-001", "Staff can enter orders"), ("REQ-002", "Approvers see the orders waiting for them")):
             row = next(line for line in report.splitlines() if line.startswith("| REQ-0000")
@@ -244,13 +265,13 @@ class CheckReportIdsTest(unittest.TestCase):
         report = report.replace("Implemented: 6 of 6. Tested: 4 of 5.", "Implemented: 4 of 6. Tested: 3 of 5.")
         path = self.dir / "report.md"
         path.write_text(report, encoding="utf-8")
-        self.assertEqual(check_report_ids.implemented_figure(self.requirements, path), ((3, 5), []))
+        self.assertEqual(check_report_ids.implemented_and_tested_figure(self.requirements, path), ((2, 5), []))
 
-    def test_implemented_figure_of_a_failing_report_is_none(self) -> None:
+    def test_figure_of_a_failing_report_is_none(self) -> None:
         # A totals line that overstates its rows can't be the gate's number.
         path = self.dir / "report.md"
         path.write_text(GOOD.replace("Implemented: 6 of 6.", "Implemented: 6 of 5."), encoding="utf-8")
-        figure, problems = check_report_ids.implemented_figure(self.requirements, path)
+        figure, problems = check_report_ids.implemented_and_tested_figure(self.requirements, path)
         self.assertIsNone(figure)
         self.assertTrue(any("appendix Z says implemented 6 of 5" in p for p in problems), problems)
 
@@ -264,7 +285,7 @@ class CheckReportIdsTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = check_report_ids.main([str(self.requirements), str(path), "--figure"])
         self.assertEqual(code, 0)
-        self.assertIn("REQS IMPLEMENTED 5 of 5 (100%)", out.getvalue())
+        self.assertIn("REQS IMPLEMENTED AND TESTED 3 of 5 (60%)", out.getvalue())
 
     def test_dropped_id(self) -> None:
         report = GOOD.replace("| NFR-03 | Pages load", "| NOTE | Pages load")
