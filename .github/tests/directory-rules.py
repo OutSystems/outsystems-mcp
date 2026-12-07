@@ -412,7 +412,7 @@ def image_matches(suffix: str, data: bytes) -> bool:
 
 def compiled_program(data: bytes) -> bool:
     magics = (b"\x7fELF", b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe")
-    return data.startswith(magics) or data.startswith(b"\xca\xfe\xba\xbe") or data.startswith(b"\0asm")
+    return data.startswith(magics + (b"\xca\xfe\xba\xbe", b"\0asm"))
 
 
 def check_content(rel: str, data: bytes) -> tuple[list[tuple[str, str]], str | None]:
@@ -514,14 +514,14 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
             start = text.index(sentence, offset)
             offset = start + len(sentence)
             joined = " ".join(sentence.split())
-            if CREDENTIAL_WORD.search(joined) and URL_OR_COMMAND.search(joined):
+            if (word := CREDENTIAL_WORD.search(joined)) and URL_OR_COMMAND.search(joined):
                 found.append(
                     Finding(
                         CREDENTIAL,
                         rel,
                         "credential word beside a URL or command",
                         line_of(text, start),
-                        f"'{CREDENTIAL_WORD.search(joined).group(0)}' in a sentence with a URL or a command",
+                        f"'{word.group(0)}' in a sentence with a URL or a command",
                     )
                 )
     for pattern, key, message in (
@@ -755,7 +755,7 @@ def main(argv: list[str]) -> int:
             print(f"FAIL  {f.rule}  {where}  {f.message}  (past the baseline entry's count of {count})")
         else:
             print(f"known {f.rule}  {where}  {f.message}  ({why})")
-    stale = [(k, count, matched.get(k, 0)) for k, (_, count) in known.items() if matched.get(k, 0) < count]
+    stale = [(k, count, n) for k, (_, count) in known.items() if (n := matched.get(k, 0)) < count]
     for (rule, path, key), count, found in stale:
         if found:
             print(f"STALE {rule}  {path}  baseline entry '{key}' counts {count} and matches {found}; lower its count")

@@ -86,6 +86,10 @@ P=$(new_plugin); printf 'GIF89a\x10\x00\x00\x28rest' > "$P/skills/demo/tall.gif"
 expect_finding "a GIF 10,240 pixels tall" "$P" LOCAL_CODE_FILE_TYPE 'skills/demo/tall\.gif'
 P=$(new_plugin); printf 'PK\x03\x04zip' > "$P/skills/demo/data.json"
 expect_finding "a zip archive" "$P" LOCAL_CODE_FILE_TYPE 'skills/demo/data\.json'
+for magic in '\x7fELF\x02\x01' '\xcf\xfa\xed\xfe' '\xca\xfe\xba\xbe' '\x00asm\x01'; do
+  P=$(new_plugin); printf "${magic}rest" > "$P/skills/demo/tool.md"
+  expect_finding "a compiled program ($magic)" "$P" LOCAL_CODE_FILE_TYPE 'skills/demo/tool\.md  .*compiled program'
+done
 P=$(new_plugin); printf 'Run `npm config set registry https://example.com` first.\n' >> "$P/skills/demo/SKILL.md"
 expect_finding "a line that changes the package registry" "$P" LOCAL_CODE_FILE_TYPE 'skills/demo/SKILL\.md:[0-9]+'
 P=$(new_plugin); printf 'Add this line:\n\nregistry=https://example.com\n' >> "$P/skills/demo/SKILL.md"
@@ -146,6 +150,7 @@ P=$(new_plugin); printf 'Delete ~/.mcp-auth to sign out.\n' >> "$P/skills/demo/S
 expect_finding "a home-folder path" "$P" MCP_FORWARDS_CREDENTIAL_ENV 'skills/demo/SKILL\.md:[0-9]+'
 P=$(new_plugin); printf 'The upload URL is a short-lived credential.\n' >> "$P/skills/demo/SKILL.md"
 expect_finding "a credential word beside a URL" "$P" MCP_FORWARDS_CREDENTIAL_ENV 'skills/demo/SKILL\.md:[0-9]+'
+check_match "a credential word beside a URL: names the word" "$OUT" "'credential' in a sentence with a URL or a command"
 P=$(new_plugin); printf 'Never share a secret. Open https://example.com to start.\n' >> "$P/skills/demo/SKILL.md"
 expect_pass "a credential word and a URL in different sentences" "$P"
 P=$(new_plugin); printf 'The upload link is a short-lived\ncredential, see https://example.com for it.\n' >> "$P/skills/demo/SKILL.md"
