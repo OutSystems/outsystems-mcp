@@ -20,6 +20,9 @@ GOOD = """# Northwind Orders — Implementation Report
 
 ## 0. Cover and summary
 
+- **60% REQs implemented and tested** 3 of 5 expected spec ids
+- **2 Open** 1 failing · 1 not observable
+
 REQ-001 and REQ-002 are built; RULE-012 is Changed.
 
 ## 5. Requirements list
@@ -147,6 +150,25 @@ def with_rule(report: str, cell: str, a_cell: str = "", z_cell: str = "") -> str
                             "| NFR-03 | none | spec 09 |\n| {} | Order.Submit | rules, line 12 |".format(a_cell or cell))
     report = report.replace("| IN-01 | Orders export",
                             "| {} | Orders over the limit wait | Yes | Yes |\n| IN-01 | Orders export".format(z_cell or cell))
+    return one_more_passing(report)
+
+
+CARD = "- **60% REQs implemented and tested** 3 of 5 expected spec ids\n"
+GAPS = "- **2 Open** 1 failing · 1 not observable\n"
+# GOOD carries both page-1 cards; with_cards swaps them for the given ones.
+CARDS = CARD + GAPS
+
+
+def with_cards(cards: str, report: str = "") -> str:
+    report = report or GOOD
+    assert report.count(CARDS) == 1
+    return report.replace(CARDS, cards)
+
+
+def one_more_passing(report: str) -> str:
+    """GOOD's totals and requirements card once one more spec id is built and PASS: 4 of 6."""
+    report = report.replace("- **60% REQs implemented and tested** 3 of 5 expected spec ids",
+                            "- **66% REQs implemented and tested** 4 of 6 expected spec ids")
     return report.replace("Implemented: 6 of 6. Tested: 4 of 5.", "Implemented: 7 of 7. Tested: 5 of 6.")
 
 
@@ -204,8 +226,8 @@ class CheckReportIdsTest(unittest.TestCase):
         self.assertEqual(check_report_ids.figure_pct(0, 0), 0.0)
 
     def test_reqs_card_must_show_the_figure(self) -> None:
-        card = "- **5% REQs implemented and tested** 1 of 20 expected spec ids\n\n## 5. Requirements list"
-        self.assertFlags(GOOD.replace("## 5. Requirements list", card, 1),
+        card = "- **5% REQs implemented and tested** 1 of 20 expected spec ids\n"
+        self.assertFlags(with_cards(card + GAPS),
                          "the REQs implemented and tested card says 5% (1 of 20), but appendix Z's spec-id rows "
                          "count 3 of 5 implemented and tested (60%)")
 
@@ -217,12 +239,11 @@ class CheckReportIdsTest(unittest.TestCase):
         report = report.replace("| REQ-002 | Approvers see the orders waiting for them | Yes | Partial |",
                                 "| REQ-002 | Approvers see the orders waiting for them | No | No |")
         report = report.replace("Implemented: 6 of 6. Tested: 4 of 5.", "Implemented: 5 of 6. Tested: 4 of 5.")
-        self.assertEqual(self.run_check(report), [])
-        up = report.replace("## 5. Requirements list",
-                            "- **60.5% REQs implemented and tested** 3 of 5\n\n## 5. Requirements list", 1)
+        gaps = "- **2 Open** 1 not built · 1 not observable\n"
+        self.assertEqual(self.run_check(with_cards(CARD + gaps, report)), [])
+        up = with_cards("- **60.5% REQs implemented and tested** 3 of 5\n" + gaps, report)
         self.assertFlags(up, "the REQs implemented and tested card says 60.5% (3 of 5)")
-        down = report.replace("## 5. Requirements list",
-                              "- **59.5% REQs implemented and tested** 3 of 5\n\n## 5. Requirements list", 1)
+        down = with_cards("- **59.5% REQs implemented and tested** 3 of 5\n" + gaps, report)
         self.assertEqual(self.run_check(down), [])
 
     def test_a_report_without_appendix_z_has_no_figure_and_says_why(self) -> None:
@@ -233,12 +254,11 @@ class CheckReportIdsTest(unittest.TestCase):
         self.assertTrue(any("no appendix Z heading" in p for p in problems), problems)
 
     def test_reqs_card_showing_the_figure_passes(self) -> None:
-        card = "- **60% REQs implemented and tested** 3 of 5 expected spec ids\n\n## 5. Requirements list"
-        self.assertEqual(self.run_check(GOOD.replace("## 5. Requirements list", card, 1)), [])
+        self.assertEqual(self.run_check(with_cards(CARDS)), [])
 
     # The Gaps card splits N - X by kind. GOOD leaves REQ-002 (PARTIAL) and NFR-03 (NOT OBSERVABLE) open.
     def _gaps(self, gaps: str) -> str:
-        return GOOD.replace("## 5. Requirements list", gaps + "\n\n## 5. Requirements list", 1)
+        return with_cards(CARD + gaps + "\n")
 
     def test_a_gaps_card_matching_the_rows_passes(self) -> None:
         self.assertEqual(self.run_check(self._gaps("- **2 Open** 1 failing · 1 not observable")), [])
@@ -256,13 +276,41 @@ class CheckReportIdsTest(unittest.TestCase):
                          "the Gaps card says 2 not observable, but the spec-id rows count 1 failing, 1 not observable")
 
     def test_the_old_implemented_only_card_fails(self) -> None:
-        card = "- **100% REQs implemented** 5 of 5 spec ids\n\n## 5. Requirements list"
-        self.assertFlags(GOOD.replace("## 5. Requirements list", card, 1),
+        self.assertFlags(with_cards("- **100% REQs implemented** 5 of 5 spec ids\n" + GAPS),
                          "label it `REQs implemented and tested`", "count 3 of 5 implemented and tested (60%)")
 
     def test_a_card_that_counts_not_observable_as_passing_fails(self) -> None:
-        card = "- **80% REQs implemented and tested** 4 of 5 expected spec ids\n\n## 5. Requirements list"
-        self.assertFlags(GOOD.replace("## 5. Requirements list", card, 1), "card says 80% (4 of 5)")
+        self.assertFlags(with_cards("- **80% REQs implemented and tested** 4 of 5 expected spec ids\n" + GAPS),
+                         "card says 80% (4 of 5)")
+
+    # The cards the check reads are the ones the PDF puts on the cover: a bold-number list in the front matter
+    # or section 0, its wrapped captions joined. Exactly one of each, with a caption that is nothing but its parts.
+    def test_a_report_with_neither_card_fails(self) -> None:
+        self.assertFlags(with_cards(""), "has no `REQs implemented and tested` card on the cover",
+                         "has no Gaps card (`**G Open**`) on the cover")
+
+    def test_cards_after_appendix_z_are_not_on_the_cover(self) -> None:
+        self.assertFlags(with_cards("") + "\n" + CARDS, "has no `REQs implemented and tested` card on the cover",
+                         "is not on the cover")
+
+    def test_two_cards_of_a_kind_on_the_cover_fail(self) -> None:
+        self.assertFlags(with_cards(CARDS + GAPS), "has 2 Gaps cards on the cover")
+
+    def test_a_gaps_caption_with_text_that_isnt_a_part_fails(self) -> None:
+        self.assertFlags(with_cards(CARD + "- **2 Open** 1 failing · 1 not observable · 999 deferred\n"), "999 deferred")
+
+    def test_a_gaps_caption_naming_a_kind_twice_fails(self) -> None:
+        self.assertFlags(with_cards(CARD + "- **2 Open** 1 failing · 0 failing · 1 not observable\n"),
+                         "names failing twice")
+
+    def test_a_requirements_card_with_no_count_fails(self) -> None:
+        self.assertFlags(with_cards("- **60% REQs implemented and tested** of the expected spec ids\n" + GAPS),
+                         "gives no `X of N` count")
+
+    def test_captions_wrapped_onto_an_indented_line_are_read_whole(self) -> None:
+        wrapped = ("- **60% REQs implemented and tested** 3 of\n  5 expected spec ids\n"
+                   "- **2 Open** 1 failing ·\n  1 not observable\n")
+        self.assertEqual(self.run_check(with_cards(wrapped)), [])
 
     def test_a_card_count_may_group_its_thousands(self) -> None:
         card = ["- **68% REQs implemented and tested** 1,532 of 2,222 expected spec ids; 689 not observable"]
@@ -281,6 +329,8 @@ class CheckReportIdsTest(unittest.TestCase):
             report = report.replace("| {} | {} | Yes | {} |".format(rid, z, "Yes" if rid == "REQ-001" else "Partial"),
                                     "| {} | {} | No | No |".format(rid, z))
         report = report.replace("Implemented: 6 of 6. Tested: 4 of 5.", "Implemented: 4 of 6. Tested: 3 of 5.")
+        report = with_cards("- **40% REQs implemented and tested** 2 of 5 expected spec ids\n"
+                            "- **3 Open** 2 not built · 1 not observable\n", report)
         path = self.dir / "report.md"
         path.write_text(report, encoding="utf-8")
         self.assertEqual(check_report_ids.implemented_and_tested_figure(self.requirements, path), ((2, 5), []))
@@ -385,7 +435,7 @@ class CheckReportIdsTest(unittest.TestCase):
                                         "Story | Implemented, tested | PASS | y | z |\n| REQ-00005 | Non-functional | NFR-03 | Pages load"))
         report = report.replace("| NFR-03 | none | spec 09 |", "| US-002 | y | z |\n| NFR-03 | none | spec 09 |")
         report = report.replace("| IN-01 | Orders export", "| US-002 | A story | Yes | Yes |\n| IN-01 | Orders export")
-        report = report.replace("Implemented: 6 of 6. Tested: 4 of 5.", "Implemented: 7 of 7. Tested: 5 of 6.")
+        report = one_more_passing(report)
         self.assertEqual(self.run_check(report), [])
         problems = self.run_check(report.replace("REQ-001 and REQ-002 are built", "REQ-001 and REQ-002 are built for us 2 regions"))
         self.assertEqual(problems, [])
@@ -504,7 +554,7 @@ class CheckReportIdsTest(unittest.TestCase):
                                 "| NFR-03 | none | spec 09 |\n| PMODEL-ORD100-0001 | Order.Submit | ORD100.pmodel:12 |")
         report = report.replace("| IN-01 | Orders export",
                                 "| `PMODEL-ORD100-0001` | Orders over the limit wait | Yes | Yes |\n| IN-01 | Orders export")
-        report = report.replace("Implemented: 6 of 6. Tested: 4 of 5.", "Implemented: 7 of 7. Tested: 5 of 6.")
+        report = one_more_passing(report)
         self.assertEqual(self.run_check(report, business_specs=[spec]), [])
         # Without the Business Spec the id is not a spec id, so its row is flagged rather than passed.
         self.assertFlags(report, "cites PMODEL-ORD100-0001, which is not in the spec (if the Business Spec numbers "
@@ -1012,7 +1062,8 @@ class CheckReportIdsTest(unittest.TestCase):
                             "| ID | Domains | Requirement |\n|---|---|---|\n| PMODEL-ORD100-0001 | - | Limit |\n"
                             "| PMODEL-ORD100-0002 | - | Credit hold |\n", encoding="utf-8")
         both = with_rule(with_rule(GOOD, "PMODEL-ORD100-0001"), "PMODEL-ORD100-0002").replace(
-            "Implemented: 7 of 7. Tested: 5 of 6.", "Implemented: 8 of 8. Tested: 6 of 7.")
+            "Implemented: 7 of 7. Tested: 5 of 6.", "Implemented: 8 of 8. Tested: 6 of 7.").replace(
+            "- **66% REQs implemented and tested** 4 of 6", "- **71% REQs implemented and tested** 5 of 7")
         self.assertEqual(self.run_check(both, business_specs=[overview]), [])
         problems = self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[overview])
         self.assertTrue(any("no section 5 row: PMODEL-ORD100-0002" in p for p in problems), problems)
@@ -1290,7 +1341,7 @@ class TestIdTest(unittest.TestCase):
         report = cited(linked(GOOD)).replace("#req-REQ-002) TEST-004", "#req-REQ-002) TEST-004, TEST-099")
         self.assertFlags(self.run_check(report), "cites test TEST-099, which isn't in the Test Evidence Pack's run")
         prose = cited(linked(GOOD)).replace("RULE-012 is Changed.", "RULE-012 is Changed (TEST-777).")
-        self.assertFlags(self.run_check(prose), "report.md:5: cites test TEST-777")
+        self.assertFlags(self.run_check(prose), "report.md:8: cites test TEST-777")
 
     def test_a_test_id_cited_for_a_requirement_it_does_not_prove_fails(self) -> None:
         report = cited(linked(GOOD)).replace("#req-REQ-001) TEST-001", "#req-REQ-001) TEST-001, TEST-004")

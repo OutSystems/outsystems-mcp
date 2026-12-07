@@ -97,7 +97,10 @@ capability. Re-frame each one, and keep the trace back to its source:
   fails a card that says otherwise or keeps the old `REQs implemented` label. It
   holds the Gaps card beside it, `**G Open** a not built · b failing · c not
   observable · d untested`, to the same rows too: G must be N − X, and its parts
-  must match the spec-id rows by kind and add up to G. In
+  must match the spec-id rows by kind and add up to G. Both cards are read where
+  the PDF renders them, the cover (the bold-number list in the front matter or
+  section 0, a wrapped caption joined): exactly one of each there, the Gaps
+  caption nothing but its parts, each kind once. In
   `/workflow-legacy-app` the validator gate reads that figure from the
   **intermediate** Implementation Report (`implemented_and_tested_figure` in the
   script), and the final report, which is the last intermediate one made final,

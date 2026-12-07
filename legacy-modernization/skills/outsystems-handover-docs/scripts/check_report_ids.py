@@ -99,6 +99,13 @@ Deferred; of the built rest, by the section-5 tested verdict: failing = FAIL or
 PARTIAL, or a Partial row; not observable; untested = NOT TESTED). A kind it
 leaves out counts as 0, so the parts always add up to G.
 
+Both cards are read where the PDF renders them: the cover, i.e. a list in the
+front matter or section 0 whose every item is a `- **<number> <label>** <caption>`
+card, an indented line continuing the caption above it. A report with an appendix
+Z needs exactly one of each there; a card line anywhere else is flagged (the PDF
+shows it as body text). The Gaps caption is nothing but its `N <kind>` parts, each
+kind once, and the requirements card carries its `X of N` count.
+
 Exit 1 on any mismatch, or with one FAIL line when an input file can't be
 read. Standard library only, Python 3.8+.
 """
@@ -153,6 +160,15 @@ REQS_LABEL = "REQs implemented and tested"
 GAPS_CARD = re.compile(r"^\s*[-*+]\s+\*\*\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s+Open\s*\*\*(.*)$", re.I)
 GAP_KINDS = ("not built", "failing", "not observable", "untested")
 GAP_PART = re.compile(r"\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s+(not built|failing|not observable|untested)\b", re.I)
+# A Gaps card's caption is nothing but its parts, `·`-separated (`,` and `;` read the same); anything else in it
+# (a `999 deferred`) is not a kind the card may carry.
+GAP_SEPARATOR = re.compile(r"\s*[\u00b7;]\s*|,\s+")
+# The PDF renderer's cover cards (app/lib/report_pdf.py `_KPI_RE`): a `- **<number> <label>** <caption>` item.
+# A list moves to the cover only when every item is one, and only from the front matter and section 0.
+KPI_ITEM = re.compile(r"^\s*[-*]\s+\*\*(~?\d(?:[\d,.]*\d)?%?(?:\s*/\s*\d(?:[\d,.]*\d)?)?)\s+([^*]+?)\*\*\s*"
+                      r"(?:[\u00b7:\-\u2013\u2014]\s*)?(.*)$")
+LIST_ITEM = re.compile(r"^\s*[-*]\s+")
+SECTION_ZERO = re.compile(r"^##\s+0[.)]\s")
 # `X of N` on a card; a count may group its thousands (`1,532 of 2,222`).
 CARD_COUNT = re.compile(r"\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*(?:of|/)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\b")
 Z_TITLE = re.compile(r"^(?:appendix\s+)?Z(?:[.):]|\s|$)", re.I)
@@ -881,6 +897,58 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
     return problems, figure
 
 
+def cover_cards(lines: List[str]) -> List[Tuple[int, str]]:
+    """The KPI cards the PDF puts on the cover, as `(line number, item)` with a wrapped caption joined.
+
+    Mirrors the renderer: lists in the front matter and section 0 (up to the first other `## ` heading)
+    whose every item is a `- **<number> <label>** <caption>` card, an indented non-blank line continuing
+    the item above it. Any other bold-number line is body text, not a card.
+    """
+    front_end = next((k for k, line in enumerate(lines) if line.startswith("## ") and not SECTION_ZERO.match(line)),
+                     len(lines))
+    cards = []  # type: List[Tuple[int, str]]
+    i = 0
+    while i < front_end:
+        if not LIST_ITEM.match(lines[i]) or (i and LIST_ITEM.match(lines[i - 1])):
+            i += 1
+            continue
+        j, entries = i, []  # type: int, List[List]
+        while j < front_end:
+            if LIST_ITEM.match(lines[j]):
+                entries.append([j + 1, lines[j].rstrip()])
+            elif lines[j][:1] in (" ", "\t") and lines[j].strip():
+                entries[-1][1] += " " + lines[j].strip()
+            else:
+                break
+            j += 1
+        if all(KPI_ITEM.match(text) for _, text in entries):
+            cards += [(no, text) for no, text in entries]
+        i = j
+    return cards
+
+
+def cards_of_kind(name: str, lines: List[str], pattern, kind: str, plural: str) -> Tuple[List[str], List]:
+    """The one cover card `pattern` matches, as `[(line number, match)]`, and the problems when it isn't one.
+
+    A matching line the PDF doesn't put on the cover (after the front matter, or in a list that isn't all
+    cards) is reported too: it would read as a card in the markdown and as body text in the PDF.
+    """
+    problems = []  # type: List[str]
+    cover = [(no, pattern.match(text)) for no, text in cover_cards(lines)]
+    found = [(no, m) for no, m in cover if m]
+    on_cover = {no for no, _ in found}
+    for no, line in enumerate(lines, 1):
+        if pattern.match(line) and no not in on_cover:
+            problems.append("{}:{}: this {} is not on the cover: the PDF renders only the bold-number lists before "
+                            "the first section after section 0 as cards; move it there".format(name, no, kind))
+    if not found:
+        problems.append("{}: the report has no {} on the cover".format(name, kind))
+    elif len(found) > 1:
+        problems.append("{}: the report has {} {} on the cover (lines {}); keep one".format(
+            name, len(found), plural, ", ".join(str(no) for no, _ in found)))
+    return problems, found
+
+
 def card_number(text: str) -> int:
     """A card's count as a number: `2,222` is 2222."""
     return int(text.replace(",", ""))
@@ -888,18 +956,19 @@ def card_number(text: str) -> int:
 
 def reqs_card(name: str, lines: List[str], figure: Tuple[int, int]) -> List[str]:
     """The page-1 `**P% REQs implemented and tested** X of N` card shows the requirements figure, when there is one."""
-    problems = []  # type: List[str]
     done, total = figure
     exact = 100.0 * done / total if total else 0.0
-    for no, line in enumerate(lines, 1):
-        m = REQS_CARD.match(line)
-        if not m:
-            continue
+    problems, found = cards_of_kind(name, lines, REQS_CARD, "`{}` card".format(REQS_LABEL),
+                                    "`{}` cards".format(REQS_LABEL))
+    for no, m in found:
         if not m.group(2):
             problems.append("{}:{}: the requirements card is labelled `REQs implemented`; it shows implemented AND "
                             "tested over every expected spec id, so label it `{}`".format(name, no, REQS_LABEL))
         shown = float(m.group(1))
         count = CARD_COUNT.search(visible(m.group(3)))
+        if not count:
+            problems.append("{}:{}: the {} card gives no `X of N` count; show `{} of {} expected spec ids`".format(
+                name, no, REQS_LABEL, done, total))
         # The card may round down (66% for 66.25%), never up: 95% for 189 of 199 would show a gate pass.
         if (count and (card_number(count.group(1)), card_number(count.group(2))) != figure) or \
                 not 0 <= exact - shown < 1:
@@ -947,15 +1016,23 @@ def gap_kinds(headers: Dict[int, List[str]], listed: Dict[str, Row], ticked: Dic
 
 def gaps_card(name: str, lines: List[str], figure: Tuple[int, int], kinds: Dict[str, int]) -> List[str]:
     """The page-1 `**G Open**` card shows N - X, split into the kinds `gap_kinds` counts, when there is one."""
-    problems = []  # type: List[str]
     done, total = figure
-    for no, line in enumerate(lines, 1):
-        m = GAPS_CARD.match(line)
-        if not m:
-            continue
+    problems, found = cards_of_kind(name, lines, GAPS_CARD, "Gaps card (`**G Open**`)", "Gaps cards")
+    for no, m in found:
         shown = dict.fromkeys(GAP_KINDS, 0)
-        for count, kind in GAP_PART.findall(visible(m.group(2))):
-            shown[kind.lower()] += card_number(count)
+        named = set()  # type: Set[str]
+        caption = re.sub(r"^[\u00b7:\-\u2013\u2014]\s*", "", visible(m.group(2))).strip().rstrip(".")
+        for part in (p for p in GAP_SEPARATOR.split(caption) if p.strip()):
+            match = GAP_PART.fullmatch(part.strip())
+            if not match:
+                problems.append("{}:{}: the Gaps card's caption carries {!r}, which isn't one of its parts; list only "
+                                "`N not built · N failing · N not observable · N untested`".format(name, no, part.strip()))
+                continue
+            kind = match.group(2).lower()
+            if kind in named:
+                problems.append("{}:{}: the Gaps card names {} twice".format(name, no, kind))
+            named.add(kind)
+            shown[kind] += card_number(match.group(1))
         said = ", ".join("{} {}".format(shown[k], k) for k in GAP_KINDS if shown[k])
         if card_number(m.group(1)) != total - done:
             problems.append("{}:{}: the Gaps card says {} open, but appendix Z's spec-id rows leave {} of {} not "
