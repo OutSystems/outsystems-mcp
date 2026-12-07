@@ -6,11 +6,14 @@ Beta Features can change or be discontinued; terms: https://www.outsystems.com/l
 
 ## Install
 
-This plugin needs the `outsystems` plugin from the same marketplace, which carries the main OutSystems skill and connects your tenant's MCP server. Install that one first, then this one:
+This plugin needs the `outsystems` plugin, which carries the main OutSystems skill and sets up your tenant's MCP server. Install that one first, from this repository's marketplace or from the Claude plugin directory. Then add this one from this repository's marketplace, which the directory does not list:
 
 ```bash
+claude plugin marketplace add OutSystems/outsystems-mcp
 claude plugin install outsystems-design-to-app@outsystems
 ```
+
+Skip the first command when `claude plugin marketplace list` already shows `outsystems`.
 
 Until version 1.16.1 the skill shipped inside the `outsystems` plugin. Since 2.0.0 it is a plugin of its own, which keeps the `outsystems` plugin within the Claude plugin directory's size limit. Both plugins carry the same version; update this one with `claude plugin update outsystems-design-to-app@outsystems` after `claude plugin marketplace update outsystems`.
 
