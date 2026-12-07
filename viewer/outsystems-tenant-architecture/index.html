@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<!--
+  OutSystems Tenant Architecture viewer, for the outsystems-tenant-architecture
+  skill. The user picks the folder the skill's agent wrote (manifest.json and
+  the saved MCP tool results); build.js turns the files into the view's data
+  in this browser tab and render.js draws it. Nothing is uploaded: the
+  Content-Security-Policy below blocks every request a script could send
+  (connect-src 'none'). The only requests are this page's own files, the
+  graph library (vis-network 9.1.9, pinned by Subresource Integrity, unpkg
+  with a jsDelivr fallback) and the web fonts. No analytics.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <title>OutSystems Tenant Architecture</title>
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="style.css" id="view-css" />
+  <link rel="stylesheet" href="viewer.css" />
+  <script src="build.js" defer></script>
+  <script src="render.js" defer></script>
+  <script src="viewer.js" defer></script>
+</head>
+<body>
+  <main class="landing" id="landing">
+    <div class="landing-card">
+      <div class="mark">O</div>
+      <h1>Tenant Architecture</h1>
+      <p class="lead">
+        Shows the folder the <code>outsystems-tenant-architecture</code> skill
+        wrote: a graph of every asset in your OutSystems Developer Cloud tenant,
+        where each one is deployed, a 7-day Production traffic and error
+        overlay, and an AI governance view.
+      </p>
+      <div class="drop-zone" id="drop-zone">
+        <p><b>Drop the folder here</b>, or</p>
+        <button class="primary" id="pick-folder" type="button">Choose folder…</button>
+        <input type="file" id="folder-input" webkitdirectory multiple hidden />
+        <p class="hint">
+          The folder is <code>outsystems-skills/outsystems-tenant-architecture/&lt;tenant id&gt;</code>
+          inside the folder you worked in with your agent. The agent's last message names it.
+        </p>
+      </div>
+      <p class="privacy">
+        <b>Nothing is uploaded.</b> This page reads the files in this browser tab and sends them
+        nowhere. Your browser may still call this an upload: that is its standard wording for
+        letting a page read a folder.
+      </p>
+      <section class="status" id="status" hidden aria-live="polite"></section>
+    </div>
+  </main>
+  <input type="file" id="files-input" multiple hidden />
+
+  <div id="app-root" hidden>
+    <!-- Filled by render.js once a folder is open -->
+  </div>
+
+  <template id="tpl-app">
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">O</div>
+          <div>
+            <div class="brand-name">Tenant Architecture</div>
+            <div class="brand-sub">OutSystems Developer Cloud · Enterprise Context</div>
+          </div>
+        </div>
+        <div class="header-meta">
+          <div class="meta-item">
+            <span class="meta-label">Tenant</span>
+            <span class="meta-value pill" id="hdr-tenant">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Region</span>
+            <span class="meta-value" id="hdr-region">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Environments</span>
+            <span class="meta-value" id="hdr-envs">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Snapshot</span>
+            <span class="meta-value" id="hdr-snapshot">—</span>
+          </div>
+        </div>
+        <div class="header-actions" id="hdr-actions"></div>
+      </header>
+
+      <section class="stats" id="stats"></section>
+
+      <main>
+        <aside class="sidebar">
+          <div class="panel-title"><span>Enterprise Context</span></div>
+          <div class="ctx-block" id="ctx-block">
+            <div class="ctx-row"><span class="ctx-key">Tenant ID</span><span class="ctx-val" id="ctx-id" style="font-family:'JetBrains Mono',ui-monospace,monospace;font-size:10px;">—</span></div>
+            <div class="ctx-row"><span class="ctx-key">Hostname</span><span class="ctx-val" id="ctx-hostname" style="font-size:11px;">—</span></div>
+            <div class="ctx-row"><span class="ctx-key">Hosting</span><span class="ctx-val" id="ctx-hosting">—</span></div>
+            <div class="ctx-row"><span class="ctx-key">Region</span><span class="ctx-val" id="ctx-region">—</span></div>
+            <div class="ctx-row"><span class="ctx-key">Realm</span><span class="ctx-val" id="ctx-realm">—</span></div>
+            <div class="ctx-row"><span class="ctx-key">Environments</span><span class="ctx-val" id="ctx-envs">—</span></div>
+          </div>
+
+          <div class="panel-title"><span>Data As Of</span></div>
+          <div class="ctx-block">
+            <div class="ctx-row"><span class="ctx-key">Assets</span><span class="ctx-val" id="fresh-assets">—</span></div>
+            <div class="ctx-row"><span class="ctx-key">Deployments</span><span class="ctx-val" id="fresh-deploy">—</span></div>
+            <div class="ctx-row"><span class="ctx-key">Health window</span><span class="ctx-val" id="fresh-health">—</span></div>
+            <div class="ctx-row"><span class="ctx-key">AI governance</span><span class="ctx-val" id="fresh-ai">—</span></div>
+          </div>
+          <div class="panel-note warn" id="warn-note" hidden></div>
+          <div style="height:10px"></div>
+
+          <div class="panel-title">
+            <span>Filter by Asset Type</span>
+            <button id="filter-reset">RESET</button>
+          </div>
+          <input class="search" id="search" type="text" placeholder="Search assets…" />
+          <div class="filter-list" id="filter-list"></div>
+
+          <div class="panel-title"><span>Deployments</span></div>
+          <div class="filter-list" id="deploy-list"></div>
+          <div class="panel-note" id="deploy-note"></div>
+
+          <div class="panel-title"><span id="health-title">Health</span></div>
+          <div class="filter-list" id="health-list"></div>
+          <div class="panel-note" id="health-note"></div>
+
+          <div class="panel-title"><span>AI Governance</span></div>
+          <div class="filter-list" id="ai-list"></div>
+          <div class="panel-note" id="ai-note"></div>
+
+          <div class="panel-title"><span>Graph Legend</span></div>
+          <div>
+            <div class="legend-item"><span class="legend-dot" style="background:#fff"></span>Tenant root</div>
+            <div class="legend-item"><span class="legend-dot env"></span>Environment (edges to assets drawn for the selected environment only)</div>
+            <div class="legend-item"><span class="legend-dot hub"></span>Category hub</div>
+            <div class="legend-item"><span class="legend-dot" style="background:var(--c-web)"></span>Asset (colored by type)</div>
+            <div class="legend-item"><span class="legend-dot" style="background:transparent;border:1px dashed var(--c-env-test);box-shadow:none"></span>Dashed border: revision drift</div>
+          </div>
+        </aside>
+
+        <div class="graph-wrap">
+          <div class="view-toggle">
+            <button id="view-graph" class="is-on">Graph</button>
+            <button id="view-table">Table</button>
+            <button id="view-ai">AI governance</button>
+            <button id="view-summary">Summary</button>
+          </div>
+          <div class="banner" id="banner" hidden></div>
+          <div id="network"><div class="graph-loading" id="graph-loading">Loading graph library…</div></div>
+          <div class="table-view" id="table-view" hidden></div>
+          <div class="table-view ai-view" id="ai-view" hidden></div>
+          <div class="table-view summary-view" id="summary-view" hidden></div>
+          <div class="graph-overlay" id="overlay" role="region" aria-label="Details" aria-live="polite">
+            <button class="overlay-close" id="ov-close" title="Close">×</button>
+            <div id="ov-body"></div>
+          </div>
+          <div class="legend-floating" id="legend-floating">
+            <div><span class="legend-dot" style="background:#fff"></span>Tenant</div>
+            <div><span class="legend-dot env"></span>Env</div>
+            <div><span class="legend-dot hub"></span>Hub</div>
+            <div style="color:var(--os-text-dim);font-size:10px;">Scroll · Drag · Click for details</div>
+          </div>
+          <div class="graph-controls" id="graph-controls">
+            <button class="ctrl-btn" id="zoom-fit" title="Fit graph">⤢</button>
+            <button class="ctrl-btn" id="zoom-in" title="Zoom in">+</button>
+            <button class="ctrl-btn" id="zoom-out" title="Zoom out">−</button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </template>
+
+</body>
+</html>

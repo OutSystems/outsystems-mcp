@@ -47,6 +47,7 @@ Extraction needs your tenant enabled for it. On an enabled tenant it currently r
 |---|---|
 | `legacy-requirements-extraction` | extracting the specs of legacy source code through the `modernize_*` tools |
 | `outsystems-handover-docs` | the client Business Specification and Implementation Report pair |
+| `outsystems-report-diagrams` | the Implementation Report's seven core diagrams (landscape, ER, mapping, drill-down, site map, journeys, workflow states) drawn by one SVG kit |
 | `outsystems-test-evidence-pack` | a Playwright test evidence pack shipped beside the app |
 | `legacy-modernization-overview` | the Legacy Modernization overview page behind `/how-it-works` |
 
