@@ -215,7 +215,7 @@ def check_image_names(files: list[str], texts: dict[str, str], manifest: dict) -
     """An image named in backticks or a code block, or in a manifest field
     other than `icon`."""
     found = []
-    images = {pathlib.PurePosixPath(f).name for f in files if pathlib.PurePosixPath(f).suffix.lower() in IMAGE_SUFFIXES}
+    images = {p.name for f in files if (p := pathlib.PurePosixPath(f)).suffix.lower() in IMAGE_SUFFIXES}
     for name in sorted(images):
         for rel, text in texts.items():
             for m in list(FENCE.finditer(text)) + list(CODE_SPAN.finditer(text)):
@@ -598,10 +598,10 @@ def sensitive_options(manifest: dict) -> set[str]:
     return {k for k, v in options.items() if isinstance(v, dict) and v.get("sensitive") is True}
 
 
-def check_servers(root: pathlib.Path, manifest: dict) -> list[Finding]:
+def check_servers(servers: list[tuple[str, str, dict]], manifest: dict) -> list[Finding]:
     found = []
     sensitive = sensitive_options(manifest)
-    for rel, name, cfg in mcp_servers(root, manifest):
+    for rel, name, cfg in servers:
         oauth = cfg.get("oauth") if isinstance(cfg.get("oauth"), dict) else {}
         for field, value in (
             ("url", cfg.get("url")),
@@ -675,7 +675,8 @@ def check_plugin(root: pathlib.Path) -> list[Finding]:
                 break
 
     texts: dict[str, str] = {}
-    server_files = {".claude-plugin/plugin.json", ".mcp.json"} | {rel for rel, _, _ in mcp_servers(root, manifest)}
+    servers = mcp_servers(root, manifest)
+    server_files = {".claude-plugin/plugin.json", ".mcp.json"} | {rel for rel, _, _ in servers}
     for rel in files:
         if rel.startswith("hooks/") or rel.split("/")[-1] == "hooks.json":
             found.append(Finding(HOOK, rel, "hook file", 0, "a hook file; the directory accepts no hook"))
@@ -697,7 +698,7 @@ def check_plugin(root: pathlib.Path) -> list[Finding]:
     found.extend(check_image_names(files, texts, manifest))
     found.extend(check_readme(texts))
 
-    found.extend(check_servers(root, manifest))
+    found.extend(check_servers(servers, manifest))
     return found
 
 
