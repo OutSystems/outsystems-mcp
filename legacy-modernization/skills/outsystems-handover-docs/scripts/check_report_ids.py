@@ -93,7 +93,7 @@ intermediate Implementation Report (`implemented_and_tested_figure`), so the gat
 and the report can't disagree.
 
 The page-1 Gaps card, `**G Open** a not built · b failing · c not observable ·
-d untested`, is held to the same rows when the report has one: G is N - X, and
+d untested`, is held to the same rows: G is N - X, and
 its parts are the spec ids that don't pass, by kind (not built = Not built or
 Deferred; of the built rest, by the section-5 tested verdict: failing = FAIL or
 PARTIAL, or a Partial row; not observable; untested = NOT TESTED). A kind it
@@ -105,6 +105,10 @@ card, an indented line continuing the caption above it. A report with an appendi
 Z needs exactly one of each there; a card line anywhere else is flagged (the PDF
 shows it as body text). The Gaps caption is nothing but its `N <kind>` parts, each
 kind once, and the requirements card carries its `X of N` count.
+
+A section-5 row's status agrees with its Tested verdict, an Additions row's too:
+`Implemented, tested` takes PASS, `Implemented, not tested` takes PARTIAL, NOT
+TESTED or NOT OBSERVABLE.
 
 Exit 1 on any mismatch, or with one FAIL line when an input file can't be
 read. Standard library only, Python 3.8+.
@@ -147,6 +151,10 @@ SPEC_TOKEN = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:[-_.][A-Za-z0-9]+)+$")
 IMPLEMENTED = {"implemented, tested": "yes", "implemented, not tested": "yes", "changed": "yes",
                "partial": "partial", "deferred": "no", "not built": "no"}
 TESTED = {"pass": "yes", "partial": "partial", "fail": "no", "not tested": "no", "not observable": "n/a"}
+# The Tested verdicts each section-5 `Implemented, ...` status allows (reporter.md's status vocabulary): a tested
+# row passed, and a row that wasn't fully driven to a verdict didn't (a FAIL lands on Partial or lower).
+STATUS_VERDICTS = {"implemented, tested": ("pass",),
+                   "implemented, not tested": ("partial", "not tested", "not observable")}
 # Appendix Z's totals line: `Implemented: X of N. Tested: Y of M.`
 TOTALS = re.compile(r"\bImplemented:\s*([0-9]+) of ([0-9]+)\W+Tested:\s*([0-9]+) of ([0-9]+)", re.I)
 # The page-1 KPI card the requirements figure is shown on:
@@ -168,6 +176,8 @@ GAP_SEPARATOR = re.compile(r"\s*[\u00b7;]\s*|,\s+")
 KPI_ITEM = re.compile(r"^\s*[-*]\s+\*\*(~?\d(?:[\d,.]*\d)?%?(?:\s*/\s*\d(?:[\d,.]*\d)?)?)\s+([^*]+?)\*\*\s*"
                       r"(?:[\u00b7:\-\u2013\u2014]\s*)?(.*)$")
 LIST_ITEM = re.compile(r"^\s*[-*]\s+")
+# Any list item, `+` bullets included: a card behind one is still a card line in the markdown.
+ANY_ITEM = re.compile(r"^\s*[-*+]\s+")
 SECTION_ZERO = re.compile(r"^##\s+0[.)]\s")
 # `X of N` on a card; a count may group its thousands (`1,532 of 2,222`).
 CARD_COUNT = re.compile(r"\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*(?:of|/)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\b")
@@ -709,6 +719,9 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
                         where, token if rid == token else "{} (folded into {})".format(token, rid), seen[rid]))
                 seen.setdefault(rid, row.line_no)
                 spec_rows[section].setdefault(rid, row)
+        if section == "5":
+            # Additions aren't spec ids, so appendix Z never restates them; their own two halves still agree.
+            problems += status_pairing(name, headers, (row for row in rows if row.addition))
         missing = [rid for rid in expected if rid not in seen]
         if missing:
             shown = ", ".join(missing[:20]) + (" and {} more".format(len(missing) - 20) if len(missing) > 20 else "")
@@ -846,6 +859,7 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
         if rid not in listed and rid not in spec:
             problems.append("{}:{} (appendix Z): {} has no section-5 row; the checklist only restates section 5"
                             .format(name, ticked[rid].line_no, rid))
+    problems += status_pairing(name, headers, listed.values())
     counts = {"implemented": [0, 0], "tested": [0, 0]}  # type: Dict[str, List[int]]
     unreadable = set()  # type: Set[Tuple[int, str]]
     for rid, row in ticked.items():
@@ -897,6 +911,37 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
     return problems, figure
 
 
+def status_pairing(name: str, headers: Dict[int, List[str]], rows: Iterable[Row]) -> List[str]:
+    """A section-5 row's `Implemented, ...` status agrees with its Tested verdict, Additions rows included.
+
+    `Implemented, tested` takes PASS; `Implemented, not tested` takes PARTIAL, NOT TESTED or NOT OBSERVABLE.
+    Otherwise the row contradicts itself, and appendix Z, which restates both halves, would count it either way.
+    An addition isn't in appendix Z, but its Status and Tested columns are the same and must agree all the same.
+    """
+    problems = []  # type: List[str]
+    statuses = {term: term for term in STATUS_VERDICTS}
+    verdicts = {term: term for term in TESTED}
+    for row in rows:
+        rid = row.ids[0] if row.ids else row.first
+        header = headers.get(row.table, [])
+        status_index, tested_index = column(header, "status"), column(header, "tested")
+        if status_index is None or tested_index is None:
+            continue
+        status = leading_term(row.cell(status_index), statuses)
+        verdict = leading_term(row.cell(tested_index), verdicts)
+        if status is None or verdict is None or verdict in STATUS_VERDICTS[status]:
+            continue
+        if verdict == "pass":
+            fix = "a row driven to PASS is `Implemented, tested`"
+        elif verdict == "fail":
+            fix = "a FAIL lands on Partial or lower"
+        else:
+            fix = "only a PASS row is `Implemented, tested`; this one is `Implemented, not tested`"
+        problems.append("{}:{} (section 5): {} is `{}` but its Tested cell says {}; {}".format(
+            name, row.line_no, rid, row.cell(status_index), verdict.upper(), fix))
+    return problems
+
+
 def cover_cards(lines: List[str]) -> List[Tuple[int, str]]:
     """The KPI cards the PDF puts on the cover, as `(line number, item)` with a wrapped caption joined.
 
@@ -927,6 +972,23 @@ def cover_cards(lines: List[str]) -> List[Tuple[int, str]]:
     return cards
 
 
+def with_wrapped_lines(lines: List[str]) -> List[str]:
+    """Each line with the indented lines that continue it joined on, as `cover_cards` joins a wrapped caption.
+
+    So a card whose label wraps (`- **100% REQs implemented` / `  and tested** 5 of 5`) still reads as one.
+    """
+    out = []  # type: List[str]
+    for k, line in enumerate(lines):
+        text = line.rstrip()
+        for j in range(k + 1, len(lines)):
+            nxt = lines[j]
+            if nxt[:1] not in (" ", "\t") or not nxt.strip() or ANY_ITEM.match(nxt):
+                break
+            text += " " + nxt.strip()
+        out.append(text)
+    return out
+
+
 def cards_of_kind(name: str, lines: List[str], pattern, kind: str, plural: str) -> Tuple[List[str], List]:
     """The one cover card `pattern` matches, as `[(line number, match)]`, and the problems when it isn't one.
 
@@ -937,7 +999,7 @@ def cards_of_kind(name: str, lines: List[str], pattern, kind: str, plural: str) 
     cover = [(no, pattern.match(text)) for no, text in cover_cards(lines)]
     found = [(no, m) for no, m in cover if m]
     on_cover = {no for no, _ in found}
-    for no, line in enumerate(lines, 1):
+    for no, line in enumerate(with_wrapped_lines(lines), 1):
         if pattern.match(line) and no not in on_cover:
             problems.append("{}:{}: this {} is not on the cover: the PDF renders only the bold-number lists before "
                             "the first section after section 0 as cards; move it there".format(name, no, kind))

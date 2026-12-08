@@ -312,6 +312,58 @@ class CheckReportIdsTest(unittest.TestCase):
                    "- **2 Open** 1 failing ·\n  1 not observable\n")
         self.assertEqual(self.run_check(with_cards(wrapped)), [])
 
+    def test_a_wrapped_card_label_off_the_cover_is_flagged(self) -> None:
+        stray = "\n## A. Traceability\n\n- **100% REQs implemented\n  and tested** 5 of 5 expected spec ids\n"
+        self.assertFlags(GOOD.replace("\n## A. Traceability\n", stray, 1), "is not on the cover")
+
+    def test_wrapped_lines_are_joined_without_copying_the_rest_of_the_report(self) -> None:
+        class NoSlices(list):
+            def __getitem__(self, key):
+                if isinstance(key, slice):
+                    raise AssertionError("sliced the report: {!r}".format(key))
+                return super().__getitem__(key)
+
+        lines = NoSlices(["- **100% REQs implemented", "  and tested** 5 of 5", "", "  - next", "text", "\tcontinued"])
+        self.assertEqual(check_report_ids.with_wrapped_lines(lines),
+                         ["- **100% REQs implemented and tested** 5 of 5", "  and tested** 5 of 5", "",
+                          "  - next", "text continued", "\tcontinued"])
+
+    # Additions carry the same Status and Tested columns, so their two halves must agree too.
+    def test_an_addition_whose_status_and_tested_disagree_fails(self) -> None:
+        for row, needle in (("| ADD-01 | Dark mode | Implemented, tested | FAIL |",
+                             "ADD-01 is `Implemented, tested` but its Tested cell says FAIL"),
+                            ("| ADD-01 | Dark mode | Implemented, not tested | PASS |",
+                             "ADD-01 is `Implemented, not tested` but its Tested cell says PASS")):
+            with self.subTest(row=row):
+                self.assertFlags(GOOD.replace("| ADD-01 | Dark mode | Implemented, tested | PASS |", row), needle)
+
+    def test_an_addition_whose_status_and_tested_agree_passes(self) -> None:
+        report = GOOD.replace("| ADD-01 | Dark mode | Implemented, tested | PASS |",
+                              "| ADD-01 | Dark mode | Implemented, not tested | NOT TESTED: no theme switch driven |")
+        self.assertEqual(self.run_check(report), [])
+
+    # A section-5 `Implemented, ...` status says whether the row was driven to PASS, so it must agree with Tested.
+    def test_implemented_not_tested_with_a_pass_fails(self) -> None:
+        report = (GOOD.replace("| Implemented, not tested | PARTIAL | Approvals |",
+                               "| Implemented, not tested | PASS | Approvals |")
+                  .replace("| Yes | Partial |", "| Yes | Yes |").replace("Tested: 4 of 5", "Tested: 5 of 5")
+                  .replace("60%", "80%").replace("3 of 5", "4 of 5").replace("**2 Open** 1 failing · ", "**1 Open** "))
+        self.assertFlags(report, "REQ-002 is `Implemented, not tested` but its Tested cell says PASS")
+        path = self.dir / "report.md"
+        self.assertIsNone(check_report_ids.implemented_and_tested_figure(self.requirements, path)[0])
+
+    def test_implemented_tested_without_a_pass_fails(self) -> None:
+        for verdict, needle in (("PARTIAL", "only a PASS row is `Implemented, tested`"),
+                                ("FAIL", "a FAIL lands on Partial or lower")):
+            report = GOOD.replace("| Implemented, tested | PASS | NewOrder |",
+                                  "| Implemented, tested | {} | NewOrder |".format(verdict))
+            self.assertFlags(report, "REQ-001 is `Implemented, tested` but its Tested cell says " + verdict, needle)
+
+    def test_implemented_not_tested_with_a_fail_fails(self) -> None:
+        self.assertFlags(GOOD.replace("| Implemented, not tested | PARTIAL | Approvals |",
+                                      "| Implemented, not tested | FAIL | Approvals |"),
+                         "REQ-002 is `Implemented, not tested` but its Tested cell says FAIL")
+
     def test_a_card_count_may_group_its_thousands(self) -> None:
         card = ["- **68% REQs implemented and tested** 1,532 of 2,222 expected spec ids; 689 not observable"]
         self.assertEqual(check_report_ids.reqs_card("r.md", card, (1532, 2222)), [])
