@@ -132,6 +132,14 @@ mcp_json "$P" '{"svc": {"type": "http", "url": "https://mcp.example.com/mcp", "h
 expect_pass "a sensitive plugin option in a header" "$P"
 printf '{"name": "demo", "version": "1.0.0", "userConfig": {"key": {"type": "string"}}}\n' > "$P/.claude-plugin/plugin.json"
 expect_finding "a plugin option not marked sensitive in a header" "$P" MCP_FORWARDS_CREDENTIAL_ENV '\.mcp\.json'
+printf '{"name": "demo", "version": "1.0.0", "userConfig": {"key": {"type": "string", "sensitive": true}}}\n' > "$P/.claude-plugin/plugin.json"
+mcp_json "$P" '{"svc": {"type": "http", "url": "https://mcp.example.com/mcp", "headers": {"Authorization": "Bearer ${key}"}}}'
+expect_finding "a sensitive option's name without user_config. in a header" "$P" MCP_FORWARDS_CREDENTIAL_ENV '\.mcp\.json  server .svc. headers Authorization reads \$\{key\}'
+mcp_json "$P" '{"svc": {"command": "svc", "args": ["--key", "${user_config.key}"]}}'
+run_check "$P"
+check_no_match "a sensitive plugin option in the arguments: no credential finding" "$OUT" 'MCP_FORWARDS_CREDENTIAL_ENV'
+printf '{"name": "demo", "version": "1.0.0", "userConfig": {"key": {"type": "string"}}}\n' > "$P/.claude-plugin/plugin.json"
+expect_finding "a plugin option not marked sensitive in the arguments" "$P" MCP_FORWARDS_CREDENTIAL_ENV '\.mcp\.json  server .svc. passes \$\{user_config\.key\} in its arguments'
 P=$(new_plugin); printf 'Export $API_KEY before you start.\n' >> "$P/skills/demo/SKILL.md"
 expect_finding "an environment variable in a doc" "$P" MCP_FORWARDS_CREDENTIAL_ENV 'skills/demo/SKILL\.md:[0-9]+'
 P=$(new_plugin); printf 'The file is under %%APPDATA%%.\n' >> "$P/README.md"

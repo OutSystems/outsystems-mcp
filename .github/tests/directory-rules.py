@@ -600,7 +600,7 @@ def sensitive_options(manifest: dict) -> set[str]:
 
 def check_servers(servers: list[tuple[str, str, dict]], manifest: dict) -> list[Finding]:
     found = []
-    sensitive = sensitive_options(manifest)
+    sensitive = {f"user_config.{option}" for option in sensitive_options(manifest)}
     for rel, name, cfg in servers:
         oauth = cfg.get("oauth") if isinstance(cfg.get("oauth"), dict) else {}
         for field, value in (
@@ -626,8 +626,7 @@ def check_servers(servers: list[tuple[str, str, dict]], manifest: dict) -> list[
                 continue
             for key, value in values.items():
                 for ref in PLACEHOLDER.findall(str(value)):
-                    option = ref.removeprefix("user_config.")
-                    if ref.startswith("user_config.") and option in sensitive:
+                    if ref in sensitive:
                         continue
                     found.append(
                         Finding(
@@ -642,9 +641,7 @@ def check_servers(servers: list[tuple[str, str, dict]], manifest: dict) -> list[
         args = cfg.get("args")
         if isinstance(args, list):
             for ref in PLACEHOLDER.findall(" ".join(str(a) for a in args)):
-                if ref.startswith("user_config.") and ref.removeprefix("user_config.") in sensitive:
-                    continue
-                if ref in CLAUDE_CODE_VARIABLES:
+                if ref in sensitive or ref in CLAUDE_CODE_VARIABLES:
                     continue
                 found.append(
                     Finding(CREDENTIAL, rel, f"{name}.args", 0, f"server '{name}' passes ${{{ref}}} in its arguments")
