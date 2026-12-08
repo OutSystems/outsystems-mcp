@@ -79,15 +79,36 @@ no test id anywhere in the report is missing from the run or respelled
 (`TEST-07`).
 
 `--figure` also prints the report's requirements figure once every check
-passes: `REQS IMPLEMENTED X of N (P%)`, the spec ids (every id requirements.json
-and the Business Specs number) whose appendix-Z row answers Implemented Yes, over
-every spec id. Report-local `IN-nn` and `CAP-nn` rows count in appendix Z's
-totals line but not here. P is rounded DOWN to one decimal, so a figure below a
-threshold never prints as reaching it. It is the number the page-1
-`**P% REQs implemented** X of N` card shows (the check fails when that card says
-otherwise), and the one the workflow's validator gate reads from the intermediate
-Implementation Report (`implemented_figure`), so the gate and the report can't
-disagree.
+passes: `REQS IMPLEMENTED AND TESTED X of N (P%)`, the spec ids (every id
+requirements.json and the Business Specs number) whose appendix-Z row answers
+Implemented Yes AND Tested Yes (built, and its tested verdict is PASS), over every
+expected spec id. Everything else stays in N as not passing: NOT OBSERVABLE,
+FAIL, PARTIAL, NOT TESTED, Not built, Deferred. Report-local `IN-nn` and `CAP-nn`
+rows count in appendix Z's totals line but not here. P is rounded DOWN to one
+decimal, so a figure below a threshold never prints as reaching it. It is the
+number the page-1 `**P% REQs implemented and tested** X of N` card shows (the
+check fails when that card says otherwise, or still carries the old `REQs
+implemented` label), and the one the workflow's validator gate reads from the
+intermediate Implementation Report (`implemented_and_tested_figure`), so the gate
+and the report can't disagree.
+
+The page-1 Gaps card, `**G Open** a not built · b failing · c not observable ·
+d untested`, is held to the same rows: G is N - X, and
+its parts are the spec ids that don't pass, by kind (not built = Not built or
+Deferred; of the built rest, by the section-5 tested verdict: failing = FAIL or
+PARTIAL, or a Partial row; not observable; untested = NOT TESTED). A kind it
+leaves out counts as 0, so the parts always add up to G.
+
+Both cards are read where the PDF renders them: the cover, i.e. a list in the
+front matter or section 0 whose every item is a `- **<number> <label>** <caption>`
+card, an indented line continuing the caption above it. A report with an appendix
+Z needs exactly one of each there; a card line anywhere else is flagged (the PDF
+shows it as body text). The Gaps caption is nothing but its `N <kind>` parts, each
+kind once, and the requirements card carries its `X of N` count.
+
+A section-5 row's status agrees with its Tested verdict, an Additions row's too:
+`Implemented, tested` takes PASS, `Implemented, not tested` takes PARTIAL, NOT
+TESTED or NOT OBSERVABLE.
 
 Exit 1 on any mismatch, or with one FAIL line when an input file can't be
 read. Standard library only, Python 3.8+.
@@ -130,11 +151,36 @@ SPEC_TOKEN = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:[-_.][A-Za-z0-9]+)+$")
 IMPLEMENTED = {"implemented, tested": "yes", "implemented, not tested": "yes", "changed": "yes",
                "partial": "partial", "deferred": "no", "not built": "no"}
 TESTED = {"pass": "yes", "partial": "partial", "fail": "no", "not tested": "no", "not observable": "n/a"}
+# The Tested verdicts each section-5 `Implemented, ...` status allows (reporter.md's status vocabulary): a tested
+# row passed, and a row that wasn't fully driven to a verdict didn't (a FAIL lands on Partial or lower).
+STATUS_VERDICTS = {"implemented, tested": ("pass",),
+                   "implemented, not tested": ("partial", "not tested", "not observable")}
 # Appendix Z's totals line: `Implemented: X of N. Tested: Y of M.`
 TOTALS = re.compile(r"\bImplemented:\s*([0-9]+) of ([0-9]+)\W+Tested:\s*([0-9]+) of ([0-9]+)", re.I)
-# The page-1 KPI card the requirements figure is shown on: `- **66% REQs implemented** 53 of 80 ...`.
-REQS_CARD = re.compile(r"^\s*[-*+]\s+\*\*\s*~?([0-9]+(?:\.[0-9]+)?)\s*%\s*REQs implemented\s*\*\*(.*)$", re.I)
-CARD_COUNT = re.compile(r"\b([0-9]+)\s*(?:of|/)\s*([0-9]+)\b")
+# The page-1 KPI card the requirements figure is shown on:
+# `- **69% REQs implemented and tested** 1,532 of 2,222 expected spec ids ...`. The old label (`REQs implemented`,
+# which counted untested rows) is matched too, so a card still carrying it fails instead of going unchecked.
+REQS_CARD = re.compile(r"^\s*[-*+]\s+\*\*\s*~?([0-9]+(?:\.[0-9]+)?)\s*%\s*REQs implemented(\s+and\s+tested)?\s*\*\*(.*)$",
+                       re.I)
+REQS_LABEL = "REQs implemented and tested"
+# The page-1 Gaps card splits the shortfall from the requirements card, N - X, into its kinds:
+# `- **690 Open** 12 not built · 3 failing · 675 not observable · 2 untested`. A kind it leaves out is 0.
+GAPS_CARD = re.compile(r"^\s*[-*+]\s+\*\*\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s+Open\s*\*\*(.*)$", re.I)
+GAP_KINDS = ("not built", "failing", "not observable", "untested")
+GAP_PART = re.compile(r"\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s+(not built|failing|not observable|untested)\b", re.I)
+# A Gaps card's caption is nothing but its parts, `·`-separated (`,` and `;` read the same); anything else in it
+# (a `999 deferred`) is not a kind the card may carry.
+GAP_SEPARATOR = re.compile(r"\s*[\u00b7;]\s*|,\s+")
+# The PDF renderer's cover cards (app/lib/report_pdf.py `_KPI_RE`): a `- **<number> <label>** <caption>` item.
+# A list moves to the cover only when every item is one, and only from the front matter and section 0.
+KPI_ITEM = re.compile(r"^\s*[-*]\s+\*\*(~?\d(?:[\d,.]*\d)?%?(?:\s*/\s*\d(?:[\d,.]*\d)?)?)\s+([^*]+?)\*\*\s*"
+                      r"(?:[\u00b7:\-\u2013\u2014]\s*)?(.*)$")
+LIST_ITEM = re.compile(r"^\s*[-*]\s+")
+# Any list item, `+` bullets included: a card behind one is still a card line in the markdown.
+ANY_ITEM = re.compile(r"^\s*[-*+]\s+")
+SECTION_ZERO = re.compile(r"^##\s+0[.)]\s")
+# `X of N` on a card; a count may group its thousands (`1,532 of 2,222`).
+CARD_COUNT = re.compile(r"\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*(?:of|/)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\b")
 Z_TITLE = re.compile(r"^(?:appendix\s+)?Z(?:[.):]|\s|$)", re.I)
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -673,6 +719,9 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
                         where, token if rid == token else "{} (folded into {})".format(token, rid), seen[rid]))
                 seen.setdefault(rid, row.line_no)
                 spec_rows[section].setdefault(rid, row)
+        if section == "5":
+            # Additions aren't spec ids, so appendix Z never restates them; their own two halves still agree.
+            problems += status_pairing(name, headers, (row for row in rows if row.addition))
         missing = [rid for rid in expected if rid not in seen]
         if missing:
             shown = ", ".join(missing[:20]) + (" and {} more".format(len(missing) - 20) if len(missing) > 20 else "")
@@ -794,10 +843,11 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
               ticked: Dict[str, Row], spec: Set[str]) -> Tuple[List[str], Tuple[int, int]]:
     """Appendix Z closes the report, lists exactly the section-5 rows, and each answer and the totals agree.
 
-    Also returns the requirements figure: the spec ids whose row answers Implemented Yes, over every spec id.
+    Also returns the requirements figure: the spec ids whose row answers Implemented Yes and Tested Yes (built and
+    PASS), over every spec id. NOT OBSERVABLE (n/a), FAIL, PARTIAL, NOT TESTED and unbuilt rows stay in the count.
     """
     problems = []  # type: List[str]
-    spec_done = 0
+    passing = {}  # type: Dict[str, Set[str]]
     if not Z_TITLE.match(last_section(lines)):
         problems.append("{}: appendix Z (the requirements checklist) must be the report's last section".format(name))
     # Spec ids missing from either side are already reported; this catches IN-nn and CAP-nn rows.
@@ -809,6 +859,7 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
         if rid not in listed and rid not in spec:
             problems.append("{}:{} (appendix Z): {} has no section-5 row; the checklist only restates section 5"
                             .format(name, ticked[rid].line_no, rid))
+    problems += status_pairing(name, headers, listed.values())
     counts = {"implemented": [0, 0], "tested": [0, 0]}  # type: Dict[str, List[int]]
     unreadable = set()  # type: Set[Tuple[int, str]]
     for rid, row in ticked.items():
@@ -826,7 +877,8 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
                 problems.append("{}: {} {} is {!r}; answer {}".format(where, rid, answer_col, row.cell(index), allowed))
                 continue
             counts[answer_col][0] += answer == "yes"
-            spec_done += answer_col == "implemented" and answer == "yes" and rid in spec
+            if answer == "yes" and rid in spec:
+                passing.setdefault(rid, set()).add(answer_col)
             counts[answer_col][1] += answer != "n/a"
             if not source:
                 continue
@@ -845,8 +897,9 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
             elif want != answer:
                 problems.append("{}: {} {} says {} but its section-5 row says {}".format(
                     where, rid, answer_col, said, want.capitalize() if want != "n/a" else want))
-    figure = (spec_done, len(spec))
+    figure = (sum(1 for cols in passing.values() if cols == {"implemented", "tested"}), len(spec))
     problems += reqs_card(name, lines, figure)
+    problems += gaps_card(name, lines, figure, gap_kinds(headers, listed, ticked, spec, passing))
     totals = checklist_totals(lines)
     if totals is None:
         problems.append("{}: appendix Z has no `Implemented: X of N. Tested: Y of M.` totals line".format(name))
@@ -858,23 +911,201 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
     return problems, figure
 
 
-def reqs_card(name: str, lines: List[str], figure: Tuple[int, int]) -> List[str]:
-    """The page-1 `**P% REQs implemented** X of N` card shows the requirements figure, when the report has one."""
+def status_pairing(name: str, headers: Dict[int, List[str]], rows: Iterable[Row]) -> List[str]:
+    """A section-5 row's `Implemented, ...` status agrees with its Tested verdict, Additions rows included.
+
+    `Implemented, tested` takes PASS; `Implemented, not tested` takes PARTIAL, NOT TESTED or NOT OBSERVABLE.
+    Otherwise the row contradicts itself, and appendix Z, which restates both halves, would count it either way.
+    An addition isn't in appendix Z, but its Status and Tested columns are the same and must agree all the same.
+    """
     problems = []  # type: List[str]
+    statuses = {term: term for term in STATUS_VERDICTS}
+    verdicts = {term: term for term in TESTED}
+    for row in rows:
+        rid = row.ids[0] if row.ids else row.first
+        header = headers.get(row.table, [])
+        status_index, tested_index = column(header, "status"), column(header, "tested")
+        if status_index is None or tested_index is None:
+            continue
+        status = leading_term(row.cell(status_index), statuses)
+        verdict = leading_term(row.cell(tested_index), verdicts)
+        if status is None or verdict is None or verdict in STATUS_VERDICTS[status]:
+            continue
+        if verdict == "pass":
+            fix = "a row driven to PASS is `Implemented, tested`"
+        elif verdict == "fail":
+            fix = "a FAIL lands on Partial or lower"
+        else:
+            fix = "only a PASS row is `Implemented, tested`; this one is `Implemented, not tested`"
+        problems.append("{}:{} (section 5): {} is `{}` but its Tested cell says {}; {}".format(
+            name, row.line_no, rid, row.cell(status_index), verdict.upper(), fix))
+    return problems
+
+
+def cover_cards(lines: List[str]) -> List[Tuple[int, str]]:
+    """The KPI cards the PDF puts on the cover, as `(line number, item)` with a wrapped caption joined.
+
+    Mirrors the renderer: lists in the front matter and section 0 (up to the first other `## ` heading)
+    whose every item is a `- **<number> <label>** <caption>` card, an indented non-blank line continuing
+    the item above it. Any other bold-number line is body text, not a card.
+    """
+    front_end = next((k for k, line in enumerate(lines) if line.startswith("## ") and not SECTION_ZERO.match(line)),
+                     len(lines))
+    cards = []  # type: List[Tuple[int, str]]
+    i = 0
+    while i < front_end:
+        if not LIST_ITEM.match(lines[i]) or (i and LIST_ITEM.match(lines[i - 1])):
+            i += 1
+            continue
+        j, entries = i, []  # type: int, List[List]
+        while j < front_end:
+            if LIST_ITEM.match(lines[j]):
+                entries.append([j + 1, lines[j].rstrip()])
+            elif lines[j][:1] in (" ", "\t") and lines[j].strip():
+                entries[-1][1] += " " + lines[j].strip()
+            else:
+                break
+            j += 1
+        if all(KPI_ITEM.match(text) for _, text in entries):
+            cards += [(no, text) for no, text in entries]
+        i = j
+    return cards
+
+
+def with_wrapped_lines(lines: List[str]) -> List[str]:
+    """Each line with the indented lines that continue it joined on, as `cover_cards` joins a wrapped caption.
+
+    So a card whose label wraps (`- **100% REQs implemented` / `  and tested** 5 of 5`) still reads as one.
+    """
+    out = []  # type: List[str]
+    for k, line in enumerate(lines):
+        text = line.rstrip()
+        for j in range(k + 1, len(lines)):
+            nxt = lines[j]
+            if nxt[:1] not in (" ", "\t") or not nxt.strip() or ANY_ITEM.match(nxt):
+                break
+            text += " " + nxt.strip()
+        out.append(text)
+    return out
+
+
+def cards_of_kind(name: str, lines: List[str], pattern, kind: str, plural: str) -> Tuple[List[str], List]:
+    """The one cover card `pattern` matches, as `[(line number, match)]`, and the problems when it isn't one.
+
+    A matching line the PDF doesn't put on the cover (after the front matter, or in a list that isn't all
+    cards) is reported too: it would read as a card in the markdown and as body text in the PDF.
+    """
+    problems = []  # type: List[str]
+    cover = [(no, pattern.match(text)) for no, text in cover_cards(lines)]
+    found = [(no, m) for no, m in cover if m]
+    on_cover = {no for no, _ in found}
+    for no, line in enumerate(with_wrapped_lines(lines), 1):
+        if pattern.match(line) and no not in on_cover:
+            problems.append("{}:{}: this {} is not on the cover: the PDF renders only the bold-number lists before "
+                            "the first section after section 0 as cards; move it there".format(name, no, kind))
+    if not found:
+        problems.append("{}: the report has no {} on the cover".format(name, kind))
+    elif len(found) > 1:
+        problems.append("{}: the report has {} {} on the cover (lines {}); keep one".format(
+            name, len(found), plural, ", ".join(str(no) for no, _ in found)))
+    return problems, found
+
+
+def card_number(text: str) -> int:
+    """A card's count as a number: `2,222` is 2222."""
+    return int(text.replace(",", ""))
+
+
+def reqs_card(name: str, lines: List[str], figure: Tuple[int, int]) -> List[str]:
+    """The page-1 `**P% REQs implemented and tested** X of N` card shows the requirements figure, when there is one."""
     done, total = figure
     exact = 100.0 * done / total if total else 0.0
-    for no, line in enumerate(lines, 1):
-        m = REQS_CARD.match(line)
-        if not m:
-            continue
+    problems, found = cards_of_kind(name, lines, REQS_CARD, "`{}` card".format(REQS_LABEL),
+                                    "`{}` cards".format(REQS_LABEL))
+    for no, m in found:
+        if not m.group(2):
+            problems.append("{}:{}: the requirements card is labelled `REQs implemented`; it shows implemented AND "
+                            "tested over every expected spec id, so label it `{}`".format(name, no, REQS_LABEL))
         shown = float(m.group(1))
-        count = CARD_COUNT.search(visible(m.group(2)))
+        count = CARD_COUNT.search(visible(m.group(3)))
+        if not count:
+            problems.append("{}:{}: the {} card gives no `X of N` count; show `{} of {} expected spec ids`".format(
+                name, no, REQS_LABEL, done, total))
         # The card may round down (66% for 66.25%), never up: 95% for 189 of 199 would show a gate pass.
-        if (count and (int(count.group(1)), int(count.group(2))) != figure) or not 0 <= exact - shown < 1:
-            problems.append("{}:{}: the REQs implemented card says {}{}, but appendix Z's spec-id rows count {} of {} "
-                            "({:g}%)".format(name, no, m.group(1) + "%",
-                                             " ({} of {})".format(*count.groups()) if count else "",
-                                             done, total, figure_pct(done, total)))
+        if (count and (card_number(count.group(1)), card_number(count.group(2))) != figure) or \
+                not 0 <= exact - shown < 1:
+            problems.append("{}:{}: the {} card says {}{}, but appendix Z's spec-id rows count {} of {} implemented "
+                            "and tested ({:g}%)".format(name, no, REQS_LABEL, m.group(1) + "%",
+                                                        " ({} of {})".format(*count.groups()) if count else "",
+                                                        done, total, figure_pct(done, total)))
+    return problems
+
+
+def gap_kinds(headers: Dict[int, List[str]], listed: Dict[str, Row], ticked: Dict[str, Row], spec: Set[str],
+              passing: Dict[str, Set[str]]) -> Dict[str, int]:
+    """Each spec id that is not implemented and tested, by kind: the Gaps card's parts.
+
+    not built: Implemented No (Not built, Deferred). Of the built rest, by the section-5 tested verdict:
+    failing (FAIL or PARTIAL, or a Partial row whatever its verdict), not observable, untested (NOT TESTED).
+    Without a readable section-5 verdict, appendix Z's answer decides (n/a is not observable, No is untested).
+    """
+    kinds = dict.fromkeys(GAP_KINDS, 0)
+    verdicts = {term: term for term in TESTED}
+    for rid in spec:
+        row = ticked.get(rid)
+        if row is None or passing.get(rid) == {"implemented", "tested"}:
+            continue
+        index = column(headers.get(row.table, []), "implemented")
+        implemented = row.cell(index).lower() if index is not None else ""
+        if implemented == "no":
+            kinds["not built"] += 1
+            continue
+        source = listed.get(rid)
+        index = column(headers.get(source.table, []), "tested") if source else None
+        verdict = leading_term(source.cell(index), verdicts) if source and index is not None else None
+        if verdict is None:
+            index = column(headers.get(row.table, []), "tested")
+            answer = row.cell(index).lower() if index is not None else ""
+            verdict = {"n/a": "not observable", "partial": "partial", "no": "not tested"}.get(answer, "pass")
+        if implemented == "partial" or verdict in ("fail", "partial", "pass"):
+            kinds["failing"] += 1
+        elif verdict == "not observable":
+            kinds["not observable"] += 1
+        else:
+            kinds["untested"] += 1
+    return kinds
+
+
+def gaps_card(name: str, lines: List[str], figure: Tuple[int, int], kinds: Dict[str, int]) -> List[str]:
+    """The page-1 `**G Open**` card shows N - X, split into the kinds `gap_kinds` counts, when there is one."""
+    done, total = figure
+    problems, found = cards_of_kind(name, lines, GAPS_CARD, "Gaps card (`**G Open**`)", "Gaps cards")
+    for no, m in found:
+        shown = dict.fromkeys(GAP_KINDS, 0)
+        named = set()  # type: Set[str]
+        caption = re.sub(r"^[\u00b7:\-\u2013\u2014]\s*", "", visible(m.group(2))).strip().rstrip(".")
+        for part in (p for p in GAP_SEPARATOR.split(caption) if p.strip()):
+            match = GAP_PART.fullmatch(part.strip())
+            if not match:
+                problems.append("{}:{}: the Gaps card's caption carries {!r}, which isn't one of its parts; list only "
+                                "`N not built · N failing · N not observable · N untested`".format(name, no, part.strip()))
+                continue
+            kind = match.group(2).lower()
+            if kind in named:
+                problems.append("{}:{}: the Gaps card names {} twice".format(name, no, kind))
+            named.add(kind)
+            shown[kind] += card_number(match.group(1))
+        said = ", ".join("{} {}".format(shown[k], k) for k in GAP_KINDS if shown[k])
+        if card_number(m.group(1)) != total - done:
+            problems.append("{}:{}: the Gaps card says {} open, but appendix Z's spec-id rows leave {} of {} not "
+                            "implemented and tested".format(name, no, m.group(1), total - done, total))
+        if sum(shown.values()) != card_number(m.group(1)):
+            problems.append("{}:{}: the Gaps card's parts ({}) don't add up to its {} open".format(
+                name, no, said or "none", m.group(1)))
+        if shown != kinds:
+            problems.append("{}:{}: the Gaps card says {}, but the spec-id rows count {}".format(
+                name, no, said or "no parts", ", ".join("{} {}".format(kinds[k], k) for k in GAP_KINDS if kinds[k])
+                or "none"))
     return problems
 
 
@@ -894,14 +1125,16 @@ def checklist_totals(lines: List[str]) -> Optional[Tuple[int, int, int, int]]:
     return implemented, listed, tested, driven
 
 
-def implemented_figure(requirements: Path, report: Path, specs: Iterable[Path] = (),
-                       business_specs: Iterable[Path] = ()) -> Tuple[Optional[Tuple[int, int]], List[str]]:
+def implemented_and_tested_figure(requirements: Path, report: Path, specs: Iterable[Path] = (),
+                                  business_specs: Iterable[Path] = ()) -> Tuple[Optional[Tuple[int, int]], List[str]]:
     """The report's requirements figure `(X, N)`, and the FAIL lines.
 
     X counts the spec ids (requirements.json plus the ids `business_specs` number) whose
-    appendix-Z row answers Implemented Yes (Implemented, tested / Implemented, not tested /
-    Changed), and N is every spec id; report-local `IN-nn` / `CAP-nn` rows don't count. It is
-    the page-1 "REQs implemented" card and the number the workflow's validator gate reads
+    appendix-Z row answers Implemented Yes AND Tested Yes (built, and its tested verdict is
+    PASS), and N is every expected spec id: NOT OBSERVABLE, FAIL, PARTIAL, NOT TESTED, Not built
+    and Deferred rows stay in N as not passing. Report-local `IN-nn` / `CAP-nn` rows don't
+    count. It is the page-1 "REQs implemented and tested" card and the number the workflow's
+    validator gate reads
     from the intermediate Implementation Report. It is only returned for a report that passes
     `check`, which proves every spec id has exactly one appendix-Z row agreeing with section 5.
     A report that fails returns `(None, problems)`.
@@ -1033,7 +1266,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--matrix", type=Path,
                         help="the Test Evidence Pack's evidence/summary.json; section 5 must link and agree with it")
     parser.add_argument("--figure", action="store_true",
-                        help="also print the report's requirements figure: spec ids implemented, over every spec id")
+                        help="also print the report's requirements figure: spec ids implemented and tested (PASS), "
+                             "over every expected spec id")
     args = parser.parse_args(argv)
     problems, summary = check(args.requirements, args.report, args.spec, args.business_spec, args.matrix)
     for p in problems:
@@ -1044,9 +1278,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
     print("OK " + summary)
     if args.figure:
-        figure, _ = implemented_figure(args.requirements, args.report, args.spec, args.business_spec)
+        figure, _ = implemented_and_tested_figure(args.requirements, args.report, args.spec, args.business_spec)
         if figure is not None:
-            print("REQS IMPLEMENTED {} of {} ({:g}%)".format(figure[0], figure[1], figure_pct(*figure)))
+            print("REQS IMPLEMENTED AND TESTED {} of {} ({:g}%)".format(figure[0], figure[1], figure_pct(*figure)))
     return 0
 
 
