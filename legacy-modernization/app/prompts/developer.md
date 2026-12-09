@@ -833,7 +833,7 @@ which tool does which step.
 |---|---|---|
 | Detect by | `mentor_start` present | `mentor_start_session` present |
 | Create | `app_create` (clones the standard template) | a prompt asking Mentor for the new app: its type, exact name and **platform template** for a web app or agent (none for a library or workflow). The tool descriptions say where its key comes back |
-| Open | `mentor_start` on the app | open a session, then refer to the app in each prompt as the tool descriptions say; there is no separate load step. If the run's result doesn't list the app as touched, Mentor didn't act on it: say so before the next edit |
+| Open | `mentor_start` on the app | open a session, then refer to the app in each prompt as the tool descriptions say; there is no separate load step. If the run's result doesn't report a change to the app, Mentor didn't act on it: say so before the next edit |
 | Prompt | same call | `mentor_prompt`; reference only the app you are building, and name any other app the prompt refers to in the message text |
 | Poll | `mentor_get_run` | `mentor_get_run` |
 | Cancel | `mentor_cancel` | `mentor_cancel_prompt` |
