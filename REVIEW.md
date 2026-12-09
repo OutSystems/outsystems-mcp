@@ -8,7 +8,7 @@ to push. Recurring findings from this repository's own reviews, with the cases b
 (`.github/workflows/ai-review.yml`); they comment and block nothing, so a reviewer does not skip a check because they
 cover it.
 
-Severities: **MUST** names a harness, an input or a user that gets a wrong result; **SHOULD** is right today and
+Severities (a rule's own heading severity wins over these definitions): **MUST** names a harness, an input or a user that gets a wrong result; **SHOULD** is right today and
 wrong after a plausible change; **COULD** changes nothing a user or an agent can observe.
 
 The line below is read by review agents that support review scopes; nothing in this repository reads it. It turns on
@@ -33,8 +33,8 @@ Review scopes: agent-facing
 
 ### 1. Run the local suites against the current `main` (MUST when one fails)
 
-Run `.github/tests/run.sh` at the PR head, and `.github/tests/plugin-version-bump.sh origin/main HEAD` after fetching
-`main`. CI runs the bump check on each push to a pull request, but its result is for the base as of that run and nothing re-runs it when
+Run `.github/tests/run.sh` at the PR head, and `.github/tests/plugin-version-bump.sh "$(git merge-base origin/main HEAD)" HEAD` after
+fetching `main` (the merge base, so a branch that is behind `main` is not failed for `main`'s own bump; CI checks the merge commit the same way). CI runs the bump check on each push to a pull request, but its result is for the base as of that run and nothing re-runs it when
 `main` moves, so a version that was above `main` when the branch was cut can equal it by review time. Say in the review
 which suites ran and which could not.
 
@@ -81,8 +81,8 @@ edit to the pinned file that it would miss (`.claude/review-patterns/test-qualit
 ### 8. Frontmatter describes this plugin (SHOULD)
 
 A skill's `description` and `compatibility` describe what this repository's plugin does on the harnesses it supports,
-not the upstream project the content came from. The main skill docs and the Beta skills declare no MCP tools in
-`allowed-tools`, and nothing beyond `Read`, `Grep`, `Glob` and `LS`; only `legacy-modernization/` lists its MCP tools,
+not the upstream project the content came from. The Beta skills declare no `allowed-tools` at all; the main skill docs declare no MCP tools there and
+nothing beyond `Read`, `Grep`, `Glob` and `LS`; only `legacy-modernization/` lists its MCP tools,
 each in both forms `AGENTS.md` gives.
 
 ### 9. Public content (MUST)
