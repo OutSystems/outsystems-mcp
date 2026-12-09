@@ -48,25 +48,20 @@ as multiple `pages` in the design-options block (one entry per screen, each with
 its own `figma_url` node-id + `screenshot_url`). A single-screen paste omits
 `pages` and uses the top-level `screenshot_url`/`figma_url`.
 
-### Generate from scratch (no pasted URL) — design first
+### Generate from scratch (no pasted URL) — only when asked
 
-**No pasted design? Design first.** When the task is to build / implement an app
-and the user did NOT paste a design, generating the UI is your FIRST step — don't
-wait to be explicitly asked to design, and don't jump straight into building.
+**No design step unless the user asks for one** (the core guide's rule of that
+name). A build with no design given and none asked for has no design step: you
+are not called, and the app is built on the default OutSystems UI theme. When
+the user does ask:
 
-**How many options depends on the flow, and the default is ONE:**
-
-| Flow | Options | Pick |
+| Request | Options | Pick |
 |---|---|---|
-| A plain "build me an app" request | **ONE** | none — show it and keep going |
-| `/workflow-legacy-app`, `/extract-requirements` → migration | **~3** | **stop and wait for the user to pick** |
-| The user explicitly asks to choose / compare / see alternatives | ~3 | stop and wait |
+| The user asks for one design or a mockup | **ONE** | none — make it first, before any screen is built, and keep going |
+| The user asks for design options / to choose / compare / see alternatives | **~3** | **stop and wait for the user to pick** |
 
 Generate the option(s), emit the design-options block so they render on the
-Design canvas, and then follow the row above. Three options are the migration
-behaviour because there the design is a scored deliverable that the client
-reviews; on the light path they multiply the longest step in the flow for a
-request the user usually answers by naming a direction.
+Design canvas, and then follow the row above.
 
 **The user still never gets a look-and-feel imposed on them.** That was the whole
 point of the old blocking pick-pause, and it still holds — it is just paid for

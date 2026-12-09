@@ -165,11 +165,13 @@ someone else made. A run with nobody to ask stops at the first creation and says
 ## Steps — run in this order, keep these node ids
 
 1. **`agent`** — build the app from the specs (+ design pack when Figma is in scope) via
-   the Mentor flow. `Task` the real roles: `designer` → design-selection pause for the
-   user (no QA before the pick) → **mandatory pre-build design gate** on the **picked**
-   option (`reviewer` for spec/screen coverage and UX principles, *and* `tester` for
-   visual QA, looping fixes back to `designer`; code mockups go to them over
-   localhost, see "Code mockups over localhost") →
+   the Mentor flow. **No design step by default**: with no design given and none asked
+   for, build straight away on the default OutSystems UI theme, and build a supplied
+   design as given. Run `designer` → design-selection pause for the user (no QA before
+   the pick) → pre-build design gate on the **picked** option (`reviewer` for
+   spec/screen coverage and UX principles, *and* `tester` for visual QA, looping fixes
+   back to `designer`; code mockups go to them over localhost, see "Code mockups over
+   localhost") only when the user asked for design options. Then
    **`planner` (delegate; inline fallback)** → `developer` (**one at a time, never in parallel** —
    single tenant, one mentor session), then loop `reviewer`(app) → `tester`(app). This
    step owns all fixes: smoke it yourself before marking it done.
@@ -213,8 +215,10 @@ someone else made. A run with nobody to ask stops at the first creation and says
    source of truth; screenshots are evidence). In the code-mockup medium the chosen
    option's mockup files are the design artifact — derive the claims from them and score
    the built app against them the same way. You write `design-qa-report-rev-<rev>.md`
-   from its `ReviewReport`. No design artifact in scope at all (no Figma AND no mockups)
-   → `skipped` with the reason, and the design gate is skipped with it.
+   from its `ReviewReport`. No design in scope (the default: no Figma AND no mockups) →
+   it still runs, scoring each screen on the design-independent checks only (component
+   detail, app-wide consistency, data realism, MainFlow matrix, ER diagram) against the
+   default OutSystems UI theme.
 4. **`victory_lap`** — **always runs, pass or fail.** `Task` a fresh `tester` to re-drive
    the app screen by screen and re-check tenant state against the validator's checklist;
    you write `victory-lap-report-rev-<rev>.md` with what stands, what doesn't, and every
