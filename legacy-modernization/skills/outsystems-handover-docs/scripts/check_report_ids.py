@@ -107,8 +107,9 @@ shows it as body text). The Gaps caption is nothing but its `N <kind>` parts, ea
 kind once, and the requirements card carries its `X of N` count.
 
 A section-5 row's status agrees with its Tested verdict, an Additions row's too:
-`Implemented, tested` takes PASS, `Implemented, not tested` takes PARTIAL, NOT
-TESTED or NOT OBSERVABLE.
+`Implemented, tested` takes PASS; `Implemented, not tested` takes PARTIAL, NOT
+TESTED or NOT OBSERVABLE; `Changed` takes anything but FAIL; `Partial`, `Deferred`
+and `Not built` take anything but PASS.
 
 Exit 1 on any mismatch, or with one FAIL line when an input file can't be
 read. Standard library only, Python 3.8+.
@@ -945,7 +946,7 @@ def status_pairing(name: str, headers: Dict[int, List[str]], rows: Iterable[Row]
         elif verdict == "fail":
             fix = "a FAIL lands on Partial or lower"
         else:
-            fix = "only a PASS row is `Implemented, tested`; this one is `Implemented, not tested`"
+            fix = "only a PASS row is `Implemented, tested`; make this one `Implemented, not tested`"
         problems.append("{}:{} (section 5): {} is `{}` but its Tested cell says {}; {}".format(
             name, row.line_no, rid, row.cell(status_index), verdict.upper(), fix))
     return problems
