@@ -199,7 +199,8 @@ someone else made. A run with nobody to ask stops at the first creation and says
    the final report is this one, made final."* (see "Intermediate reports" in
    `app/prompts/reporter.md`). When the input has a `requirements.json`, run the
    handover-docs skill's `check_report_ids.py <requirements.json> <that report> --figure`
-   with the same `--business-spec` / `--spec` arguments the reporter guide gives it, until
+   (`<requirements.json>` is `pinned_requirements.json` when one is pinned, the same
+   inventory the Test Evidence Pack is built from; else the extraction's) with the same `--business-spec` / `--spec` arguments the reporter guide gives it, until
    it prints `OK`; its `REQS IMPLEMENTED AND TESTED X of N (P%)` line is the report's
    "REQs implemented and tested" card: the spec ids whose appendix-Z row answers
    Implemented Yes AND Tested Yes, over every expected spec id (NOT OBSERVABLE, FAIL,

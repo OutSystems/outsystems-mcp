@@ -1310,6 +1310,18 @@ class MatrixModeTest(unittest.TestCase):
     def test_a_linked_report_that_agrees_with_the_run_passes(self) -> None:
         self.assertEqual(self.run_check(linked(GOOD)), [])
 
+    # The pack and the report must be checked against one inventory. Only the positional file's ids need a
+    # matrix row, so with a pin (which adds the Business-Spec-only rules) the report check takes the pin too.
+    def test_with_a_pin_the_report_and_its_matrix_answer_to_the_pinned_inventory(self) -> None:
+        pinned = self.dir / "pinned_requirements.json"
+        rows = [{"id": i, "tier": "functional", "text": i} for i in SPEC_IDS]
+        rows.append({"id": "PMODEL-ORD100-0001", "tier": "business_spec_rule", "text": "Credit hold"})
+        pinned.write_text(json.dumps({"requirements": rows}), encoding="utf-8")
+        self.assertEqual(self.run_check(linked(GOOD)), [])  # the extraction alone misses the pinned rule
+        self.requirements = pinned
+        problems = self.run_check(linked(GOOD))
+        self.assertTrue(any("PMODEL-ORD100-0001" in p for p in problems), problems)
+
     def test_a_row_without_its_matrix_link_fails(self) -> None:
         self.assertFlags(self.run_check(GOOD), "BR-418 doesn't link its evidence")
 
@@ -1477,3 +1489,26 @@ class TestIdTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# Every place that runs the report checker on the extraction's requirements.json must say that, with a pin,
+# the positional file is pinned_requirements.json: the same frozen inventory the Test Evidence Pack is built from.
+INVOCATION = re.compile(r"check_report_ids\.py`? <requirements\.json>"
+                        r"|check_report_ids\.py`?[^.]*?\bon (?:the spec's )?`requirements\.json`")
+INVOKERS = ("commands/workflow-legacy-app.md", "agents/reporter.md", "app/prompts/reporter.md",
+            "skills/outsystems-handover-docs/OutSystems-Handover-Docs.md")
+
+
+class PinnedInventoryTest(unittest.TestCase):
+    def test_every_report_check_on_requirements_json_takes_the_pin_when_there_is_one(self) -> None:
+        root = _SCRIPT.parents[3]
+        found = 0
+        for name in INVOKERS:
+            text = (root / name).read_text(encoding="utf-8")
+            for chunk in re.split(r"\n\s*\n|\n(?=\d+\. \*\*)|\n(?=- )", text):
+                flat = " ".join(chunk.split())
+                for m in INVOCATION.finditer(flat):
+                    found += 1
+                    with self.subTest(file=name, at=m.group(0)):
+                        self.assertIn("pinned_requirements.json", flat)
+        self.assertGreaterEqual(found, 5)  # positive control: the matcher still finds the invocations
