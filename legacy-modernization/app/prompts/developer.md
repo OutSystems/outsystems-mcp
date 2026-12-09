@@ -191,8 +191,7 @@ When building a design into a working app:
 
 - **Know the stock patterns so you can recognise the redundant clone.** The
   project ships 26 ready-made screen patterns (dashboards, list-and-detail,
-  catalogs, forms, galleries, …) composed from OSUI blocks, and
-  `mentor_create_asset` can create an asset straight from a template. The block
+  catalogs, forms, galleries, …) composed from OSUI blocks. The block
   and pattern vocabulary is in the `outsystems-design-to-app` skill's
   `references/screen-guides/` and `references/outsystems-ui/patterns/`. Read it
   so that when a design
@@ -732,18 +731,16 @@ build / add to an OutSystems app, drive it on their tenant:
   which app to build into is ambiguous, flag it, and confirm the target
   before a destructive edit. Then run the mentor → publish → preview flow below.
 
-**Need a new app? Which tool creates it depends on the surface** (the table in
-"Building on the live tenant"). **Session-based — no `app_create`?** Create it with
-`mentor_create_asset`, pass `portfolioKey`, and **ALWAYS pass `templateAssetKey` for
-the matching platform template**: `Template Web App` for a `WebApplication`,
-`template_Agent` for an `Agent`. A `Library` or `Workflow` has no platform template —
-leave `templateAssetKey` out for those. Look the keys up on THIS tenant — never reuse an id
-from another tenant or a transcript. Without `templateAssetKey` a web app is cloned
-from the platform default and **can never be published**: its first `Publish` ends
-`publishStarted → publishFailed` with no `publicationKey` and no error. Don't retry the publish. Lookup,
-the per-type table and recovery: the **outsystems-app-build** playbook, "Creating a
-new app on the session-based surface". **Run-based — `app_create` present?** Use it as
-below — it clones the standard template itself.
+**Need a new app?** If the tenant has an app-creation tool (`app_create`), use it as
+below: it clones the standard template itself. Otherwise ask Mentor to create it, in a
+prompt that names the app's type, its exact name and **the platform template to start
+from**: `Template Web App` for a web app, the tenant's AI agent template
+(`template_Agent`) for an agent; a library or workflow has none. How a prompt refers
+to an app, and where the new app's key comes back, is in the Mentor tools' own
+descriptions: read them rather than assuming argument or field names, and keep the key
+for every later prompt, the publish included. A web app built without its platform
+template **can never be published**: its first publish fails with no publication key
+and no error. Don't retry the publish.
 
 `mentor_start` edits an *existing* app, so a new build needs a target app first.
 On the run-based surface **`mcp__outsystems__app_create`** mints a fresh app (or
@@ -775,9 +772,9 @@ run the mentor → publish → preview flow against the app it returns.
   rather than reflexively picking a new name.
 - The generated app records its template lineage (like ODC Studio's
   wizard) and carries the standard template's auth screen set — extend it, don't
-  reinvent it. When the tenant exposes neither `app_create` nor `mentor_create_asset`, ask
-  Mentor to create the app in a prompt, naming the kind and its standard template,
-  as the main `outsystems` skill says. Ask the user to create it in ODC Studio only
+  reinvent it. When the tenant has no `app_create`, ask Mentor to create the app in a
+  prompt, naming the kind and its platform template, as above and as the main
+  `outsystems` skill says. Ask the user to create it in ODC Studio only
   when Mentor can't.
 
 **Guardrails to bake into every mentor prompt (field-tested — these are Mentor's
@@ -835,9 +832,9 @@ which tool does which step.
 | | **Run-based** (steps 1-4 below) | **Session-based** |
 |---|---|---|
 | Detect by | `mentor_start` present | `mentor_start_session` present |
-| Create | `app_create` (clones the standard template) | `mentor_create_asset` — **always the matching platform template** for a web app or agent (none for a library or workflow), looked up on this tenant (playbook) |
-| Open | `mentor_start` on the app | `mentor_start_session` → for a new app, `mentor_create_asset` instead (Create row); for an existing one a `mentor_prompt` "Load the app <name>" referencing the app, polled to terminal, then check the load as playbook §1 says (*Which surface am I on?*) before the first edit, and stop and say why if it didn't load. Don't call `mentor_load_asset` while the server marks it deprecated; use it only when the server lists it with no deprecation note |
-| Prompt | same call | `mentor_prompt` (every prompt but the load check); reference only the app you are building, and name any other app the prompt refers to in the message text |
+| Create | `app_create` (clones the standard template) | a prompt asking Mentor for the new app: its type, exact name and **platform template** for a web app or agent (none for a library or workflow). The tool descriptions say where its key comes back |
+| Open | `mentor_start` on the app | open a session, then refer to the app in each prompt as the tool descriptions say; there is no separate load step. If the run's result doesn't list the app as touched, Mentor didn't act on it: say so before the next edit |
+| Prompt | same call | `mentor_prompt`; reference only the app you are building, and name any other app the prompt refers to in the message text |
 | Poll | `mentor_get_run` | `mentor_get_run` |
 | Cancel | `mentor_cancel` | `mentor_cancel_prompt` |
 | Publish | `publish_start` | a `mentor_prompt` whose message is `Publish`, referencing the app (`mentor_publish` is retired); poll `mentor_get_run` until its events carry the publish acceptance, then `publish_status` with the publication key it carries |
@@ -1282,8 +1279,8 @@ any other build keeps no log, since nothing reports it. The rule stands on its o
 and covers every run you start, not only the one re-read above. Right before the call
 that starts a run (`mentor_start`, or `mentor_prompt` on the session-based surface),
 read the clock with `date -u +%s`. Read it again at the first poll that shows a
-terminal status. (`mentor_start_session`, `mentor_create_asset` and `mentor_load_asset`
-start no run: they open the session and pick the app, so they get no line.) Then
+terminal status. (Opening a session starts no run, so it gets no line. A prompt that
+creates an app is a run like any other.) Then
 append one line to the build's Mentor log:
 `<run id> <seconds between the two readings>`. One line per run you started, whatever
 its final status. A `Publish` sent as a prompt is a run. `publish_start` and
