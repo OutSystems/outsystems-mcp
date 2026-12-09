@@ -20,14 +20,22 @@ COPIES = {
     "cursor": ROOT / "cursor" / "skills",
     "kiro": ROOT / "kiro" / "outsystems" / "skills",
 }
-BETA = sorted(p.name for p in COPIES["claude"].glob("outsystems-*") if p.is_dir())
+# design-to-app is the Claude plugin `outsystems-design-to-app`, outside claude/.
+CLAUDE_ROOTS = [COPIES["claude"], ROOT / "design-to-app" / "skills"]
+BETA = sorted(p.name for root in CLAUDE_ROOTS for p in root.glob("outsystems-*") if p.is_dir())
 TEXT_AND_IMAGES = {".md", ".txt", ".json", ".yaml", ".yml", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
 VIEWER_SKILLS = ["outsystems-app-architecture", "outsystems-dependency-impact", "outsystems-tenant-architecture"]
 VIEWER_BASE = "https://outsystems.github.io/outsystems-mcp/"
 
 
+def folder(copy, name):
+    if copy == "claude":
+        return next(root / name for root in CLAUDE_ROOTS if (root / name).is_dir())
+    return COPIES[copy] / name
+
+
 def skill_doc(name):
-    return (COPIES["claude"] / name / "SKILL.md").read_text(encoding="utf-8")
+    return (folder("claude", name) / "SKILL.md").read_text(encoding="utf-8")
 
 
 def test_the_six_beta_skills_are_found():
@@ -37,11 +45,12 @@ def test_the_six_beta_skills_are_found():
 @pytest.mark.parametrize("copy", sorted(COPIES))
 @pytest.mark.parametrize("name", BETA)
 def test_a_beta_skill_ships_only_text_and_images(copy, name):
-    files = [p for p in (COPIES[copy] / name).rglob("*") if p.is_file()]
+    base = folder(copy, name)
+    files = [p for p in base.rglob("*") if p.is_file()]
     assert files, f"{copy}/{name} is empty"
-    other = [str(p.relative_to(COPIES[copy])) for p in files if p.suffix.lower() not in TEXT_AND_IMAGES]
+    other = [str(p.relative_to(base.parent)) for p in files if p.suffix.lower() not in TEXT_AND_IMAGES]
     assert not other, f"files the plugin directory refuses: {other}"
-    shebang = [str(p.relative_to(COPIES[copy])) for p in files if p.read_bytes()[:2] == b"#!"]
+    shebang = [str(p.relative_to(base.parent)) for p in files if p.read_bytes()[:2] == b"#!"]
     assert not shebang, f"files that start with #!: {shebang}"
 
 

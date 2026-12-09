@@ -6,9 +6,10 @@
 # never get the change.
 #
 # Each plugin has its own content and its own version:
-# - `outsystems`: every path under `claude/`, `cursor/` and
-#   `kiro/outsystems/`, the folders its three versioned copies install
-#   from, versioned in `claude/.claude-plugin/plugin.json`. The Copilot
+# - `outsystems`: every path under `claude/`, `cursor/`,
+#   `kiro/outsystems/` and `design-to-app/`, the folders its versioned
+#   copies and the `outsystems-design-to-app` Claude plugin, which shares
+#   its version, install from, versioned in `claude/.claude-plugin/plugin.json`. The Copilot
 #   recipes, the root SKILL.md and `kiro/agents/` reach users as copied
 #   files, not through a plugin update, so a change to them needs no bump.
 # - `legacy-modernization`: every path under `legacy-modernization/`,
@@ -24,7 +25,7 @@ export LC_ALL=C
 
 # One line per plugin: its version source, then the folders it ships from.
 PLUGINS=(
-  "claude/.claude-plugin/plugin.json claude cursor kiro/outsystems"
+  "claude/.claude-plugin/plugin.json claude cursor kiro/outsystems design-to-app"
   "legacy-modernization/.claude-plugin/plugin.json legacy-modernization"
 )
 

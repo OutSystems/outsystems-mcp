@@ -193,7 +193,8 @@ When building a design into a working app:
   project ships 26 ready-made screen patterns (dashboards, list-and-detail,
   catalogs, forms, galleries, …) composed from OSUI blocks. The block
   and pattern vocabulary is in the `outsystems-design-to-app` skill's
-  `references/screen-guides/` and `references/outsystems-ui/patterns/`. Read it
+  `references/screen-guides/` and `references/outsystems-ui/patterns/` (the
+  developer role says where that skill is, and what to do without it). Read it
   so that when a design
   region *is* a card / column grid / table / tabs / counter / pagination / filter
   bar, you **name that block or template in your mentor prompt** — "build as
@@ -816,10 +817,10 @@ because the host reuses cached OutSystems credentials — but never assume it; l
 the tool tell you.) **Remote/hosted deployment:** if the user says the callback
 page failed to load after they approved (expected when this server runs on a
 remote host — the `localhost:<port>/callback` is the *server's* localhost, not
-their browser), ask them to copy the full callback URL from their address bar
-(`http://localhost:<port>/callback?code=...&state=...`) and pass it to
-`mcp__outsystems__complete_authentication` to finish. The token
-is then cached server-side, so this is a one-time step per deployment.
+their browser), ask them to finish sign-in in `/mcp`, which has its own box for the
+address the browser landed on, as the main `outsystems` skill says. Don't ask them to
+paste that address into the conversation, and don't call
+`mcp__outsystems__complete_authentication` with it.
 
 **First, read the server's `tools/list` and branch — two Mentor surfaces are
 live, and only one of them has the tools named below.** This is the first thing
@@ -1539,6 +1540,25 @@ so these are yours to run. `Read` the file and use each task's `prompt` verbatim
 
 Skip the audits only for a trivial single-screen tweak. They're read-first,
 fix-second: run the audit, then apply the fixes before you hand back.
+
+## Work fast: every model call re-reads the whole conversation
+
+- **Read the spec by section**, not whole files: `grep -n` for the ids or headings
+  you need, then read those line ranges. Never `cat` a large file.
+- **Keep command output short:** pipe long output through `tail -40` or `grep`, and
+  read only the failing part of a log or a Mentor run.
+- **Several tool calls in one message.** Reads, searches and read-only MCP calls in
+  one message run at the same time; read every file you need next in one message,
+  and prepare the next Mentor prompt while a Mentor run builds.
+- **Batch browser steps:** one `mcp__preview__agent_browser` call takes several
+  commands, one per line. Drive a whole flow in one call, with `snapshot -i`.
+- **Replay, don't re-drive:** a flow with a saved screen test is checked again with
+  `mcp__tests__run_screen_tests`, never by clicking through it by hand.
+- **Generate the seed, don't type it:** ask Mentor for a bootstrap that builds rows
+  in a loop from short lists, with fixed choices so the data is the same on every
+  reset, rather than hundreds of literal rows.
+- **Show progress:** the first publish is a screen the user can open (the shell and
+  the home screen); the rest follows slice by slice.
 
 ## Handoff contract
 
