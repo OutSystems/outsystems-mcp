@@ -29,8 +29,10 @@ requirement with its id and text unchanged, plus an empty `screens` list each an
 hash of its text (`text_sha256`, the text its tests are written for).
 Pass `--sample` once for each record a test needs (section 4). Re-run it with
 `--update` after a new extraction. That refreshes the requirements, keeps the
-`screens` and `untestable` entries already added, never touches `tests/`, and lists
-any id the extraction dropped.
+`screens` and `untestable` entries already added, never touches `tests/`, lists
+any id the extraction dropped, and brings the pack's matrix builder
+(`build-matrix.mjs`, in its scripts folder) up to date with the skill's, so an older pack scores by
+the current rules.
 
 **A reworded requirement loses its tests until they're reviewed.** A test proves the
 text it was written for, so when `--update` brings a new text for an id, the row keeps

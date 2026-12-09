@@ -193,6 +193,18 @@ class ScaffoldTest(Base):
         self.assertEqual(self.pack_spec()["requirements"][0]["text_sha256"],
                          hashlib.sha256(b"Require manager approval.").hexdigest())
 
+    # A pack made before a builder change keeps the old builder unless --update refreshes it, and the old one
+    # doesn't know a reworded requirement's tests no longer count for it.
+    def test_update_refreshes_the_packs_matrix_builder(self):
+        self.scaffold()
+        fresh = (self.pack / "scripts/build-matrix.mjs").read_text(encoding="utf-8")
+        self.assertIn("https://tenant.example/OrderDesk", fresh)
+        (self.pack / "scripts/build-matrix.mjs").write_text("// an older builder\n", encoding="utf-8")
+        code, out = quiet(scaffold_pack.main, [str(self.extraction), str(self.pack), "--update"])
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.pack / "scripts/build-matrix.mjs").read_text(encoding="utf-8"), fresh)
+        self.assertIn("scripts/build-matrix.mjs", out)
+
     def test_reviewed_names_only_ids_the_pack_has(self):
         self.scaffold()
         code, out = self.scaffold("--update", "--reviewed", "REQ-404")
@@ -657,6 +669,22 @@ class MatrixTest(Base):
         data = self.pack_spec()
         data["requirements"][0]["text"] = "Require manager approval."  # text_sha256 still the old text's
         (self.pack / "requirements/requirements.json").write_text(json.dumps(data), encoding="utf-8")
+        summary, _ = self.build([_result("enters", ["@TEST-001", "@REQ-001"], "expected", [{"status": "passed"}])])
+        verdicts = {r["id"]: r["verdict"] for r in summary["requirements"]}
+        self.assertEqual(verdicts["REQ-001"], "Not covered")
+
+    def test_an_updated_pack_shows_a_reworded_requirement_not_covered(self):
+        # The pack was made with a builder that predates text hashes; --update must bring the new one.
+        builder = self.pack / "scripts/build-matrix.mjs"
+        old = builder.read_text(encoding="utf-8").replace("  if (reworded(r)) return 'Not covered';\n", "")
+        self.assertNotEqual(old, builder.read_text(encoding="utf-8"))
+        builder.write_text(old, encoding="utf-8")
+        reworded = self.tmp / "reworded.json"
+        rows = [dict(r) for r in EXTRACTION["requirements"]]
+        rows[0]["text"] = "Require manager approval."
+        reworded.write_text(json.dumps({"requirements": rows}), encoding="utf-8")
+        code, out = quiet(scaffold_pack.main, [str(reworded), str(self.pack), "--update"])
+        self.assertEqual(code, 0, out)
         summary, _ = self.build([_result("enters", ["@TEST-001", "@REQ-001"], "expected", [{"status": "passed"}])])
         verdicts = {r["id"]: r["verdict"] for r in summary["requirements"]}
         self.assertEqual(verdicts["REQ-001"], "Not covered")

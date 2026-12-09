@@ -16,8 +16,10 @@ tests, which the tester writes from the flows it drives:
 Re-running it on an existing pack (`--update`) refreshes the requirements from a new
 extraction. It keeps the app's name, the `screens` and `untestable` the tester added
 and the `screens` map, and never touches `tests/`. Ids the new extraction dropped are
-listed. A requirement whose text changed keeps the old text's hash and is listed as
-reworded: its tests prove the old text, so check_pack.py fails and the matrix shows it
+listed. It also refreshes the pack's matrix builder (`scripts/build-matrix.mjs`) from the
+template, so a pack made before a builder change scores with the current rules; the
+base URL comes from the pack's `.env.example`. A requirement whose text changed keeps
+the old text's hash and is listed as reworded: its tests prove the old text, so check_pack.py fails and the matrix shows it
 Not covered until those tests are reviewed and the id is passed to `--reviewed`.
 
 Usage:
@@ -108,6 +110,22 @@ def merge(fresh: List[dict], existing: dict, reviewed: Iterable[str] = ()) -> Tu
         out.append(entry)
     dropped = [i for i in old if i not in {r["id"] for r in fresh}]
     return out, dropped, reworded
+
+
+# Files --update brings up to date from the template: they read requirements.json, so an old copy could
+# score it by old rules (an old matrix builder gives a reworded requirement its old test's Pass).
+REFRESHED = ("scripts/build-matrix.mjs",)
+
+
+def pack_base_url(pack: Path) -> str:
+    """The app URL a pack was made with, from its `.env.example` (`APP_BASE_URL=`); "" when it has none."""
+    try:
+        for line in (pack / ".env.example").read_text(encoding="utf-8").splitlines():
+            if line.startswith("APP_BASE_URL="):
+                return line.split("=", 1)[1].strip().rstrip("/")
+    except (OSError, UnicodeDecodeError):
+        pass
+    return ""
 
 
 def fill(text: str, values: Dict[str, str], suffix: str = "") -> str:
@@ -211,8 +229,22 @@ def main(argv: List[str] = None) -> int:
         screens = existing.get("screens", {})
         # The pack's name is set once, when it is created; an update never renames it.
         app_name = existing.get("app") or app_name
+        base = pack_base_url(out) or (args.base_url or "").rstrip("/")
+        if not base:
+            print("FAIL {} has no APP_BASE_URL in .env.example; pass --base-url to refresh its matrix builder".format(
+                out), file=sys.stderr)
+            return 1
+        refreshed = []
+        for rel in REFRESHED:
+            dest = out / rel
+            text = fill((TEMPLATE / rel).read_text(encoding="utf-8"), {"BASE_URL": base}, Path(rel).suffix)
+            if not dest.is_file() or dest.read_text(encoding="utf-8") != text:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                write_lf(dest, text)
+                refreshed.append(rel)
     else:
         rows, dropped, reworded = merge(fresh, {})
+        refreshed = []
         screens = {}
         base = args.base_url.rstrip("/")
         values = {
@@ -255,6 +287,8 @@ def main(argv: List[str] = None) -> int:
     write_lf(target, json.dumps(pack, indent=2, ensure_ascii=False) + "\n")
 
     print("{} {}: {} requirements".format("Updated" if args.update else "Created", out, len(rows)))
+    if refreshed:
+        print("  brought up to date from the template: " + ", ".join(refreshed))
     if dropped:
         print("  no longer in the extraction (their tests now show under Other checks): " + ", ".join(dropped))
     if reworded:
