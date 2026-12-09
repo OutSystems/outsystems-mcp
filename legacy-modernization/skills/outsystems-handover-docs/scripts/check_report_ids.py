@@ -151,10 +151,16 @@ SPEC_TOKEN = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:[-_.][A-Za-z0-9]+)+$")
 IMPLEMENTED = {"implemented, tested": "yes", "implemented, not tested": "yes", "changed": "yes",
                "partial": "partial", "deferred": "no", "not built": "no"}
 TESTED = {"pass": "yes", "partial": "partial", "fail": "no", "not tested": "no", "not observable": "n/a"}
-# The Tested verdicts each section-5 `Implemented, ...` status allows (reporter.md's status vocabulary): a tested
-# row passed, and a row that wasn't fully driven to a verdict didn't (a FAIL lands on Partial or lower).
+# The Tested verdicts each section-5 status allows (reporter.md's status vocabulary): a tested row passed, a row
+# that wasn't fully driven to a verdict didn't, a FAIL lands on Partial or lower, and only a built row (Implemented,
+# tested or Changed) can PASS.
+NOT_PASSED = ("partial", "not tested", "not observable")
 STATUS_VERDICTS = {"implemented, tested": ("pass",),
-                   "implemented, not tested": ("partial", "not tested", "not observable")}
+                   "implemented, not tested": NOT_PASSED,
+                   "changed": ("pass",) + NOT_PASSED,
+                   "partial": ("fail",) + NOT_PASSED,
+                   "deferred": ("fail",) + NOT_PASSED,
+                   "not built": ("fail",) + NOT_PASSED}
 # Appendix Z's totals line: `Implemented: X of N. Tested: Y of M.`
 TOTALS = re.compile(r"\bImplemented:\s*([0-9]+) of ([0-9]+)\W+Tested:\s*([0-9]+) of ([0-9]+)", re.I)
 # The page-1 KPI card the requirements figure is shown on:
@@ -912,9 +918,10 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
 
 
 def status_pairing(name: str, headers: Dict[int, List[str]], rows: Iterable[Row]) -> List[str]:
-    """A section-5 row's `Implemented, ...` status agrees with its Tested verdict, Additions rows included.
+    """A section-5 row's status agrees with its Tested verdict, Additions rows included.
 
-    `Implemented, tested` takes PASS; `Implemented, not tested` takes PARTIAL, NOT TESTED or NOT OBSERVABLE.
+    `Implemented, tested` takes PASS; `Implemented, not tested` takes PARTIAL, NOT TESTED or NOT OBSERVABLE;
+    `Changed` takes anything but FAIL; `Partial`, `Deferred` and `Not built` take anything but PASS.
     Otherwise the row contradicts itself, and appendix Z, which restates both halves, would count it either way.
     An addition isn't in appendix Z, but its Status and Tested columns are the same and must agree all the same.
     """
@@ -931,7 +938,9 @@ def status_pairing(name: str, headers: Dict[int, List[str]], rows: Iterable[Row]
         verdict = leading_term(row.cell(tested_index), verdicts)
         if status is None or verdict is None or verdict in STATUS_VERDICTS[status]:
             continue
-        if verdict == "pass":
+        if verdict == "pass" and status in ("partial", "deferred", "not built"):
+            fix = "only a built row (`Implemented, tested`, or `Changed`) can PASS"
+        elif verdict == "pass":
             fix = "a row driven to PASS is `Implemented, tested`"
         elif verdict == "fail":
             fix = "a FAIL lands on Partial or lower"

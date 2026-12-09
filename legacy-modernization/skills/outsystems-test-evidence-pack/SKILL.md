@@ -33,7 +33,10 @@ word: *"Legacy modernization is in limited availability and isn't enabled for yo
 
 1. **The ids are the extractor's, unchanged.** `scripts/scaffold_pack.py` copies
    every requirement from `requirements.json` into the pack with its id and text
-   as they are (`REQ-001`, `BR-418`, `RULE-012`). The Business Spec and the
+   as they are (`REQ-001`, `BR-418`, `RULE-012`). When a pinned requirements file
+   exists (`pinned_requirements.json`, the inventory the validator judged, Business
+   Spec rules included), scaffold from it and check against that same file,
+   never the extractor's. The Business Spec and the
    Implementation Report use the same ids, so there's no third requirement id
    family. Tag each test with the ids it proves: `{ tag: req('REQ-010') }`.
 2. **Every test has its own id, for as long as the test exists.** The first tag is
@@ -67,7 +70,8 @@ word: *"Legacy modernization is in limited availability and isn't enabled for yo
    `when` and `then` helpers. The evidence page and the report quote them.
 8. **Check before you hand over.** `npm run typecheck`, `npm run list`, then
    `python3 scripts/check_pack.py <pack> --requirements <extractor
-   requirements.json>`. It fails on a respelled or unknown id, a test with no
+   requirements.json>` (`pinned_requirements.json` when one is pinned, the file
+   the pack was scaffolded from). It fails on a respelled or unknown id, a test with no
    test id, a malformed one or one two tests share, a test with no
    Given/When/Then step, no `@ACCESS` test, or a `TODO(pack)` left in the README.
    Then `npm test` and `npm run handover`, which zips the pack with that run's

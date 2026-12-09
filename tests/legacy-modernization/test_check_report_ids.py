@@ -364,6 +364,29 @@ class CheckReportIdsTest(unittest.TestCase):
                                       "| Implemented, not tested | FAIL | Approvals |"),
                          "REQ-002 is `Implemented, not tested` but its Tested cell says FAIL")
 
+    # Every status takes only the verdicts reporter.md allows it: an unbuilt or Partial row never PASSes, and a
+    # Changed row is built, so a FAIL lands on Partial or lower instead.
+    def test_a_status_with_a_verdict_it_does_not_allow_fails(self) -> None:
+        for row, needle, fix in (
+                ("| Not built | PASS | NewOrder |", "REQ-001 is `Not built` but its Tested cell says PASS",
+                 "only a built row"),
+                ("| Deferred | PASS | NewOrder |", "REQ-001 is `Deferred` but its Tested cell says PASS",
+                 "only a built row"),
+                ("| Partial | PASS | NewOrder |", "REQ-001 is `Partial` but its Tested cell says PASS",
+                 "only a built row"),
+                ("| Changed | FAIL | NewOrder |", "REQ-001 is `Changed` but its Tested cell says FAIL",
+                 "a FAIL lands on Partial or lower")):
+            with self.subTest(row=row):
+                self.assertFlags(GOOD.replace("| Implemented, tested | PASS | NewOrder |", row), needle, fix)
+
+    def test_a_status_with_a_verdict_it_allows_is_not_flagged_for_pairing(self) -> None:
+        for row in ("| Not built | FAIL | NewOrder |", "| Deferred | NOT TESTED: out of scope | NewOrder |",
+                    "| Partial | FAIL | NewOrder |", "| Partial | PARTIAL: one half | NewOrder |",
+                    "| Changed | PARTIAL: one half | NewOrder |", "| Changed | NOT OBSERVABLE: batch | NewOrder |"):
+            with self.subTest(row=row):
+                problems = self.run_check(GOOD.replace("| Implemented, tested | PASS | NewOrder |", row))
+                self.assertFalse([p for p in problems if "but its Tested cell says" in p], problems)
+
     def test_a_card_count_may_group_its_thousands(self) -> None:
         card = ["- **68% REQs implemented and tested** 1,532 of 2,222 expected spec ids; 689 not observable"]
         self.assertEqual(check_report_ids.reqs_card("r.md", card, (1532, 2222)), [])

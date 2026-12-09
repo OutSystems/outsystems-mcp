@@ -220,8 +220,11 @@ someone else made. A run with nobody to ask stops at the first creation and says
    you write `victory-lap-report-rev-<rev>.md` with what stands, what doesn't, and every
    discrepancy.
 5. **`report`** — **always runs.** First write and run the **Test Evidence Pack**
-   yourself (Skill `outsystems-test-evidence-pack`): scaffold it from the extraction's
-   `requirements.json`, write one test per flow from the tester's `pack` entries (each
+   yourself (Skill `outsystems-test-evidence-pack`): scaffold it from
+   `pinned_requirements.json` when one is pinned (the inventory the validator judged,
+   Business Spec rules included; without a pin, the extraction's `requirements.json`)
+   and run `check_pack.py --requirements pinned_requirements.json` against that same
+   file, never the extractor's when a pin exists, write one test per flow from the tester's `pack` entries (each
    keeping the entry's `test_id` as its `testId(...)` tag, unless another pack test
    already has that id: that test keeps it, and the new one takes the next free id
    `check_pack.py` prints) plus

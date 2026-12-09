@@ -26,6 +26,12 @@ python3 <skill>/scripts/scaffold_pack.py <spec>/requirements.json <pack-dir> \
 
 This writes the template and `<pack>/requirements/requirements.json`: every extractor
 requirement with its id and text unchanged, plus an empty `screens` list each.
+
+**When a pinned requirements file exists, use it instead.** A pin
+(`pinned_requirements.json`) is the inventory the validator judged, Business Spec
+rules included, so pass it in place of `<spec>/requirements.json` here, to every
+`--update` and to `check_pack.py --requirements` (section 6), never the extractor's
+file when a pin exists. Without a pin, use the extraction's `requirements.json`.
 Pass `--sample` once for each record a test needs (section 4). Re-run it with
 `--update` after a new extraction. That refreshes the requirements, keeps the
 `screens` and `untestable` entries already added, never touches `tests/`, and lists
@@ -40,7 +46,7 @@ npm run setup      # downloads the pinned Chromium
 
 When the build already started the pack for its screen tests (section 9), don't
 scaffold a second one: run the same command with `--update` and the extraction's
-`requirements.json`, which keeps `tests/` as it is.
+`requirements.json` (or the pin, when one exists), which keeps `tests/` as it is.
 
 ## 2. Fill in where each requirement lives
 
@@ -207,7 +213,7 @@ them out of the `ACCESS` assertions and name them, with the reason, when you rep
 ```
 npm run typecheck
 npm run list                                   # writes evidence/tests.json
-python3 <skill>/scripts/check_pack.py . --requirements <spec>/requirements.json
+python3 <skill>/scripts/check_pack.py . --requirements <spec>/requirements.json   # the pin, when one exists
 npm test                                       # runs everything, then builds the matrix
 ```
 
