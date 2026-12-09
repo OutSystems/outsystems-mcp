@@ -76,7 +76,7 @@ pack's Node scripts, the viewers). Run them against crafted inputs; the shapes t
 ### 7. A pin test can fail (SHOULD)
 
 The `.github/tests/*.test.sh` pins and the pytest suites exist to fail on drift. For each check a PR adds, name the
-edit to the pinned file that it would miss (the same file lists the shapes seen).
+edit to the pinned file that it would miss (`.claude/review-patterns/test-quality/checks-that-cannot-fail.md` lists the shapes seen).
 
 ### 8. Frontmatter describes this plugin (SHOULD)
 
