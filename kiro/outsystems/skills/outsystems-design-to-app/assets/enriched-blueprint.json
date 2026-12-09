@@ -126,7 +126,8 @@
         "--page-bg": "#F4F5F7",
         "--console-muted": "#6B7885",
         "--console-divider": "#E3E6EA",
-        "--console-brand-bg": "#1A1A1A"
+        "--console-brand-bg": "#1A1A1A",
+        "--console-login-text": "#FFFFFF"
       },
       "classes": [
         {
@@ -156,7 +157,7 @@
         },
         {
           "name": "console-login-brand",
-          "rule": "background: var(--console-brand-bg); color: #FFFFFF; min-height: 100vh;"
+          "rule": "background: var(--console-brand-bg); color: var(--console-login-text); min-height: 100vh;"
         }
       ]
     }
