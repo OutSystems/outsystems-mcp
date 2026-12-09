@@ -163,6 +163,16 @@ P=$(new_plugin); printf 'Never share a secret. Open https://example.com to start
 expect_pass "a credential word and a URL in different sentences" "$P"
 P=$(new_plugin); printf 'The upload link is a short-lived\ncredential, see https://example.com for it.\n' >> "$P/skills/demo/SKILL.md"
 expect_finding "a credential sentence wrapped over two lines" "$P" MCP_FORWARDS_CREDENTIAL_ENV 'skills/demo/SKILL\.md:8  '
+P=$(new_plugin); printf '| 1 | Sign in; the MCP server keeps the session token |\n| 2 | Open the tenant URL in the browser |\n' >> "$P/skills/demo/SKILL.md"
+expect_pass "a credential word and a URL in different table rows" "$P"
+P=$(new_plugin); printf -- '- Sign in once; the server keeps your token\n- Then run `claude mcp list`\n' >> "$P/skills/demo/SKILL.md"
+expect_pass "a credential word and a command in different list items" "$P"
+P=$(new_plugin); printf '## Tokens\nRun `claude mcp list` to see the server.\n' >> "$P/skills/demo/SKILL.md"
+expect_pass "a credential word in a heading and a command on the next line" "$P"
+P=$(new_plugin); printf -- '- The upload link is a short-lived\n  credential, see https://example.com for it.\n' >> "$P/skills/demo/SKILL.md"
+expect_finding "a credential list item wrapped over two lines" "$P" MCP_FORWARDS_CREDENTIAL_ENV 'skills/demo/SKILL\.md:8  '
+P=$(new_plugin); printf 'Keep the token to yourself\r\n\r\nOpen https://example.com to start\r\n' >> "$P/skills/demo/SKILL.md"
+expect_pass "a credential word and a URL in paragraphs with CRLF line ends" "$P"
 P=$(new_plugin); printf 'Send `Authorization: Bearer $SVC_KEY` with each call.\n' >> "$P/skills/demo/SKILL.md"
 check_match "an Authorization header from a variable in a doc" "$(python3 "$CHECK" "$P" 2>&1)" '^FAIL  MCP_FORWARDS_CREDENTIAL_ENV  skills/demo/SKILL\.md:[0-9]+  Authorization: Bearer \$: builds'
 P=$(new_plugin); printf 'See [the guide](https://example.com/it%%E2%%80%%99s-here).\n' >> "$P/skills/demo/SKILL.md"
@@ -200,10 +210,24 @@ P=$(new_plugin); sed -i.bak 's/^allowed-tools: .*/allowed-tools:\n  - Read\n  - 
 expect_finding "allowed-tools as a YAML list" "$P" LOCAL_CODE_TOOL_GRANT 'skills/demo/SKILL\.md:4  allowed-tools grants Bash$'
 P=$(new_plugin); printf '{"name": "demo", "version": "1.0.0", "hooks": {"PreToolUse": []}}\n' > "$P/.claude-plugin/plugin.json"
 expect_finding "hooks declared in plugin.json" "$P" LOCAL_CODE_HOOK_COMMAND '\.claude-plugin/plugin\.json'
+P=$(new_plugin); printf -- '---\r\nname: demo\r\ndescription: Demo skill.\r\nallowed-tools: Bash, Write\r\n---\r\n\r\nSign in, then call the tool.\r\n' > "$P/skills/demo/SKILL.md"
+expect_finding "allowed-tools in a frontmatter with CRLF line ends" "$P" LOCAL_CODE_TOOL_GRANT 'skills/demo/SKILL\.md:4  allowed-tools grants Bash, Write$'
+P=$(new_plugin); printf -- '---\nname: demo\ndescription: Demo skill.\nhooks:\n  PreToolUse: []\n---\n\nSign in, then call the tool.\n' > "$P/skills/demo/SKILL.md"
+expect_finding "hooks in a skill's frontmatter" "$P" LOCAL_CODE_HOOK_COMMAND 'skills/demo/SKILL\.md:4  the frontmatter declares hooks$'
+P=$(new_plugin); mkdir -p "$P/agents"; printf -- '---\nname: helper\ndescription: Demo agent.\nhooks:\n  Stop: []\n---\n\nHelp.\n' > "$P/agents/helper.md"
+expect_finding "hooks in an agent's frontmatter" "$P" LOCAL_CODE_HOOK_COMMAND 'agents/helper\.md:4  the frontmatter declares hooks$'
+P=$(new_plugin); printf -- '---\nname: demo\ndescription: Demo skill.\nmetadata:\n  hooks: none\n---\n\nSign in, then call the tool.\n' > "$P/skills/demo/SKILL.md"
+expect_pass "a nested hooks key in a skill's frontmatter" "$P"
 P=$(new_plugin); ln -s README.md "$P/skills/demo/link.md"
 expect_finding "a symbolic link" "$P" LINK 'skills/demo/link\.md'
 P=$(new_plugin); printf 'The listing shows `icon.png`.\n' >> "$P/skills/demo/SKILL.md"
 expect_finding "an image named in backticks" "$P" IMAGE_NAMED 'skills/demo/SKILL\.md:[0-9]+'
+P=$(new_plugin); printf 'The site serves `favicon.png` and `icon.png.bak`.\n' >> "$P/skills/demo/SKILL.md"
+expect_pass "another file whose name ends in an image's name" "$P"
+P=$(new_plugin); printf '```\nThe listing shows icon.png.\n```\n' >> "$P/skills/demo/SKILL.md"
+expect_finding "an image named at the end of a sentence in a code block" "$P" IMAGE_NAMED 'skills/demo/SKILL\.md:[0-9]+'
+P=$(new_plugin); printf '{"name": "demo", "version": "1.0.0", "icon": "./.claude-plugin/icon.png", "homepage": "https://example.com/favicon.png"}\n' > "$P/.claude-plugin/plugin.json"
+expect_pass "a manifest field naming another file that ends in an image's name" "$P"
 P=$(new_plugin); printf '{"name": "demo", "version": "1.0.0", "icon": "./.claude-plugin/icon.png", "homepage": "https://example.com/icon.png"}\n' > "$P/.claude-plugin/plugin.json"
 expect_finding "an image named outside the icon key" "$P" IMAGE_NAMED '\.claude-plugin/plugin\.json'
 P=$(new_plugin); printf '# Demo\n\nToo short.\n' > "$P/README.md"

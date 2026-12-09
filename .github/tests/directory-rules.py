@@ -32,7 +32,8 @@ patterns approximate it: a pass here does not prove the directory will
 pass. Validating the branch in the directory's portal stays the final word.
 
 It also checks the rules AGENTS.md ("The Claude plugin folder") records from
-earlier refusals: no hook of any type (LOCAL_CODE_HOOK_COMMAND), no
+earlier refusals: no hook of any type, in a hook file, plugin.json or the
+frontmatter of a skill, command or agent (LOCAL_CODE_HOOK_COMMAND), no
 `headersHelper` (LOCAL_CODE_HEADERS_HELPER), no `allowed-tools` beyond Read,
 Grep, Glob and LS in a skill or command (LOCAL_CODE_TOOL_GRANT), no home-folder
 path and no credential word in a sentence with a URL or a command
@@ -201,12 +202,16 @@ URL_OR_COMMAND = re.compile(
     r"https?://|\bURL\b|`(?:claude|npx|npm|curl|wget|python3?|dotnet|docker|gh|git|security)\b[^`]*`"
 )
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
-PARAGRAPH = re.compile(r"[^\n]+(?:\n[^\n]+)*")
+# A table row, a heading or a list item starts a new paragraph; a table
+# row or a heading is a paragraph of its own.
+BLOCK_START = re.compile(r"[ \t]*(?:[|#]|[-*+][ \t]|\d+[.)][ \t])")
+ONE_LINE_BLOCK = re.compile(r"[ \t]*[|#]")
 GRANT_ALLOWED = {"Read", "Grep", "Glob", "LS"}
 # One tool in an allowed-tools value: a name with an optional (...) rule,
 # whose spaces and commas belong to the rule.
 TOOL_ENTRY = re.compile(r"[^\s,()\[\]]+(?:\([^)]*\))?")
-FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
+FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
+FRONTMATTER_HOOKS = re.compile(r"hooks[ \t]*:")
 FENCE = re.compile(r"^(```|~~~).*?^\1", re.DOTALL | re.MULTILINE)
 CODE_SPAN = re.compile(r"`[^`\n]+`")
 
@@ -217,15 +222,16 @@ def check_image_names(files: list[str], texts: dict[str, str], manifest: dict) -
     found = []
     images = {p.name for f in files if (p := pathlib.PurePosixPath(f)).suffix.lower() in IMAGE_SUFFIXES}
     for name in sorted(images):
+        named = re.compile(rf"(?<![\w.-]){re.escape(name)}(?![\w-]|\.\w)")
         for rel, text in texts.items():
             for m in list(FENCE.finditer(text)) + list(CODE_SPAN.finditer(text)):
-                if name in m.group(0):
+                if named.search(m.group(0)):
                     found.append(
                         Finding(IMAGE_NAMED, rel, name, line_of(text, m.start()), f"{name} named in code")
                     )
                     break
         rest = {k: v for k, v in manifest.items() if k != "icon"}
-        if name in json.dumps(rest):
+        if named.search(json.dumps(rest)):
             found.append(
                 Finding(IMAGE_NAMED, ".claude-plugin/plugin.json", name, 0, f"{name} named outside the icon key")
             )
@@ -456,6 +462,31 @@ def line_of(text: str, index: int) -> int:
     return text.count("\n", 0, index) + 1
 
 
+def paragraphs(text: str) -> list[tuple[int, int]]:
+    """The start and end offsets of each run of lines that are not blank,
+    broken where a table row, a heading or a list item starts, and after a
+    table row or a heading, so that a sentence is never read across them."""
+    spans: list[tuple[int, int]] = []
+    start: int | None = None
+    end = offset = 0
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        blank = not body.strip()
+        if start is not None and (blank or BLOCK_START.match(body)):
+            spans.append((start, end))
+            start = None
+        if not blank:
+            start = offset if start is None else start
+            end = offset + len(body)
+            if ONE_LINE_BLOCK.match(body):
+                spans.append((start, end))
+                start = None
+        offset += len(line)
+    if start is not None:
+        spans.append((start, end))
+    return spans
+
+
 def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
     """Line findings for one text file. The credential patterns are skipped
     for the plugin's own MCP server configuration, which check_servers reads
@@ -463,6 +494,7 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
     found = []
     is_doc = rel.endswith((".md", ".markdown"))
     in_skill_or_command = rel.startswith(("skills/", "commands/"))
+    in_component = rel.startswith(("skills/", "commands/", "agents/"))
     for m in REGISTRY_LINE.finditer(text):
         found.append(
             Finding(FILE_TYPE, rel, "registry line", line_of(text, m.start()), "a line that changes a package registry")
@@ -472,11 +504,14 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
             found.append(
                 Finding(FILE_TYPE, rel, m.group(0), line_of(text, m.start()), f"{m.group(0)} attaches a dot file")
             )
-    if is_doc and in_skill_or_command and (front := FRONTMATTER.match(text)):
-        fm_lines = front.group(1).split("\n")
+    if is_doc and in_component and (front := FRONTMATTER.match(text)):
+        fm_lines = front.group(1).splitlines()
         for index, fm_line in enumerate(fm_lines):
+            # The frontmatter starts after the opening --- line.
+            if FRONTMATTER_HOOKS.match(fm_line):
+                found.append(Finding(HOOK, rel, "frontmatter hooks", index + 2, "the frontmatter declares hooks"))
             name, _, value = fm_line.partition(":")
-            if name.strip() != "allowed-tools":
+            if not in_skill_or_command or name.strip() != "allowed-tools":
                 continue
             # A YAML list puts one tool per following "- " line.
             values = [value]
@@ -487,7 +522,6 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
             tools = {t for v in values for t in TOOL_ENTRY.findall(v.replace('"', "").replace("'", ""))}
             extra = sorted(t for t in tools if t.split("(")[0] not in GRANT_ALLOWED)
             if extra:
-                # The frontmatter starts after the opening --- line.
                 found.append(
                     Finding(TOOL_GRANT, rel, "allowed-tools", index + 2, f"allowed-tools grants {', '.join(extra)}")
                 )
@@ -518,9 +552,9 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
         )
     # A paragraph is joined before it is split into sentences, so that a
     # sentence wrapped over two lines is read whole.
-    for para in PARAGRAPH.finditer(text):
-        offset = para.start()
-        for sentence in SENTENCE_END.split(para.group(0)):
+    for para_start, para_end in paragraphs(text):
+        offset = para_start
+        for sentence in SENTENCE_END.split(text[para_start:para_end]):
             start = text.index(sentence, offset)
             offset = start + len(sentence)
             joined = " ".join(sentence.split())
