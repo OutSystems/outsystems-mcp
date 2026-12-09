@@ -233,7 +233,7 @@ class CheckReportIdsTest(unittest.TestCase):
         workspace.mkdir()
         pin = workspace / "pinned_requirements.json"
         rows = json.loads(self.requirements.read_text(encoding="utf-8"))["requirements"]
-        rows.append({"id": "PMODEL-ORD100-0001", "tier": "business_spec_rule", "text": "Credit hold"})
+        rows.append({"id": "PMODEL-ORD100-0001", "tier": "business_spec_rule", "text": "If Order.Total > Customer.Limit"})
         pin.write_text(json.dumps({"requirements": rows}), encoding="utf-8")
         self.requirements = pin
         report = with_rule(GOOD, "PMODEL-ORD100-0001")
@@ -244,6 +244,37 @@ class CheckReportIdsTest(unittest.TestCase):
         elsewhere.parent.mkdir()
         elsewhere.write_text(BUSINESS_SPEC, encoding="utf-8")
         self.assertIn("is not in the spec collection", self.run_check(report, business_specs=[elsewhere])[0])
+
+    # A pin's verdicts are for the texts it froze. Pointed at a newer extraction that rewords a pinned id, the check
+    # would count the old test's PASS for the new text; it fails instead, naming the ids to re-pin.
+    def _stale_pin_case(self, extraction_rows, bs_text="If Order.Total > Customer.Limit"):
+        extraction = self.dir / "extraction-v2"
+        extraction.mkdir()
+        (extraction / "requirements.json").write_text(json.dumps({"requirements": extraction_rows}), encoding="utf-8")
+        spec = extraction / "Northwind-Business-Spec.md"
+        spec.write_text(BUSINESS_SPEC.replace("If Order.Total > Customer.Limit", bs_text), encoding="utf-8")
+        workspace = self.dir / "workspace"
+        workspace.mkdir()
+        pin = workspace / "pinned_requirements.json"
+        rows = json.loads(self.requirements.read_text(encoding="utf-8"))["requirements"]
+        rows.append({"id": "PMODEL-ORD100-0001", "tier": "business_spec_rule", "text": "If Order.Total > Customer.Limit"})
+        pin.write_text(json.dumps({"requirements": rows}), encoding="utf-8")
+        self.requirements = pin
+        return self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[spec])
+
+    def test_a_pin_checked_against_an_extraction_that_rewords_a_pinned_id_fails(self) -> None:
+        rows = json.loads(self.requirements.read_text(encoding="utf-8"))["requirements"]
+        reworded = [dict(r, text="Require manager approval.") if r["id"] == "REQ-001" else r for r in rows]
+        problems = self._stale_pin_case(reworded)
+        self.assertTrue(any("REQ-001" in p and "re-pin" in p for p in problems), problems)
+        path = self.dir / "report.md"
+        self.assertIsNone(check_report_ids.implemented_and_tested_figure(
+            self.requirements, path, business_specs=[self.dir / "extraction-v2" / "Northwind-Business-Spec.md"])[0])
+
+    def test_a_pin_checked_against_an_extraction_that_rewords_a_business_spec_rule_fails(self) -> None:
+        rows = json.loads(self.requirements.read_text(encoding="utf-8"))["requirements"]
+        problems = self._stale_pin_case(rows, bs_text="If Order.Total > 2 x Customer.Limit")
+        self.assertTrue(any("PMODEL-ORD100-0001" in p and "re-pin" in p for p in problems), problems)
 
     def test_figure_pct_rounds_down(self) -> None:
         # 189 of 199 is 94.97%: printed as 95% it would pass a >=95% gate it failed.
