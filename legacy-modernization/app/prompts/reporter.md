@@ -46,9 +46,7 @@ Two different documents, and they must not bleed into each other:
 
 - **The implementation report** (this guide's subject) measures the BUILT app
   against the requirements. Figma belongs here — the design-options section, the
-  chosen direction, the implemented tokens, Exactness evidence (when the build had
-  a design step or a supplied design; by default it has neither, so say the app
-  uses the default OutSystems UI theme and leave the design-options section out).
+  chosen direction, the implemented tokens, Exactness evidence.
 - **The business-requirements document** — the `<Customer>-Business-Spec.md`
   business spec (and any PDF you render from it) — is the human-friendly version
   of the extractor's 13 domain slices. It states only **what the business needs**:

@@ -146,15 +146,11 @@ def _migration_nodes(source: str) -> list[dict]:
             "individually-identified rule and story, and keep a per-item trace "
             "in your workspace notes (rule/story id → the entity/action/screen "
             "that implements it) so the "
-            "validator and the report can verify each one. NO DESIGN STEP BY DEFAULT "
-            "(the core guide's 'No design step unless the user asks for one'): with no "
-            "design given and none asked for, run no designer, no design pick and no "
-            "pre-build design gate, and start the build straight away on the default "
-            "OutSystems UI theme (or the brand the request names); a design the user "
-            "supplied is built as given, with no options around it and no pre-build "
-            "gate. Everything below about the designer, the pick and the design gate "
-            "applies only when the user asked for design options. "
-            "WHEN SUBAGENTS ARE AVAILABLE, run "
+            "validator and the report can verify each one. A SUPPLIED DESIGN (Figma or "
+            "files) IS BUILT AS GIVEN: no design options and no design-selection pause "
+            "(the designer only shows it and runs its screen-coverage pass), and "
+            "design_qa still scores the build against it. With no design, run "
+            "the design step below. WHEN SUBAGENTS ARE AVAILABLE, run "
             "the full team choreography and do NOT jump straight to building or "
             "planning: designer (emit/patch the design options) → design-selection "
             "pause (show the options and let the user pick straight away; no QA "
@@ -235,8 +231,9 @@ def _migration_nodes(source: str) -> list[dict]:
             info=[
                 f"Reads the {source} extraction input (analysis, specs, source, or Figma design)",
                 "Implements every business rule and user story from their spec sources (04-business-rules.md, 06-user-stories.md, requirements.json) with a per-item trace",
-                "No design step by default: with no design given or asked for, the build starts straight away on the default OutSystems UI theme",
-                "With a team: planner → developer; designer → you pick → design gate (reviewer + tester review the picked design) runs first only when you ask for design options",
+                "A supplied design (Figma or files) is built as given: no options, no pick",
+                "With a team: designer → you pick → design gate (reviewer + tester review the picked design) → planner → developer",
+                "The pre-build design gate is mandatory — the picked design is spec-checked and visually QA'd before the screen it describes is built",
                 "You pick from a representative set of screens, not a full set — the rest of the chosen design is drawn while the build is already running",
                 "Creates the app, the data model and the seed data straight away, in parallel with the design — none of it depends on the look",
                 "First screen first: the first publish is a screen you can open and navigate, not an empty data model",
@@ -410,8 +407,7 @@ def _migration_nodes(source: str) -> list[dict]:
         _node(
             "design_qa",
             "Design QA",
-            "Score how faithfully each built screen matches its Figma frame (with no "
-            "design, the design-independent checks) — "
+            "Score how faithfully each built screen matches its Figma frame — "
             f"gate passes at ≥{DESIGN_PASS_THRESHOLD_PCT}% of screens PASS",
             "Design QA: READ-ONLY scorer for Skill `outsystems-ui-exactness` "
             "(the `outsystems-ui-exactness` skill's `UI-Exactness.md`, in the `outsystems` plugin) — the single "
@@ -431,11 +427,6 @@ def _migration_nodes(source: str) -> list[dict]:
             "missing designs authored in the session's design medium — use_figma "
             "on the option's own page, or a mockup file in the option's "
             "directory). "
-            "NO DESIGN IN SCOPE (the default: no design given and none asked for): "
-            "score each screen on the design-independent checks only, against the "
-            "default OutSystems UI theme: component detail, app-wide consistency, "
-            "content/data realism, MainFlow matrix and ER diagram; there are no "
-            "claim tables and no design parity to check, and nothing is authored. "
             "PUBLISH THE SCREEN LIST TO THE PLAN CANVAS BEFORE SCORING: one "
             "`screen` plan item per screen under review, named, before the "
             "first screenshot — then flip each one done only when every "
@@ -451,7 +442,6 @@ def _migration_nodes(source: str) -> list[dict]:
             info=[
                 "Read-only scorer: never fixes or publishes — a deviation is a screen FAIL for the design-fidelity gate",
                 "Delegates to the reviewer; scores ONLY via Skill outsystems-ui-exactness (claim tables SOT)",
-                "With no design in scope, scores only the design-independent checks against the default OutSystems UI theme",
                 "Scores claim tables — claim files win over rollup scores; screenshots are evidence only",
                 "Checks design parity both ways — missing designs get authored in the session's design medium (use_figma on the option's page, or a mockup file in the option's directory)",
                 "Scores layout/viewport per Exactness Viewport policy — no dead space, no arbitrary max-width",
@@ -671,8 +661,7 @@ def _migration_gates() -> list[dict]:
         _gate(
             "design_qa",
             f"≥{DESIGN_PASS_THRESHOLD_PCT}% of screens matching their Figma "
-            "design (visual + component detail), or passing the design-independent "
-            "checks when there is no design?",
+            "design (visual + component detail)?",
             re_run_target_id="agent",
             threshold_pct=DESIGN_PASS_THRESHOLD_PCT,
             instructions=_design_fidelity_gate_instructions(),

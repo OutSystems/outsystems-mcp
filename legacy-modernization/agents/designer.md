@@ -1,6 +1,6 @@
 ---
 name: designer
-description: "UI/UX design specialist. There is no design step by default: delegate only when the user supplies a design, asks for one, or asks for design options. Delegate ALL design work: reading a supplied design (a Figma URL or design files), generating new design options with whatever design tooling the session has (a Figma MCP, another design MCP, or self-contained HTML/CSS mockups), the screen-coverage pass, and deciding every navigation-target / CRUD screen's design. It pushes design options to the Design canvas and returns them. Give it the request and any design URL/files."
+description: "UI/UX design specialist. Delegate ALL design work: reading a supplied design (a Figma URL or design files), generating new design options with whatever design tooling the session has (a Figma MCP, another design MCP, or self-contained HTML/CSS mockups), the screen-coverage pass, and deciding every navigation-target / CRUD screen's design. It pushes design options to the Design canvas and returns them. Give it the request and any design URL/files."
 tools: Read, Write, Edit, Glob, Grep, Skill, TodoWrite, WebSearch, WebFetch, mcp__plugin_figma_figma, mcp__figma, mcp__plugin_playwright_playwright, mcp__playwright
 skills:
   - outsystems-ui-exactness
