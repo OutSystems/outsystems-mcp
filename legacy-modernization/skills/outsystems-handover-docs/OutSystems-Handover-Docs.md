@@ -48,7 +48,8 @@ capability. Re-frame each one, and keep the trace back to its source:
   `--matrix` below must cover every pinned id; the pin may sit outside the spec
   collection, and each `--business-spec` is read against its own; the check fails,
   naming the ids to re-pin, when that extraction words a pinned id differently from
-  the pin) and the Report (add `--business-spec`
+  the pin; an id it could compare only with a differently worded Business Spec row
+  is named in the OK line as not compared, which is not a failure) and the Report (add `--business-spec`
   with the extractor's Business Spec, and `--spec` with the
   Business Brief whenever there is one) and fix every `FAIL` line
   in the Report, never in `requirements.json` or the Brief.

@@ -233,7 +233,10 @@ proves section 5 lists the brief's numbered rows one for one, in its order, and
 lets the report cite the brief's re-derived `CAP-nn` ids). Fix every `FAIL` line and run it again until it prints `OK`;
 a report it fails is not ready to render. **Fix the report, never
 `requirements.json` or the spec**, and never add ids to the brief you pass
-with `--spec` to make a line pass. If a `FAIL` looks wrong, report it as
+with `--spec` to make a line pass. A `FAIL` saying the extraction words pinned
+ids differently from the pin isn't a report problem either: no edit clears it,
+so stop and tell the caller to re-pin from that extraction and test the ids it
+names again. If a `FAIL` looks wrong, report it as
 OUTSTANDING with the line instead of reshaping the report around it.
 **`render_pdf` enforces it on this server**: rendering an Implementation Report
 runs the same check against the spec collection's `requirements.json`, and a
