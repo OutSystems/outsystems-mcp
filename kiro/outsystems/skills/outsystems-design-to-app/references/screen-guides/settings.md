@@ -29,8 +29,8 @@ A configuration screen for user, account, or application settings. Organized by 
 
 ## Styling
 
-- Sidebar: background-neutral-1, padding-base. Active item: background-neutral-0 or left border in primary color
-- Settings content: background-neutral-0, padding-m
+- Sidebar: background-neutral-1, padding-base. Active item: the page's surface colour or a left border in primary color
+- Settings content: the page's surface colour, padding-m
 - Setting rows: each row with padding-s vertically, border-bottom divider between settings
 - Toggle labels: regular weight, aligned left. Toggle control aligned right
 - Danger zone: separated by margin-top-xl, optional background-error with low opacity, text-error for destructive action labels

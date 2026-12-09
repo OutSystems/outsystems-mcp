@@ -44,7 +44,7 @@ For built-in screen layout placeholders (`Header`, `MainContent`, `Title`, etc.)
 **Composition**
 
 - Use Column blocks as the OUTER structure of any multi-column section. Don't use raw HTML or CSS grid.
-- Set `PhoneBehavior = Entities.BreakColumns.All` for desktop-first layouts that must stack on phones. `Entities.BreakColumns.None` keeps them side-by-side; `First` breaks only the first column to full width.
+- Set `PhoneBehavior = Entities.BreakColumns.All` for desktop-first layouts that must stack on phones. `Entities.BreakColumns.None` keeps them side-by-side; `First`, `Middle` or `Last` breaks only that column to full width.
 - Style a column block through its `ExtendedClass`; it takes no `Width` / `Style` / `Margin`. Wrap it in a `Container` only to set width or margin.
 
 ## DisplayOnDevice

@@ -9,12 +9,12 @@
 ## The rule
 
 1. **Prefer the real OutSystemsUI Icon widget** (`Icon="house"`, bare Phosphor name, not `ph-house` or `ph ph-house`). Never put `<i class="ph …">` / `<i class="lucide …">` font-icon markup in the anatomy.
-2. **On a dark/coloured surface, set an explicit light colour** on the icon (e.g. `text-neutral-0`). Don't rely on a descendant `svg { fill }` rule.
+2. **On a dark/coloured surface, set an explicit light colour** on the icon: a design class with the design's colour (`text-neutral-0` is not white in every theme, and the neutrals flip in dark mode). Don't rely on a descendant `svg { fill }` rule.
 3. **Inline `<svg>` only if unavoidable** (no Phosphor match): put the literal colour on the element, `fill="#fff"` (and `stroke="#fff"` for stroked icons). Never rely on `currentColor`.
 
 In the anatomy, for any icon on a coloured/dark surface, spell out the colour on the node:
 
-> *"Sidebar nav icon: Icon `house` with `text-neutral-0` on the navy `#0a1a3d` sidebar (white, not currentColor). If a custom glyph is needed, inline `<svg fill="#ffffff" viewBox="...">`."*
+> *"Sidebar nav icon: Icon `house` with a design class setting `color: #ffffff` on the navy `#0a1a3d` sidebar (white, not currentColor). If a custom glyph is needed, inline `<svg fill="#ffffff" viewBox="...">`."*
 
 ## Anti-patterns
 

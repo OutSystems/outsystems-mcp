@@ -19,7 +19,7 @@ Utility classes have the same names in every theme. Use them in the anatomy for 
 
 ## The brand colours
 
-`--color-primary` (and `--color-secondary` when the design has one) in `design_system.theme_extensions.css_variables` rebrands the app: every theme reads them. Not every theme derives all its brand-coloured states from that one variable (hover and pressed states, links, the active menu item), so the spec asks Mentor to carry the brand colour to those states the way the app's OutSystems UI defines them (the theme item of `acceptance_checklist`). Name no other OutSystems UI variable in the spec. Other app-wide looks (the page background, the header or side menu colour, rounder corners, a dark design) are design values like any other: put them in a design class on the element that shows them (the page background on the screen root) or state them in the class's `add`, and Mentor maps them onto the app's theme.
+`--color-primary` (and `--color-secondary` when the design has one) in `design_system.theme_extensions.css_variables` rebrands the app: every theme reads them. Not every theme derives all its brand-coloured states from that one variable (hover and pressed states, links, the active menu item), so the spec asks Mentor to carry the brand colour to those states the way the app's OutSystems UI defines them (the `[screen]` theme item of `acceptance_checklist`). Name no other OutSystems UI variable in the spec. Other app-wide looks (the page background, the header or side menu colour, rounder corners, a dark design) are design values like any other: put them in a design class on the element that shows them (the page background on the screen root) or state them in the class's `add`, and Mentor maps them onto the app's theme.
 
 ## Design classes
 
@@ -44,6 +44,6 @@ A block's inner parts (the selected ButtonGroup item, the current page in Pagina
 ## Reference
 
 - OutSystems UI 3 (token-based theme): https://outsystems-ui.outsystems.com/llms.txt, the documentation for agents (blocks, utility classes, theme variables). It describes OutSystems UI 3 only.
-- Classic theme (OutSystems UI 2.x): https://outsystemsui.outsystems.com/OutSystemsUIWebsite/CheatSheet
+- Classic theme (OutSystems UI 2.x): no reference an agent can read (the classic CheatSheet page is an interactive app for people); the migration guide below names the classic variables and classes and what replaced them.
 - What changed from the classic theme to OutSystems UI 3: https://github.com/OutSystems/outsystems-ui/blob/dev/THEME-MIGRATION-GUIDE.md
 - [`./ui-reference.md`](./ui-reference.md): blocks, widget hierarchy, anti-patterns, Entities enums.
