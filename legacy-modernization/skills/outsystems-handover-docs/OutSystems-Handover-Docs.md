@@ -45,7 +45,8 @@ capability. Re-frame each one, and keep the trace back to its source:
   ids. Before rendering the Report, run `scripts/check_report_ids.py` from this
   skill's folder on `requirements.json` (`pinned_requirements.json` when one is
   pinned, the same inventory the Test Evidence Pack is built from, so the
-  `--matrix` below must cover every pinned id) and the Report (add `--business-spec`
+  `--matrix` below must cover every pinned id; the pin may sit outside the spec
+  collection, and each `--business-spec` is read against its own) and the Report (add `--business-spec`
   with the extractor's Business Spec, and `--spec` with the
   Business Brief whenever there is one) and fix every `FAIL` line
   in the Report, never in `requirements.json` or the Brief.

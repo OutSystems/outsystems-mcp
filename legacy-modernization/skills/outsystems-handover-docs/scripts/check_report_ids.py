@@ -485,6 +485,24 @@ def numbered_spec_ids(requirements_path: Path, spec_name: str) -> Dict[str, str]
     return numbers
 
 
+def collection_home(business_spec: Path, requirements: Path) -> Path:
+    """The spec collection's folder a Business Spec is read against.
+
+    The extraction's `requirements.json` sits in it, so that file's folder. A pin
+    (`pinned_requirements.json`, any other name) may be stored apart, in the workspace: then the collection is
+    the Business Spec's own, the folder holding the extractor's `requirements.json` beside it or above its
+    `domains/`, and a spec in no collection is still refused.
+    """
+    home = requirements.resolve().parent
+    if requirements.name == "requirements.json":
+        return home
+    where = business_spec.resolve().parent
+    for candidate in (where, where.parent.parent if where.parent.name == "domains" else None):
+        if candidate is not None and (candidate / "requirements.json").is_file():
+            return candidate
+    return home
+
+
 def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Optional[List[str]]:
     """The spec ids an extractor Business Spec's requirement table rows name, in order.
 
@@ -502,7 +520,7 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
     by Req ID name no spec id: a Source id cell that is not a single spec id or, with no Source id column,
     a Req ID the `requirements.json` beside it doesn't number (every such row is named at once).
     """
-    home = requirements.resolve().parent
+    home = collection_home(path, requirements)
     where = path.resolve().parent
     if path.name.lower().endswith("-business-brief.md"):
         raise ValueError("{}: is a Business Brief, not the extractor's Business Spec; pass it with --spec".format(
@@ -524,7 +542,8 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
                  if column(headers[table], "source id") is None}
     by_number = {}  # type: Dict[str, str]
     if no_source:
-        by_number = numbered_spec_ids(requirements if where == home else where / "requirements.json", path.name)
+        beside = where == requirements.resolve().parent
+        by_number = numbered_spec_ids(requirements if beside else where / "requirements.json", path.name)
     if not rows and id_tables & headed:
         # A header-only requirements table under the right heading: nothing left to confirm, so zero ids.
         return []
@@ -601,8 +620,8 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
         # The pack is built from requirements.json alone, so only these ids can have a matrix row.
         packed = list(expected)
         business_specs = list(business_specs)
-        domains = requirements.resolve().parent / "domains"
-        split = any(spec.resolve().parent.parent == domains for spec in business_specs)
+        split = any(spec.resolve().parent.parent == collection_home(spec, requirements) / "domains"
+                    for spec in business_specs)
         skipped = []  # type: List[str]
         for business_spec in business_specs:
             numbered = business_spec_ids(business_spec, requirements, split)

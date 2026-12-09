@@ -219,6 +219,32 @@ class CheckReportIdsTest(unittest.TestCase):
                                                                         business_specs=[business]),
                          ((4, 6), []))
 
+    # A pin lives in the workspace, not in the extraction's folder. The Business Spec still sits in its own spec
+    # collection (beside the extraction's requirements.json, or under its domains/), and is accepted from there.
+    def test_a_pin_outside_the_spec_collection_accepts_the_collections_business_spec(self) -> None:
+        extraction = self.dir / "extraction"
+        (extraction / "domains" / "001-orders").mkdir(parents=True)
+        (extraction / "requirements.json").write_text(self.requirements.read_text(encoding="utf-8"), encoding="utf-8")
+        flat = extraction / "Northwind-Business-Spec.md"
+        flat.write_text(BUSINESS_SPEC, encoding="utf-8")
+        domain = extraction / "domains" / "001-orders" / "Northwind-Orders-Business-Spec.md"
+        domain.write_text(BUSINESS_SPEC, encoding="utf-8")
+        workspace = self.dir / "workspace"
+        workspace.mkdir()
+        pin = workspace / "pinned_requirements.json"
+        rows = json.loads(self.requirements.read_text(encoding="utf-8"))["requirements"]
+        rows.append({"id": "PMODEL-ORD100-0001", "tier": "business_spec_rule", "text": "Credit hold"})
+        pin.write_text(json.dumps({"requirements": rows}), encoding="utf-8")
+        self.requirements = pin
+        report = with_rule(GOOD, "PMODEL-ORD100-0001")
+        self.assertEqual(self.run_check(report, business_specs=[flat]), [])
+        self.assertEqual(self.run_check(report, business_specs=[domain]), [])
+        # A file in no spec collection is still refused, pin or not.
+        elsewhere = self.dir / "reports" / "Northwind-Business-Spec.md"
+        elsewhere.parent.mkdir()
+        elsewhere.write_text(BUSINESS_SPEC, encoding="utf-8")
+        self.assertIn("is not in the spec collection", self.run_check(report, business_specs=[elsewhere])[0])
+
     def test_figure_pct_rounds_down(self) -> None:
         # 189 of 199 is 94.97%: printed as 95% it would pass a >=95% gate it failed.
         self.assertEqual(check_report_ids.figure_pct(189, 199), 94.9)
