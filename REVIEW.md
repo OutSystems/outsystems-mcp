@@ -34,7 +34,7 @@ Review scopes: agent-facing
 ### 1. Run the local suites against the current `main` (MUST when one fails)
 
 Run `.github/tests/run.sh` at the PR head, and `.github/tests/plugin-version-bump.sh origin/main HEAD` after fetching
-`main`. CI runs the bump check on each push, but its result is for the base as of that run and nothing re-runs it when
+`main`. CI runs the bump check on each push to a pull request, but its result is for the base as of that run and nothing re-runs it when
 `main` moves, so a version that was above `main` when the branch was cut can equal it by review time. Say in the review
 which suites ran and which could not.
 
