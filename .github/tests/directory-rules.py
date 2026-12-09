@@ -636,7 +636,7 @@ def check_servers(servers: list[tuple[str, str, dict]], manifest: dict) -> list[
     found = []
     sensitive = {f"user_config.{option}" for option in sensitive_options(manifest)}
     for rel, name, cfg in servers:
-        oauth = declared if isinstance(declared := cfg.get("oauth"), dict) else {}
+        oauth = oauth_raw if isinstance(oauth_raw := cfg.get("oauth"), dict) else {}
         for field, value in (
             ("url", cfg.get("url")),
             ("authServerMetadataUrl", cfg.get("authServerMetadataUrl")),
