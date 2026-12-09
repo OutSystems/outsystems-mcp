@@ -7,6 +7,7 @@ critics in `.claude/agents/` do not read these folders: they have their own cont
 reviewer. `REVIEW.md` holds the rules and their severities; these files hold what to look for and where it was missed
 before.
 
-Add a pattern when the same kind of finding is posted on two pull requests. Keep each file to what a reviewer needs
+Add a pattern when a kind of finding recurs, or when one is a defect shape a reviewer can recognise in a new diff;
+each bullet cites the pull request it came from, and marks one that is still open with `(open)`. Keep each file to what a reviewer needs
 to find the problem in a new diff: the shape of the defect, how to check it, and the PRs where it was found. This
 repository is public: name no customer, tenant, person or internal tool, and link nothing internal.

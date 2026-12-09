@@ -7,9 +7,10 @@ loads the file. Probe with `claude --plugin-dir <dir>` where you can; say which 
 ## Patterns seen
 
 - **A call the harness cannot make in that order.** "Make `auth_status` the session's first call" where Claude Desktop's
-  first OutSystems call starts sign-in and must be a read-only probe (#108).
+  first OutSystems call starts sign-in and must be a read-only probe (#108, open).
 - **Agent and tool names that do not resolve.** `subagent_type: "planner"` where the plugin registers
-  `legacy-modernization:planner` (#109); an MCP tool named in one form only in `allowed-tools` (`AGENTS.md` gives both).
+  `legacy-modernization:planner` (#109); in `legacy-modernization/`, an MCP tool named in one form only in
+  `allowed-tools` (`AGENTS.md` gives both).
 - **A tool list that leaves the role unable to do its step.** A deny list without Bash, where Claude Code leaves Glob
   and Grep out of the default set, so the role cannot list or search files; an allowlist with Glob and Grep fixes it
   (#109).
@@ -19,7 +20,7 @@ loads the file. Probe with `claude --plugin-dir <dir>` where you can; say which 
   serve the folder on localhost instead (#109).
 - **Text that is true for one server only.** An instruction that relies on a server change that older servers refuse
   (an argument rejected as unknown), while the text says the server ignores it; gate it on the live tool schema, which
-  the agent loads anyway (#108).
+  the agent loads anyway (#108, open).
 - **Two skills that disagree.** A plugin playbook that files feedback "on your own initiative" where the main
   `outsystems` skill requires the user's consent; the main skill wins (#109).
 - **Frontmatter from upstream.** A `description` that names the upstream app's roles and paths instead of what this
