@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Every file that carries the plugin version agrees with
-# `claude/.claude-plugin/plugin.json`: the five manifests (in the two
-# marketplaces, the `outsystems` entry), and the
+# `claude/.claude-plugin/plugin.json`: the three other plugin manifests (the
+# Cursor and Kiro ones and the `outsystems-design-to-app` Claude plugin's),
+# the three marketplace entries (the `outsystems` entry in both marketplaces
+# and the `outsystems-design-to-app` entry in the Claude one), and the
 # `X-OutSystems-Plugin-Version` header value in the five files that set it
-# as a literal. The Claude plugin sets no header at all: `claude/.mcp.json`
-# holds no header key, because Claude Code keys the stored sign-in on the
-# headers, and the directory accepts no header helper command from this
-# organization. CONTRIBUTING.md "Versioning and Releases" lists those
+# as a literal. The two Claude plugins set no header and declare no MCP server
+# and no plugin option, and ship no `.mcp.json`: the Claude
+# plugin directory refuses a server URL built from a plugin option, so the
+# skill registers the server with `claude mcp add`, and the plugin ships no
+# `claude/.mcp.json` either. CONTRIBUTING.md "Versioning and Releases" lists those
 # files, and the suite holds that list to the files it checks. The source
 # value must be SemVer 2.0 and at most 64 bytes, because the MCP server
 # applies the same rule to the header it receives. A new manifest fails the
@@ -32,18 +35,27 @@ command -v git >/dev/null || { echo "missing prerequisite: git" >&2; exit 1; }
 SEMVER='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$'
 
 SOURCE=claude/.claude-plugin/plugin.json
-PLUGINS=(cursor/.cursor-plugin/plugin.json kiro/outsystems/plugin.json)
+PLUGINS=(cursor/.cursor-plugin/plugin.json kiro/outsystems/plugin.json design-to-app/.claude-plugin/plugin.json)
 MARKETPLACES=(.claude-plugin/marketplace.json .cursor-plugin/marketplace.json)
 HEADER_JSON=(cursor/mcp.json)
-CLAUDE_MCP=claude/.mcp.json
 HEADER_MD=(
   cursor/skills/outsystems/SKILL.md
   kiro/outsystems/skills/outsystems/SKILL.md
   cursor/README.md
   README.md
 )
-# The marketplace entries, in order, and the second plugin's files.
-ENTRIES='["outsystems","legacy-modernization"]'
+# The marketplace entries, in order, and the second plugin's files. The
+# Claude marketplace also lists design-to-app, which shares the outsystems
+# version; Cursor ships that skill inside its outsystems plugin.
+D2A=outsystems-design-to-app
+CLAUDE_MARKETPLACE=.claude-plugin/marketplace.json
+entries() { # marketplace
+  if [ "$1" = "$CLAUDE_MARKETPLACE" ]; then
+    echo '["outsystems","legacy-modernization","outsystems-design-to-app"]'
+  else
+    echo '["outsystems","legacy-modernization"]'
+  fi
+}
 LM=legacy-modernization
 LM_SOURCE=$LM/.claude-plugin/plugin.json
 LM_PLUGINS=($LM/.cursor-plugin/plugin.json)
@@ -116,8 +128,13 @@ header_files() { # dir
 
 EVERY_KEY="every header key in any letter case, anywhere in the file"
 COMPLETE="the header appears only in the listed files"
-NO_LITERAL="$CLAUDE_MCP: no header key in any letter case"
-MANIFESTS="the manifests are exactly the listed seven"
+NO_LITERAL="$SOURCE: no header key in any letter case"
+INLINE="$SOURCE: declares no MCP server and no plugin option"
+NO_MCP_FILE="claude/.mcp.json does not exist"
+D2A_MANIFEST=design-to-app/.claude-plugin/plugin.json
+D2A_INLINE="$D2A_MANIFEST: declares no MCP server and no plugin option"
+D2A_NO_MCP_FILE="design-to-app/.mcp.json does not exist"
+MANIFESTS="the manifests are exactly the listed ones"
 LISTED="CONTRIBUTING.md lists exactly the files that carry the version"
 
 # The paths at the start of the list items in "Versioning and Releases".
@@ -150,10 +167,12 @@ check_root() { # dir, command that lists the files of the dir NUL-separated
     check "$f: version" "$(jq_true "$dir/$f" '.version == $s')" yes
   done
   for f in "${MARKETPLACES[@]}"; do
-    check "$f: plugin entries" "$(jq -c '[.plugins[].name]' "$dir/$f" 2>/dev/null)" "$ENTRIES"
+    check "$f: plugin entries" "$(jq -c '[.plugins[].name]' "$dir/$f" 2>/dev/null)" "$(entries "$f")"
     check "$f: outsystems entry version" \
       "$(jq_true "$dir/$f" '[.plugins[] | select(.name == "outsystems") | .version == $s] == [true]')" yes
   done
+  check "$CLAUDE_MARKETPLACE: $D2A entry version" \
+    "$(jq_true "$dir/$CLAUDE_MARKETPLACE" '[.plugins[] | select(.name == "outsystems-design-to-app") | .version == $s] == [true]')" yes
 
   section "header in the plugin and template configs"
   for f in "${HEADER_JSON[@]}"; do
@@ -163,10 +182,16 @@ check_root() { # dir, command that lists the files of the dir NUL-separated
       "$(jq_true "$dir/$f" '[.. | objects | to_entries[] | select((.key | ascii_downcase) == ($h | ascii_downcase)) | .value == $s] | all')" yes
   done
 
-  section "no header in the Claude plugin"
+  section "no header and no server in the Claude plugins"
   check "$NO_LITERAL" \
     "$(jq -e --arg h "$name" '[.. | objects | keys[] | ascii_downcase] | index($h | ascii_downcase) | not' \
-      "$dir/$CLAUDE_MCP" >/dev/null 2>&1 && echo yes)" yes
+      "$dir/$SOURCE" >/dev/null 2>&1 && echo yes)" yes
+  check "$INLINE" \
+    "$(jq -e 'has("mcpServers") or has("userConfig") | not' "$dir/$SOURCE" >/dev/null 2>&1 && echo yes)" yes
+  check "$NO_MCP_FILE" "$([ -e "$dir/claude/.mcp.json" ] || echo yes)" yes
+  check "$D2A_INLINE" \
+    "$(jq -e 'has("mcpServers") or has("userConfig") | not' "$dir/$D2A_MANIFEST" >/dev/null 2>&1 && echo yes)" yes
+  check "$D2A_NO_MCP_FILE" "$([ -e "$dir/design-to-app/.mcp.json" ] || echo yes)" yes
 
   section "header in the setup recipes"
   for f in "${HEADER_MD[@]}"; do
@@ -225,7 +250,7 @@ check_manifests "$REPO_ROOT"
 
 section "self-test: each mutation fails exactly the checks it targets"
 ALL=("$SOURCE" "${PLUGINS[@]}" "${MARKETPLACES[@]}" "${HEADER_JSON[@]}" "${HEADER_MD[@]}"
-  "$CLAUDE_MCP" "$LM_SOURCE" "${LM_PLUGINS[@]}" "${LM_STAMPS[@]}")
+  "$LM_SOURCE" "${LM_PLUGINS[@]}" "${LM_STAMPS[@]}")
 MUT="$WORK/mut"
 PRISTINE="$WORK/pristine"
 for f in "${ALL[@]}" CONTRIBUTING.md; do
@@ -293,6 +318,7 @@ sed_escape() { printf '%s' "$1" | sed 's/[\\&|]/\\&/g'; }
 
 # The version of a marketplace's entry for each plugin, as a jq path.
 OS_VERSION='(.plugins[] | select(.name == "outsystems") | .version)'
+D2A_VERSION='(.plugins[] | select(.name == "outsystems-design-to-app") | .version)'
 LM_VERSION='(.plugins[] | select(.name == "legacy-modernization") | .version)'
 
 # Writes the value into all ten files. Every equality check then
@@ -302,6 +328,7 @@ set_everywhere() { # value
   jq_edit "$SOURCE" --arg v "$1" '.version = $v'
   for f in "${PLUGINS[@]}"; do jq_edit "$f" --arg v "$1" '.version = $v'; done
   for f in "${MARKETPLACES[@]}"; do jq_edit "$f" --arg v "$1" "$OS_VERSION = \$v"; done
+  jq_edit "$CLAUDE_MARKETPLACE" --arg v "$1" "$D2A_VERSION = \$v"
   for f in "${HEADER_JSON[@]}"; do
     jq_edit "$f" --arg h "$name" --arg v "$1" '.mcpServers.outsystems.headers[$h] = $v'
   done
@@ -326,6 +353,7 @@ md_value_checks() { # file
 VALUE_CHECKS=()
 for f in "${PLUGINS[@]}"; do VALUE_CHECKS+=("$f: version"); done
 for f in "${MARKETPLACES[@]}"; do VALUE_CHECKS+=("$f: outsystems entry version"); done
+VALUE_CHECKS+=("$CLAUDE_MARKETPLACE: $D2A entry version")
 
 # Every check that compares a value with the legacy-modernization version.
 LM_VALUE_CHECKS=()
@@ -344,12 +372,17 @@ expect_failure "the unmutated copy"
 jq_edit "$SOURCE" --arg d "$drift" '.version = $d'
 expect_failure "$SOURCE: changed version" "${VALUE_CHECKS[@]}"
 sed_edit "$SOURCE" '$d'
-expect_failure "$SOURCE: corrupt JSON" "$NEWLINE" "$NONEMPTY" "$SEMVER_CHECK" "${VALUE_CHECKS[@]}"
+expect_failure "$SOURCE: corrupt JSON" "$NEWLINE" "$NONEMPTY" "$SEMVER_CHECK" "${VALUE_CHECKS[@]}" \
+  "$NO_LITERAL" "$INLINE"
 for f in "${PLUGINS[@]}"; do
   jq_edit "$f" --arg d "$drift" '.version = $d'
   expect_failure "$f: changed version" "$f: version"
   sed_edit "$f" '$d'
-  expect_failure "$f: corrupt JSON" "$f: version"
+  if [ "$f" = "$D2A_MANIFEST" ]; then
+    expect_failure "$f: corrupt JSON" "$f: version" "$D2A_INLINE"
+  else
+    expect_failure "$f: corrupt JSON" "$f: version"
+  fi
 done
 for f in "${MARKETPLACES[@]}"; do
   jq_edit "$f" --arg d "$drift" "$OS_VERSION = \$d"
@@ -366,9 +399,19 @@ for f in "${MARKETPLACES[@]}"; do
   jq_edit "$f" 'del(.plugins[1])'
   expect_failure "$f: $LM entry removed" "$f: plugin entries" "$f: $LM entry version"
   sed_edit "$f" '$d'
-  expect_failure "$f: corrupt JSON" \
-    "$f: plugin entries" "$f: outsystems entry version" "$f: $LM entry version"
+  if [ "$f" = "$CLAUDE_MARKETPLACE" ]; then
+    expect_failure "$f: corrupt JSON" \
+      "$f: plugin entries" "$f: outsystems entry version" "$f: $LM entry version" "$f: $D2A entry version"
+  else
+    expect_failure "$f: corrupt JSON" \
+      "$f: plugin entries" "$f: outsystems entry version" "$f: $LM entry version"
+  fi
 done
+jq_edit "$CLAUDE_MARKETPLACE" --arg d "$drift" "$D2A_VERSION = \$d"
+expect_failure "$CLAUDE_MARKETPLACE: changed $D2A version" "$CLAUDE_MARKETPLACE: $D2A entry version"
+jq_edit "$CLAUDE_MARKETPLACE" 'del(.plugins[2])'
+expect_failure "$CLAUDE_MARKETPLACE: $D2A entry removed" \
+  "$CLAUDE_MARKETPLACE: plugin entries" "$CLAUDE_MARKETPLACE: $D2A entry version"
 jq_edit "$LM_SOURCE" --arg d "$lmdrift" '.version = $d'
 expect_failure "$LM_SOURCE: changed version" "${LM_VALUE_CHECKS[@]}"
 sed_edit "$LM_SOURCE" '$d'
@@ -422,12 +465,25 @@ for f in "${HEADER_JSON[@]}"; do
   sed_edit "$f" '$d'
   expect_failure "$f: corrupt JSON" "$f: outsystems header value" "$f: $EVERY_KEY"
 done
-jq_edit "$CLAUDE_MCP" --arg h "$name" --arg v "$src" '.mcpServers.outsystems.headers = {($h): $v}'
-expect_failure "$CLAUDE_MCP: literal header" "$NO_LITERAL" "$COMPLETE"
-jq_edit "$CLAUDE_MCP" --arg h "$name" --arg v "$src" '.other = {headers: {($h | ascii_downcase): $v}}'
-expect_failure "$CLAUDE_MCP: lowercase literal header outside mcpServers" "$NO_LITERAL" "$COMPLETE"
-sed_edit "$CLAUDE_MCP" '$d'
-expect_failure "$CLAUDE_MCP: corrupt JSON" "$NO_LITERAL"
+jq_edit "$SOURCE" --arg h "$name" --arg v "$src" '.mcpServers.outsystems.headers = {($h): $v}'
+expect_failure "$SOURCE: literal header" "$NO_LITERAL" "$COMPLETE" "$INLINE"
+jq_edit "$SOURCE" --arg h "$name" --arg v "$src" '.other = {headers: {($h | ascii_downcase): $v}}'
+expect_failure "$SOURCE: lowercase literal header outside mcpServers" "$NO_LITERAL" "$COMPLETE"
+# The corrupt-JSON case for this file is the source's, above: the manifest is
+# also the version source.
+jq_edit "$SOURCE" '.mcpServers = {outsystems: {type: "http", url: "https://example.invalid/mcp"}}'
+expect_failure "$SOURCE: a server with a fixed URL" "$INLINE"
+# shellcheck disable=SC2016 # the placeholder is literal JSON, not a shell variable
+jq_edit "$SOURCE" '.userConfig = {tenant_hostname: {type: "string", title: "Tenant"}}'
+expect_failure "$SOURCE: a plugin option" "$INLINE"
+mkdir -p "$MUT/claude" && printf '{}\n' > "$MUT/claude/.mcp.json"
+expect_failure "claude/.mcp.json added back" "$NO_MCP_FILE"
+jq_edit "$D2A_MANIFEST" '.mcpServers = {outsystems: {type: "http", url: "https://example.invalid/mcp"}}'
+expect_failure "$D2A_MANIFEST: a server with a fixed URL" "$D2A_INLINE"
+jq_edit "$D2A_MANIFEST" '.userConfig = {tenant_hostname: {type: "string", title: "Tenant"}}'
+expect_failure "$D2A_MANIFEST: a plugin option" "$D2A_INLINE"
+printf '{}\n' > "$MUT/design-to-app/.mcp.json"
+expect_failure "design-to-app/.mcp.json added" "$D2A_NO_MCP_FILE"
 
 for f in "${HEADER_MD[@]}"; do
   # Each edit changes the first header of every line, so it reaches every

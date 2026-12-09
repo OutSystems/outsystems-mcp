@@ -20,6 +20,9 @@ GOOD = """# Northwind Orders — Implementation Report
 
 ## 0. Cover and summary
 
+- **60% REQs implemented and tested** 3 of 5 expected spec ids
+- **2 Open** 1 failing · 1 not observable
+
 REQ-001 and REQ-002 are built; RULE-012 is Changed.
 
 ## 5. Requirements list
@@ -103,32 +106,6 @@ NUMBERED_BUSINESS_SPEC = """# Northwind Orders - Business Specification
 | UNK-001 | Who approves? |
 """
 
-# A split application's overview: the same table with a trailing Domains column on every row.
-NUMBERED_OVERVIEW = """# Northwind Orders - Business Specification
-
-## 5. Requirements list
-
-### All requirements
-
-| Req ID | Type | Source id | Description | Domains |
-|---|---|---|---|---|
-| REQ-00001 | business rule | PMODEL-ORD100-0001 | An order over the customer's limit waits for approval | Orders |
-| REQ-00002 | functional requirement | REQ-001 | Staff can enter orders | Orders |
-"""
-
-# An overview whose only requirements table is the numbered Requirements to confirm one.
-NUMBERED_TO_CONFIRM = """# Northwind Orders - Business Specification
-
-## 9. Open questions
-
-### Requirements to confirm
-
-| Req ID | Type | Source id | Description | Domains |
-|---|---|---|---|---|
-| REQ-00001 | business rule | PMODEL-ORD100-0001 | An order over the customer's limit waits for approval | - |
-"""
-
-
 # The extractor's section 5 now: the Req ID only; requirements.json maps each to its spec id.
 REQ_ID_ONLY_BUSINESS_SPEC = """# Northwind Orders - Business Specification
 
@@ -173,6 +150,25 @@ def with_rule(report: str, cell: str, a_cell: str = "", z_cell: str = "") -> str
                             "| NFR-03 | none | spec 09 |\n| {} | Order.Submit | rules, line 12 |".format(a_cell or cell))
     report = report.replace("| IN-01 | Orders export",
                             "| {} | Orders over the limit wait | Yes | Yes |\n| IN-01 | Orders export".format(z_cell or cell))
+    return one_more_passing(report)
+
+
+CARD = "- **60% REQs implemented and tested** 3 of 5 expected spec ids\n"
+GAPS = "- **2 Open** 1 failing · 1 not observable\n"
+# GOOD carries both page-1 cards; with_cards swaps them for the given ones.
+CARDS = CARD + GAPS
+
+
+def with_cards(cards: str, report: str = "") -> str:
+    report = report or GOOD
+    assert report.count(CARDS) == 1
+    return report.replace(CARDS, cards)
+
+
+def one_more_passing(report: str) -> str:
+    """GOOD's totals and requirements card once one more spec id is built and PASS: 4 of 6."""
+    report = report.replace("- **60% REQs implemented and tested** 3 of 5 expected spec ids",
+                            "- **66% REQs implemented and tested** 4 of 6 expected spec ids")
     return report.replace("Implemented: 6 of 6. Tested: 4 of 5.", "Implemented: 7 of 7. Tested: 5 of 6.")
 
 
@@ -204,12 +200,13 @@ class CheckReportIdsTest(unittest.TestCase):
     def test_aligned_report_passes(self) -> None:
         self.assertEqual(self.run_check(GOOD), [])
 
-    def test_implemented_figure_counts_spec_ids_only(self) -> None:
+    def test_figure_counts_implemented_and_tested_spec_ids_only(self) -> None:
         # Appendix Z's totals say 6 of 6 because they count the report-local IN-01 row too;
-        # the figure is over the 5 spec ids, so an IN-nn row can't lift it.
+        # the figure is over the 5 spec ids, so an IN-nn row can't lift it. Implemented alone would
+        # read 5 of 5: REQ-002 (PARTIAL) and NFR-03 (NOT OBSERVABLE) stay in N as not passing.
         path = self.dir / "report.md"
         path.write_text(GOOD, encoding="utf-8")
-        self.assertEqual(check_report_ids.implemented_figure(self.requirements, path), ((5, 5), []))
+        self.assertEqual(check_report_ids.implemented_and_tested_figure(self.requirements, path), ((3, 5), []))
 
     def test_figure_counts_business_spec_ids(self) -> None:
         spec_dir = self.dir
@@ -218,8 +215,9 @@ class CheckReportIdsTest(unittest.TestCase):
         report = with_rule(GOOD, "PMODEL-ORD100-0001")
         path = self.dir / "report.md"
         path.write_text(report, encoding="utf-8")
-        self.assertEqual(check_report_ids.implemented_figure(self.requirements, path, business_specs=[business]),
-                         ((6, 6), []))
+        self.assertEqual(check_report_ids.implemented_and_tested_figure(self.requirements, path,
+                                                                        business_specs=[business]),
+                         ((4, 6), []))
 
     def test_figure_pct_rounds_down(self) -> None:
         # 189 of 199 is 94.97%: printed as 95% it would pass a >=95% gate it failed.
@@ -228,36 +226,151 @@ class CheckReportIdsTest(unittest.TestCase):
         self.assertEqual(check_report_ids.figure_pct(0, 0), 0.0)
 
     def test_reqs_card_must_show_the_figure(self) -> None:
-        card = "- **5% REQs implemented** 1 of 20 spec ids\n\n## 5. Requirements list"
-        self.assertFlags(GOOD.replace("## 5. Requirements list", card, 1),
-                         "the REQs implemented card says 5% (1 of 20), but appendix Z's spec-id rows count 5 of 5")
+        card = "- **5% REQs implemented and tested** 1 of 20 expected spec ids\n"
+        self.assertFlags(with_cards(card + GAPS),
+                         "the REQs implemented and tested card says 5% (1 of 20), but appendix Z's spec-id rows "
+                         "count 3 of 5 implemented and tested (60%)")
 
     def test_reqs_card_may_not_round_up(self) -> None:
-        # 4 of 5 is 80%: a card reading 80.5% overstates it (rounded up), 79% understates it by under a point (rounded down).
+        # 3 of 5 is 60%: a card reading 60.5% overstates it (rounded up), 59.5% understates it by under a point
+        # (rounded down).
         report = GOOD.replace("| REQ-002 | Approvers see pending orders | Implemented, not tested | PARTIAL |",
                               "| REQ-002 | Approvers see pending orders | Not built | NOT TESTED |")
         report = report.replace("| REQ-002 | Approvers see the orders waiting for them | Yes | Partial |",
                                 "| REQ-002 | Approvers see the orders waiting for them | No | No |")
         report = report.replace("Implemented: 6 of 6. Tested: 4 of 5.", "Implemented: 5 of 6. Tested: 4 of 5.")
-        self.assertEqual(self.run_check(report), [])
-        up = report.replace("## 5. Requirements list", "- **80.5% REQs implemented** 4 of 5\n\n## 5. Requirements list", 1)
-        self.assertFlags(up, "the REQs implemented card says 80.5% (4 of 5)")
-        down = report.replace("## 5. Requirements list", "- **79.5% REQs implemented** 4 of 5\n\n## 5. Requirements list", 1)
+        gaps = "- **2 Open** 1 not built · 1 not observable\n"
+        self.assertEqual(self.run_check(with_cards(CARD + gaps, report)), [])
+        up = with_cards("- **60.5% REQs implemented and tested** 3 of 5\n" + gaps, report)
+        self.assertFlags(up, "the REQs implemented and tested card says 60.5% (3 of 5)")
+        down = with_cards("- **59.5% REQs implemented and tested** 3 of 5\n" + gaps, report)
         self.assertEqual(self.run_check(down), [])
 
     def test_a_report_without_appendix_z_has_no_figure_and_says_why(self) -> None:
         path = self.dir / "report.md"
         path.write_text(GOOD[:GOOD.index("## Z. Requirements checklist")], encoding="utf-8")
-        figure, problems = check_report_ids.implemented_figure(self.requirements, path)
+        figure, problems = check_report_ids.implemented_and_tested_figure(self.requirements, path)
         self.assertIsNone(figure)
         self.assertTrue(any("no appendix Z heading" in p for p in problems), problems)
 
     def test_reqs_card_showing_the_figure_passes(self) -> None:
-        card = "- **100% REQs implemented** 5 of 5 spec ids\n\n## 5. Requirements list"
-        self.assertEqual(self.run_check(GOOD.replace("## 5. Requirements list", card, 1)), [])
+        self.assertEqual(self.run_check(with_cards(CARDS)), [])
 
-    def test_implemented_figure_counts_only_implemented_rows(self) -> None:
-        # The validator gate reads this figure: two rows Not built must lower it, not leave it at 6 of 6.
+    # The Gaps card splits N - X by kind. GOOD leaves REQ-002 (PARTIAL) and NFR-03 (NOT OBSERVABLE) open.
+    def _gaps(self, gaps: str) -> str:
+        return with_cards(CARD + gaps + "\n")
+
+    def test_a_gaps_card_matching_the_rows_passes(self) -> None:
+        self.assertEqual(self.run_check(self._gaps("- **2 Open** 1 failing · 1 not observable")), [])
+
+    def test_a_gaps_card_with_the_wrong_total_fails(self) -> None:
+        self.assertFlags(self._gaps("- **3 Open** 1 failing · 2 not observable"),
+                         "the Gaps card says 3 open, but appendix Z's spec-id rows leave 2 of 5")
+
+    def test_a_gaps_card_whose_parts_dont_add_up_fails(self) -> None:
+        self.assertFlags(self._gaps("- **2 Open** 1 failing"),
+                         "the Gaps card's parts (1 failing) don't add up to its 2 open")
+
+    def test_a_gaps_card_that_misnames_a_kind_fails(self) -> None:
+        self.assertFlags(self._gaps("- **2 Open** 2 not observable"),
+                         "the Gaps card says 2 not observable, but the spec-id rows count 1 failing, 1 not observable")
+
+    def test_the_old_implemented_only_card_fails(self) -> None:
+        self.assertFlags(with_cards("- **100% REQs implemented** 5 of 5 spec ids\n" + GAPS),
+                         "label it `REQs implemented and tested`", "count 3 of 5 implemented and tested (60%)")
+
+    def test_a_card_that_counts_not_observable_as_passing_fails(self) -> None:
+        self.assertFlags(with_cards("- **80% REQs implemented and tested** 4 of 5 expected spec ids\n" + GAPS),
+                         "card says 80% (4 of 5)")
+
+    # The cards the check reads are the ones the PDF puts on the cover: a bold-number list in the front matter
+    # or section 0, its wrapped captions joined. Exactly one of each, with a caption that is nothing but its parts.
+    def test_a_report_with_neither_card_fails(self) -> None:
+        self.assertFlags(with_cards(""), "has no `REQs implemented and tested` card on the cover",
+                         "has no Gaps card (`**G Open**`) on the cover")
+
+    def test_cards_after_appendix_z_are_not_on_the_cover(self) -> None:
+        self.assertFlags(with_cards("") + "\n" + CARDS, "has no `REQs implemented and tested` card on the cover",
+                         "is not on the cover")
+
+    def test_two_cards_of_a_kind_on_the_cover_fail(self) -> None:
+        self.assertFlags(with_cards(CARDS + GAPS), "has 2 Gaps cards on the cover")
+
+    def test_a_gaps_caption_with_text_that_isnt_a_part_fails(self) -> None:
+        self.assertFlags(with_cards(CARD + "- **2 Open** 1 failing · 1 not observable · 999 deferred\n"), "999 deferred")
+
+    def test_a_gaps_caption_naming_a_kind_twice_fails(self) -> None:
+        self.assertFlags(with_cards(CARD + "- **2 Open** 1 failing · 0 failing · 1 not observable\n"),
+                         "names failing twice")
+
+    def test_a_requirements_card_with_no_count_fails(self) -> None:
+        self.assertFlags(with_cards("- **60% REQs implemented and tested** of the expected spec ids\n" + GAPS),
+                         "gives no `X of N` count")
+
+    def test_captions_wrapped_onto_an_indented_line_are_read_whole(self) -> None:
+        wrapped = ("- **60% REQs implemented and tested** 3 of\n  5 expected spec ids\n"
+                   "- **2 Open** 1 failing ·\n  1 not observable\n")
+        self.assertEqual(self.run_check(with_cards(wrapped)), [])
+
+    def test_a_wrapped_card_label_off_the_cover_is_flagged(self) -> None:
+        stray = "\n## A. Traceability\n\n- **100% REQs implemented\n  and tested** 5 of 5 expected spec ids\n"
+        self.assertFlags(GOOD.replace("\n## A. Traceability\n", stray, 1), "is not on the cover")
+
+    def test_wrapped_lines_are_joined_without_copying_the_rest_of_the_report(self) -> None:
+        class NoSlices(list):
+            def __getitem__(self, key):
+                if isinstance(key, slice):
+                    raise AssertionError("sliced the report: {!r}".format(key))
+                return super().__getitem__(key)
+
+        lines = NoSlices(["- **100% REQs implemented", "  and tested** 5 of 5", "", "  - next", "text", "\tcontinued"])
+        self.assertEqual(check_report_ids.with_wrapped_lines(lines),
+                         ["- **100% REQs implemented and tested** 5 of 5", "  and tested** 5 of 5", "",
+                          "  - next", "text continued", "\tcontinued"])
+
+    # Additions carry the same Status and Tested columns, so their two halves must agree too.
+    def test_an_addition_whose_status_and_tested_disagree_fails(self) -> None:
+        for row, needle in (("| ADD-01 | Dark mode | Implemented, tested | FAIL |",
+                             "ADD-01 is `Implemented, tested` but its Tested cell says FAIL"),
+                            ("| ADD-01 | Dark mode | Implemented, not tested | PASS |",
+                             "ADD-01 is `Implemented, not tested` but its Tested cell says PASS")):
+            with self.subTest(row=row):
+                self.assertFlags(GOOD.replace("| ADD-01 | Dark mode | Implemented, tested | PASS |", row), needle)
+
+    def test_an_addition_whose_status_and_tested_agree_passes(self) -> None:
+        report = GOOD.replace("| ADD-01 | Dark mode | Implemented, tested | PASS |",
+                              "| ADD-01 | Dark mode | Implemented, not tested | NOT TESTED: no theme switch driven |")
+        self.assertEqual(self.run_check(report), [])
+
+    # A section-5 `Implemented, ...` status says whether the row was driven to PASS, so it must agree with Tested.
+    def test_implemented_not_tested_with_a_pass_fails(self) -> None:
+        report = (GOOD.replace("| Implemented, not tested | PARTIAL | Approvals |",
+                               "| Implemented, not tested | PASS | Approvals |")
+                  .replace("| Yes | Partial |", "| Yes | Yes |").replace("Tested: 4 of 5", "Tested: 5 of 5")
+                  .replace("60%", "80%").replace("3 of 5", "4 of 5").replace("**2 Open** 1 failing · ", "**1 Open** "))
+        self.assertFlags(report, "REQ-002 is `Implemented, not tested` but its Tested cell says PASS")
+        path = self.dir / "report.md"
+        self.assertIsNone(check_report_ids.implemented_and_tested_figure(self.requirements, path)[0])
+
+    def test_implemented_tested_without_a_pass_fails(self) -> None:
+        for verdict, needle in (("PARTIAL", "only a PASS row is `Implemented, tested`"),
+                                ("FAIL", "a FAIL lands on Partial or lower")):
+            report = GOOD.replace("| Implemented, tested | PASS | NewOrder |",
+                                  "| Implemented, tested | {} | NewOrder |".format(verdict))
+            self.assertFlags(report, "REQ-001 is `Implemented, tested` but its Tested cell says " + verdict, needle)
+
+    def test_implemented_not_tested_with_a_fail_fails(self) -> None:
+        self.assertFlags(GOOD.replace("| Implemented, not tested | PARTIAL | Approvals |",
+                                      "| Implemented, not tested | FAIL | Approvals |"),
+                         "REQ-002 is `Implemented, not tested` but its Tested cell says FAIL")
+
+    def test_a_card_count_may_group_its_thousands(self) -> None:
+        card = ["- **68% REQs implemented and tested** 1,532 of 2,222 expected spec ids; 689 not observable"]
+        self.assertEqual(check_report_ids.reqs_card("r.md", card, (1532, 2222)), [])
+        self.assertTrue(check_report_ids.reqs_card("r.md", card, (1532, 1533)))
+
+    def test_figure_counts_only_implemented_and_tested_rows(self) -> None:
+        # The validator gate reads this figure: a passing row Not built must lower it.
         report = GOOD
         for rid, z in (("REQ-001", "Staff can enter orders"), ("REQ-002", "Approvers see the orders waiting for them")):
             row = next(line for line in report.splitlines() if line.startswith("| REQ-0000")
@@ -268,15 +381,17 @@ class CheckReportIdsTest(unittest.TestCase):
             report = report.replace("| {} | {} | Yes | {} |".format(rid, z, "Yes" if rid == "REQ-001" else "Partial"),
                                     "| {} | {} | No | No |".format(rid, z))
         report = report.replace("Implemented: 6 of 6. Tested: 4 of 5.", "Implemented: 4 of 6. Tested: 3 of 5.")
+        report = with_cards("- **40% REQs implemented and tested** 2 of 5 expected spec ids\n"
+                            "- **3 Open** 2 not built · 1 not observable\n", report)
         path = self.dir / "report.md"
         path.write_text(report, encoding="utf-8")
-        self.assertEqual(check_report_ids.implemented_figure(self.requirements, path), ((3, 5), []))
+        self.assertEqual(check_report_ids.implemented_and_tested_figure(self.requirements, path), ((2, 5), []))
 
-    def test_implemented_figure_of_a_failing_report_is_none(self) -> None:
+    def test_figure_of_a_failing_report_is_none(self) -> None:
         # A totals line that overstates its rows can't be the gate's number.
         path = self.dir / "report.md"
         path.write_text(GOOD.replace("Implemented: 6 of 6.", "Implemented: 6 of 5."), encoding="utf-8")
-        figure, problems = check_report_ids.implemented_figure(self.requirements, path)
+        figure, problems = check_report_ids.implemented_and_tested_figure(self.requirements, path)
         self.assertIsNone(figure)
         self.assertTrue(any("appendix Z says implemented 6 of 5" in p for p in problems), problems)
 
@@ -290,7 +405,7 @@ class CheckReportIdsTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = check_report_ids.main([str(self.requirements), str(path), "--figure"])
         self.assertEqual(code, 0)
-        self.assertIn("REQS IMPLEMENTED 5 of 5 (100%)", out.getvalue())
+        self.assertIn("REQS IMPLEMENTED AND TESTED 3 of 5 (60%)", out.getvalue())
 
     def test_dropped_id(self) -> None:
         report = GOOD.replace("| NFR-03 | Pages load", "| NOTE | Pages load")
@@ -331,7 +446,9 @@ class CheckReportIdsTest(unittest.TestCase):
     def test_capability_ids_from_the_brief(self) -> None:
         report = GOOD.replace("| IN-01 |", "| CAP-01 |")
         self.assertFlags(report, "cites CAP-01")
-        brief = self.with_capabilities(report, "| CAP-01 | Capture an order | REQ-001 | NewOrder |\n")
+        brief = self.write_brief(report)
+        brief.write_text(brief.read_text(encoding="utf-8") + "\n## 6. Capabilities\n\n| Cap | Name | Spec | Screen |\n"
+                         "|---|---|---|---|\n| CAP-01 | Capture an order | REQ-001 | NewOrder |\n", encoding="utf-8")
         self.assertEqual(self.run_check(report, [brief]), [])
 
     def test_respelling_in_another_row_cell(self) -> None:
@@ -340,7 +457,8 @@ class CheckReportIdsTest(unittest.TestCase):
 
     def test_brief_respelling_is_not_admitted(self) -> None:
         report = GOOD.replace("REQ-001 and REQ-002 are built", "REQ-01 and REQ-002 are built")
-        brief = self.with_capabilities(report, "| CAP-01 | Capture an order | REQ-01 | NewOrder |\n")
+        brief = self.dir / "brief.md"
+        brief.write_text("| CAP-01 | Capture an order | REQ-01 | NewOrder |\n", encoding="utf-8")
         problems = self.run_check(report, [brief])
         self.assertTrue(any("respells spec id REQ-001 as REQ-01" in p for p in problems), problems)
 
@@ -369,7 +487,7 @@ class CheckReportIdsTest(unittest.TestCase):
                                         "Story | Implemented, tested | PASS | y | z |\n| REQ-00005 | Non-functional | NFR-03 | Pages load"))
         report = report.replace("| NFR-03 | none | spec 09 |", "| US-002 | y | z |\n| NFR-03 | none | spec 09 |")
         report = report.replace("| IN-01 | Orders export", "| US-002 | A story | Yes | Yes |\n| IN-01 | Orders export")
-        report = report.replace("Implemented: 6 of 6. Tested: 4 of 5.", "Implemented: 7 of 7. Tested: 5 of 6.")
+        report = one_more_passing(report)
         self.assertEqual(self.run_check(report), [])
         problems = self.run_check(report.replace("REQ-001 and REQ-002 are built", "REQ-001 and REQ-002 are built for us 2 regions"))
         self.assertEqual(problems, [])
@@ -399,8 +517,10 @@ class CheckReportIdsTest(unittest.TestCase):
 
     def test_brief_admits_only_capability_ids(self) -> None:
         report = GOOD.replace("| IN-01 |", "| FR-900 |")
-        brief = self.with_capabilities(GOOD.replace("| IN-01 |", "| CAP-01 |"), "| FR-900 | Invented | REQ-001 | NewOrder |\n"
-                                             "| CAP-01 | Capture | REQ-001 | NewOrder |\n")
+        brief = self.write_brief(GOOD.replace("| IN-01 |", "| CAP-01 |"))
+        brief.write_text(brief.read_text(encoding="utf-8") + "\n## 6. Capabilities\n\n| Cap | Name | Spec | Screen |\n"
+                         "|---|---|---|---|\n| FR-900 | Invented | REQ-001 | NewOrder |\n"
+                         "| CAP-01 | Capture | REQ-001 | NewOrder |\n", encoding="utf-8")
         self.assertTrue(any("cites FR-900" in p for p in self.run_check(report, [brief])))
         self.assertEqual(self.run_check(GOOD.replace("| IN-01 |", "| CAP-01 |"), [brief]), [])
 
@@ -486,7 +606,7 @@ class CheckReportIdsTest(unittest.TestCase):
                                 "| NFR-03 | none | spec 09 |\n| PMODEL-ORD100-0001 | Order.Submit | ORD100.pmodel:12 |")
         report = report.replace("| IN-01 | Orders export",
                                 "| `PMODEL-ORD100-0001` | Orders over the limit wait | Yes | Yes |\n| IN-01 | Orders export")
-        report = report.replace("Implemented: 6 of 6. Tested: 4 of 5.", "Implemented: 7 of 7. Tested: 5 of 6.")
+        report = one_more_passing(report)
         self.assertEqual(self.run_check(report, business_specs=[spec]), [])
         # Without the Business Spec the id is not a spec id, so its row is flagged rather than passed.
         self.assertFlags(report, "cites PMODEL-ORD100-0001, which is not in the spec (if the Business Spec numbers "
@@ -632,12 +752,6 @@ class CheckReportIdsTest(unittest.TestCase):
         # The running number is not a spec id, so it never reads as a respelling of REQ-001.
         self.assertFalse(any("respells" in p for p in self.run_check(GOOD)))
 
-    def with_capabilities(self, report: str, rows: str) -> Path:
-        """A brief whose section 5 matches `report`, plus a capability table after it."""
-        brief = self.write_brief(report)
-        brief.write_text(brief.read_text(encoding="utf-8") + "\n## 6. Capabilities\n\n" + rows, encoding="utf-8")
-        return brief
-
     def write_brief(self, report: str) -> Path:
         """A Business Brief whose section 5 is the report's numbered table, minus the build columns."""
         rows = [line for line in report.split("## A.")[0].split("### Additions")[0].splitlines()
@@ -665,6 +779,27 @@ class CheckReportIdsTest(unittest.TestCase):
         self.assertTrue(any("lists 6 requirements but Northwind-business-brief.md section 5 lists 7" in p
                             for p in self.run_check(GOOD, specs=[longer])))
 
+    def test_the_brief_is_numbered_too(self) -> None:
+        brief = self.write_brief(GOOD)
+        brief.write_text(brief.read_text(encoding="utf-8").replace("| REQ-00002 |", "| REQ-00009 |"), encoding="utf-8")
+        self.assertTrue(any("Northwind-business-brief.md" in p and "expected REQ-00002" in p
+                            for p in self.run_check(GOOD, specs=[brief])))
+
+    def test_a_brief_without_a_numbered_section_5_fails(self) -> None:
+        # No section 5 at all: the one-for-one comparison can't run, so it is a failure, not a skip.
+        brief = self.write_brief(GOOD)
+        no_section = self.dir / "no-section-brief.md"
+        no_section.write_text(brief.read_text(encoding="utf-8").replace("## 5. Requirements", "## 6. Other"),
+                              encoding="utf-8")
+        self.assertTrue(any("no-section-brief.md: has no section 5" in p
+                            for p in self.run_check(GOOD, specs=[no_section])), self.run_check(GOOD, specs=[no_section]))
+        # Section 5 with only the header row and separator: no rows to compare.
+        empty = self.dir / "empty-brief.md"
+        empty.write_text("# Northwind\n\n## 5. Requirements\n\n| Req ID | Type | Source id | Description |\n"
+                         "|---|---|---|---|\n", encoding="utf-8")
+        self.assertTrue(any("empty-brief.md: section 5 has no requirements rows" in p
+                            for p in self.run_check(GOOD, specs=[empty])), self.run_check(GOOD, specs=[empty]))
+
     def test_a_brief_without_a_section_5_table_fails(self) -> None:
         brief = self.write_brief(GOOD)
         good = brief.read_text(encoding="utf-8")
@@ -680,11 +815,34 @@ class CheckReportIdsTest(unittest.TestCase):
                 problems = self.run_check(GOOD, specs=[brief])
                 self.assertTrue(any("no section-5 requirements table" in p for p in problems), problems)
 
-    def test_the_brief_is_numbered_too(self) -> None:
+
+    def test_a_brief_table_missing_only_source_id_fails(self) -> None:
         brief = self.write_brief(GOOD)
-        brief.write_text(brief.read_text(encoding="utf-8").replace("| REQ-00002 |", "| REQ-00009 |"), encoding="utf-8")
-        self.assertTrue(any("Northwind-business-brief.md" in p and "expected REQ-00002" in p
-                            for p in self.run_check(GOOD, specs=[brief])))
+        text = brief.read_text(encoding="utf-8")
+        lines = [("| " + " | ".join(c.strip() for i, c in enumerate(line.strip("|").split("|")) if i != 2) + " |")
+                 if line.startswith("|") else line for line in text.splitlines()]
+        brief.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        problems = self.run_check(GOOD, specs=[brief])
+        self.assertTrue(any("Northwind-business-brief.md" in p and "has no Source id column" in p for p in problems),
+                        problems)
+
+    def test_a_brief_with_two_numbered_tables_fails(self) -> None:
+        brief = self.write_brief(GOOD)
+        extra = ("\n### More requirements\n\n| Req ID | Type | Source id | Description |\n|---|---|---|---|\n"
+                 "| REQ-00001 | Business rule | BR-999 | A requirement the report never lists |\n")
+        brief.write_text(brief.read_text(encoding="utf-8") + extra, encoding="utf-8")
+        problems = self.run_check(GOOD, specs=[brief])
+        self.assertTrue(any("section 5 has 2 tables numbered by Req ID" in p for p in problems), problems)
+
+    def test_every_spec_brief_is_compared(self) -> None:
+        good = self.write_brief(GOOD)
+        other = self.dir / "second-brief.md"
+        other.write_text(good.read_text(encoding="utf-8").replace("| REQ-00005 | Non-functional |",
+                                                                  "| REQ-00005 | Business rule |"), encoding="utf-8")
+        self.assertEqual(self.run_check(GOOD, specs=[good]), [])
+        problems = self.run_check(GOOD, specs=[good, other])
+        self.assertTrue(any("second-brief.md section 5 has REQ-00005" in p for p in problems), problems)
+        self.assertFalse(any("Northwind-business-brief.md section 5 has" in p for p in problems), problems)
 
     def test_a_missing_status_column_fails_once(self) -> None:
         problems = self.run_check(GOOD.replace("| Source id | Description | Status |", "| Source id | Description | State |"))
@@ -732,7 +890,10 @@ class CheckReportIdsTest(unittest.TestCase):
     def test_a_split_overview_numbered_by_req_id_reads_its_source_ids(self) -> None:
         # The overview's table carries a trailing Domains column; the domain specs' tables don't.
         overview = self.dir / "Northwind-Business-Spec.md"
-        overview.write_text(NUMBERED_OVERVIEW, encoding="utf-8")
+        overview.write_text(NUMBERED_BUSINESS_SPEC.replace("| Description |\n|---|---|---|---|",
+                                                           "| Description | Domains |\n|---|---|---|---|---|")
+                            .replace("limit |", "limit | Orders |").replace("orders |", "orders | Orders |"),
+                            encoding="utf-8")
         domain = self.dir / "domains" / "001-orders" / "Northwind-Orders-Business-Spec.md"
         domain.parent.mkdir(parents=True)
         domain.write_text(NUMBERED_BUSINESS_SPEC, encoding="utf-8")
@@ -752,6 +913,7 @@ class CheckReportIdsTest(unittest.TestCase):
                 problems = self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[spec])
                 self.assertEqual(len(problems), 1, problems)
                 self.assertIn("(REQ-00001): the Source id cell", problems[0])
+                self.assertIn("names no spec id", problems[0])
                 self.assertIn("is not a single spec id", problems[0])
         # No Source id column and a requirements.json that numbers nothing: no spec id, so it fails.
         spec.write_text(NUMBERED_BUSINESS_SPEC.replace("| Source id ", "| Origin "), encoding="utf-8")
@@ -759,6 +921,26 @@ class CheckReportIdsTest(unittest.TestCase):
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("Northwind-Business-Spec.md: its requirements table shows the Req ID only", problems[0])
         self.assertIn("has a `req_number`", problems[0])
+
+    def test_every_bad_source_id_row_is_named_at_once(self) -> None:
+        spec = self.dir / "Northwind-Business-Spec.md"
+        spec.write_text(NUMBERED_BUSINESS_SPEC.replace("| PMODEL-ORD100-0001 |", "| - |")
+                        .replace("| REQ-001 |", "| REQ-001, REQ-002 |"), encoding="utf-8")
+        problems = self.run_check(GOOD, business_specs=[spec])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("(REQ-00001): the Source id cell '-' is not a single spec id", problems[0])
+        self.assertIn("(REQ-00002): the Source id cell 'REQ-001, REQ-002' is not a single spec id", problems[0])
+
+    def test_every_req_id_requirements_json_does_not_number_is_named_at_once(self) -> None:
+        write_numbered(self.requirements, SPEC_IDS)
+        spec = self.dir / "Northwind-Business-Spec.md"
+        spec.write_text(REQ_ID_ONLY_BUSINESS_SPEC.replace("| REQ-00001 |", "| REQ-00009 |")
+                        .replace("| REQ-00002 |", "|  |"), encoding="utf-8")
+        problems = self.run_check(GOOD, business_specs=[spec])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("the Req ID 'REQ-00009' is no `req_number` in the requirements.json beside it", problems[0])
+        self.assertIn("the Req ID '' is no `req_number`", problems[0])
+
 
     def test_a_business_spec_showing_the_req_id_only_reads_its_ids_from_requirements_json(self) -> None:
         # The table shows REQ-00001 only; requirements.json's req_number says which spec id it is.
@@ -801,67 +983,6 @@ class CheckReportIdsTest(unittest.TestCase):
         self.assertIn("Northwind-Orders-Business-Spec.md: its requirements table shows the Req ID only, and there "
                       "is no requirements.json beside it", problems[0])
 
-    def test_every_req_id_requirements_json_does_not_number_is_named_at_once(self) -> None:
-        write_numbered(self.requirements, SPEC_IDS)
-        spec = self.dir / "Northwind-Business-Spec.md"
-        spec.write_text(REQ_ID_ONLY_BUSINESS_SPEC.replace("| REQ-00001 |", "| REQ-00009 |")
-                        .replace("| REQ-00002 |", "|  |"), encoding="utf-8")
-        problems = self.run_check(GOOD, business_specs=[spec])
-        self.assertEqual(len(problems), 1, problems)
-        self.assertIn("the Req ID 'REQ-00009' is no `req_number` in the requirements.json beside it", problems[0])
-        self.assertIn("the Req ID '' is no `req_number`", problems[0])
-
-    def test_every_bad_source_id_row_is_named_at_once(self) -> None:
-        spec = self.dir / "Northwind-Business-Spec.md"
-        spec.write_text(NUMBERED_BUSINESS_SPEC.replace("| PMODEL-ORD100-0001 |", "| - |")
-                        .replace("| REQ-001 |", "| REQ-001, REQ-002 |"), encoding="utf-8")
-        problems = self.run_check(GOOD, business_specs=[spec])
-        self.assertEqual(len(problems), 1, problems)
-        self.assertIn("(REQ-00001): the Source id cell '-' is not a single spec id", problems[0])
-        self.assertIn("(REQ-00002): the Source id cell 'REQ-001, REQ-002' is not a single spec id", problems[0])
-
-    def test_formatting_cannot_hide_a_req_id_source_id(self) -> None:
-        spec = self.dir / "Northwind-Business-Spec.md"
-        for cell in ("`PMODEL-ORD100-0001`", "_PMODEL-ORD100-0001_", "**PMODEL-ORD100-0001**",
-                     "[PMODEL-ORD100-0001](#rule-1)"):
-            with self.subTest(cell=cell):
-                spec.write_text(NUMBERED_BUSINESS_SPEC.replace("| PMODEL-ORD100-0001 |", "| {} |".format(cell)),
-                                encoding="utf-8")
-                self.assertEqual(check_report_ids.business_spec_ids(spec, self.requirements),
-                                 ["PMODEL-ORD100-0001", "REQ-001"])
-                problems = self.run_check(GOOD, business_specs=[spec])
-                for label in ("section 5", "appendix A", "appendix Z"):
-                    self.assertTrue(any("no {} row: PMODEL-ORD100-0001".format(label) in p for p in problems),
-                                    problems)
-
-    def test_a_numbered_requirements_to_confirm_table_reads_its_source_ids(self) -> None:
-        overview = self.dir / "Northwind-Business-Spec.md"
-        domain = self.dir / "domains" / "001-orders" / "Northwind-Orders-Business-Spec.md"
-        domain.parent.mkdir(parents=True)
-        domain.write_text(NUMBERED_BUSINESS_SPEC.replace(
-            "| REQ-00001 | business rule | PMODEL-ORD100-0001 | An order over the customer's limit waits for approval |\n",
-            "").replace("REQ-00002", "REQ-00001"), encoding="utf-8")
-        # Its only requirements table: the to-confirm rows are spec ids the report must cite.
-        overview.write_text(NUMBERED_TO_CONFIRM, encoding="utf-8")
-        self.assertEqual(check_report_ids.business_spec_ids(overview, self.requirements, split=True),
-                         ["PMODEL-ORD100-0001"])
-        problems = self.run_check(GOOD, business_specs=[overview, domain])
-        self.assertTrue(any("no section 5 row: PMODEL-ORD100-0001" in p for p in problems), problems)
-        self.assertEqual(self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[overview, domain]),
-                         [])
-        # Beside a section-5 table headed ID, both tables' ids count, section 5's first.
-        overview.write_text(BUSINESS_SPEC.replace("| PMODEL-ORD100-0001 | If Order.Total > Customer.Limit | "
-                                                  "ORD100.pmodel:12 |\n", "")
-                            + "\n" + NUMBERED_TO_CONFIRM.split("## 9. Open questions\n\n")[1], encoding="utf-8")
-        found = check_report_ids.business_spec_ids(overview, self.requirements, split=True)
-        self.assertEqual(found[-1], "PMODEL-ORD100-0001")
-        self.assertGreater(len(found), 1, found)
-        # Without its Source id column, a requirements.json that numbers nothing names no spec id: it fails.
-        overview.write_text(NUMBERED_TO_CONFIRM.replace("| Source id ", "| Origin "), encoding="utf-8")
-        problems = self.run_check(GOOD, business_specs=[overview, domain])
-        self.assertEqual(len(problems), 1, problems)
-        self.assertIn("its requirements table shows the Req ID only", problems[0])
-
     def test_a_req_id_requirements_json_gives_two_ids_fails(self) -> None:
         # One Req ID on two entries: the row could be either, so the check fails rather than pick the first.
         write_numbered(self.requirements, SPEC_IDS)
@@ -878,17 +999,21 @@ class CheckReportIdsTest(unittest.TestCase):
     def test_a_header_only_req_id_table_numbers_nothing(self) -> None:
         # The current table shows the Req ID only; with no rows it names no id, so nothing is added.
         spec = self.dir / "Northwind-Business-Spec.md"
-        spec.write_text("# Northwind\n\n## 5. Requirements list\n\n| Req ID | Type | Description |\n|---|---|---|\n",
-                        encoding="utf-8")
+        spec.write_text(REQ_ID_ONLY_BUSINESS_SPEC.split("| REQ-00001")[0], encoding="utf-8")
         self.assertEqual(check_report_ids.business_spec_ids(spec, self.requirements), [])
         self.assertEqual(self.run_check(GOOD, business_specs=[spec]), [])
 
-    def test_a_req_id_table_reads_its_columns_in_any_order(self) -> None:
+    def test_a_req_id_requirements_json_does_not_number_fails(self) -> None:
+        write_numbered(self.requirements, SPEC_IDS)
         spec = self.dir / "Northwind-Business-Spec.md"
-        spec.write_text("# Northwind\n\n## 5. Requirements list\n\n| Type | Req ID | Description | Source id |\n"
-                        "|---|---|---|---|\n| business rule | REQ-00001 | Credit limit | RULE-047 |\n"
-                        "| functional requirement | REQ-00002 | Enter orders | REQ-001 |\n", encoding="utf-8")
-        self.assertEqual(check_report_ids.business_spec_ids(spec, self.requirements), ["RULE-047", "REQ-001"])
+        for number in ("REQ-00009", ""):
+            with self.subTest(number=number):
+                spec.write_text(REQ_ID_ONLY_BUSINESS_SPEC.replace("| REQ-00002 |", "| {} |".format(number)),
+                                encoding="utf-8")
+                problems = self.run_check(GOOD, business_specs=[spec])
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn("Northwind-Business-Spec.md:", problems[0])
+                self.assertIn("is no `req_number` in the requirements.json beside it", problems[0])
 
     def test_a_business_spec_with_neither_table_names_both_shapes(self) -> None:
         spec = self.dir / "Northwind-Business-Spec.md"
@@ -989,7 +1114,8 @@ class CheckReportIdsTest(unittest.TestCase):
                             "| ID | Domains | Requirement |\n|---|---|---|\n| PMODEL-ORD100-0001 | - | Limit |\n"
                             "| PMODEL-ORD100-0002 | - | Credit hold |\n", encoding="utf-8")
         both = with_rule(with_rule(GOOD, "PMODEL-ORD100-0001"), "PMODEL-ORD100-0002").replace(
-            "Implemented: 7 of 7. Tested: 5 of 6.", "Implemented: 8 of 8. Tested: 6 of 7.")
+            "Implemented: 7 of 7. Tested: 5 of 6.", "Implemented: 8 of 8. Tested: 6 of 7.").replace(
+            "- **66% REQs implemented and tested** 4 of 6", "- **71% REQs implemented and tested** 5 of 7")
         self.assertEqual(self.run_check(both, business_specs=[overview]), [])
         problems = self.run_check(with_rule(GOOD, "PMODEL-ORD100-0001"), business_specs=[overview])
         self.assertTrue(any("no section 5 row: PMODEL-ORD100-0002" in p for p in problems), problems)
@@ -1267,7 +1393,7 @@ class TestIdTest(unittest.TestCase):
         report = cited(linked(GOOD)).replace("#req-REQ-002) TEST-004", "#req-REQ-002) TEST-004, TEST-099")
         self.assertFlags(self.run_check(report), "cites test TEST-099, which isn't in the Test Evidence Pack's run")
         prose = cited(linked(GOOD)).replace("RULE-012 is Changed.", "RULE-012 is Changed (TEST-777).")
-        self.assertFlags(self.run_check(prose), "report.md:5: cites test TEST-777")
+        self.assertFlags(self.run_check(prose), "report.md:8: cites test TEST-777")
 
     def test_a_test_id_cited_for_a_requirement_it_does_not_prove_fails(self) -> None:
         report = cited(linked(GOOD)).replace("#req-REQ-001) TEST-001", "#req-REQ-001) TEST-001, TEST-004")
@@ -1286,6 +1412,12 @@ class TestIdTest(unittest.TestCase):
         wrong = cited(linked(GOOD)).replace("#req-REQ-001) TEST-001", "#req-REQ-001) TEST-001, TEST-004")
         self.assertFlags(self.run_check(wrong, verdicts, proven_by),
                          "cites TEST-004 for REQ-001, but the run doesn't tag TEST-004 with REQ-001")
+
+    def test_a_malformed_test_id_whose_number_is_not_in_the_run_fails(self) -> None:
+        # Neither number is in the run, so there is no id it could be a respelling of; it still isn't one.
+        for bad in ("TEST-12", "test-099"):
+            report = cited(linked(GOOD)).replace("#req-REQ-002) TEST-004", "#req-REQ-002) TEST-004, " + bad)
+            self.assertFlags(self.run_check(report), "cites {}, which is not a test id".format(bad))
 
     def test_a_respelled_test_id_fails(self) -> None:
         report = cited(linked(GOOD)).replace("#req-REQ-001) TEST-001", "#req-REQ-001) TEST-01")

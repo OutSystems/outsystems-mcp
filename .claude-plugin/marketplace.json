@@ -10,7 +10,7 @@
     {
       "name": "outsystems",
       "description": "Edit, publish, deploy, and search OutSystems apps, and manage external libraries, from your AI assistant. Connects to your own OutSystems tenant's MCP server over OAuth.",
-      "version": "1.15.0",
+      "version": "2.0.0",
       "author": {
         "name": "OutSystems AI Platform"
       },
@@ -18,12 +18,21 @@
     },
     {
       "name": "legacy-modernization",
-      "description": "[Limited availability] Modernize legacy applications onto OutSystems on a live ODC tenant: extract the requirements from legacy sources (/extract-requirements), design the replacement app (/generate-design-options), build and verify it (/workflow-legacy-app), the migration close-out documents, the test evidence pack, a toolkit overview (/how-it-works), and the planner, designer, developer, reviewer, tester and reporter roles. Uses the outsystems plugin's MCP server and its Mentor build skills.",
-      "version": "3.1.2",
+      "description": "[Limited availability] Modernize legacy applications onto OutSystems on a live ODC tenant: extract the requirements from legacy sources (/extract-requirements), design the replacement app (/generate-design-options), build and verify it (/workflow-legacy-app), the migration close-out documents, the test evidence pack, an overview (/how-it-works), and the planner, designer, developer, reviewer, tester and reporter roles. Uses the outsystems plugin's MCP server and its Mentor build skills.",
+      "version": "3.2.0",
       "author": {
         "name": "OutSystems"
       },
       "source": "./legacy-modernization"
+    },
+    {
+      "name": "outsystems-design-to-app",
+      "description": "[Beta] Build a draft OutSystems app through your ODC tenant's Mentor from a design: a Figma URL, a screenshot, an HTML mockup, or front-end code. Needs the outsystems plugin, which carries the main OutSystems skill and sets up your tenant's MCP server.",
+      "version": "2.0.0",
+      "author": {
+        "name": "OutSystems AI Platform"
+      },
+      "source": "./design-to-app"
     }
   ]
 }

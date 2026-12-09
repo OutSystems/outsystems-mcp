@@ -88,14 +88,23 @@ capability. Re-frame each one, and keep the trace back to its source:
   check the `<App> TEST-007` citations against that app's `summary.json` by hand.
 
   Add `--figure` to print the report's requirements figure,
-  `REQS IMPLEMENTED X of N (P%)`, once every check passes: the spec ids whose
-  appendix-Z row answers Implemented Yes, over every spec id (report-local
-  `IN-nn` / `CAP-nn` rows don't count), P rounded down. It is the page-1
-  `**P% REQs implemented** X of N` card, and the check fails a card that says
-  otherwise. In `/workflow-legacy-app` the
-  validator gate reads that figure from the **intermediate** Implementation Report
-  (`implemented_figure` in the script), and the final report, which is the last
-  intermediate one made final, may not show a lower one.
+  `REQS IMPLEMENTED AND TESTED X of N (P%)`, once every check passes: the spec ids
+  whose appendix-Z row answers Implemented Yes AND Tested Yes, over every expected
+  spec id (report-local `IN-nn` / `CAP-nn` rows don't count), P rounded down. A
+  NOT OBSERVABLE, FAIL, PARTIAL, NOT TESTED, not built or deferred row stays in the
+  denominator as not passing. It is the page-1
+  `**P% REQs implemented and tested** X of N expected spec ids` card, and the check
+  fails a card that says otherwise or keeps the old `REQs implemented` label. It
+  holds the Gaps card beside it, `**G Open** a not built · b failing · c not
+  observable · d untested`, to the same rows too: G must be N − X, and its parts
+  must match the spec-id rows by kind and add up to G. Both cards are read where
+  the PDF renders them, the cover (the bold-number list in the front matter or
+  section 0, a wrapped caption joined): exactly one of each there, the Gaps
+  caption nothing but its parts, each kind once. In
+  `/workflow-legacy-app` the validator gate reads that figure from the
+  **intermediate** Implementation Report (`implemented_and_tested_figure` in the
+  script), and the final report, which is the last intermediate one made final,
+  may not show a lower one.
 - **`BR-nn` stays reserved for individually-identified business rules.** That is
   the id space `app/prompts/tester.md` and `app/prompts/reporter.md` reconcile
   one-to-one against test verdicts — a capability row wearing a `BR-` id silently
@@ -185,13 +194,13 @@ The pair is read side by side, so planned and built must compare box for box.
 Both documents wear the **same document-family look** (cover band, a running
 header naming the role, fonts, colours, tables: `app/prompts/reporter.md`
 § The PDF look; render the Spec with the `business-spec` role and the Report
-with `implementation-report`), and the three pictures they share are **drawn
-the same way**, same layout and legend: the data model (ER, a mermaid
-`classDiagram` in both), the site map, and
-the app landscape ("How the apps connect"). The Spec draws the planned side
-(the landscape from the Recommended migration); the Report draws the built
-side from the same source and adds the status per node. Neither is styled in
-the built app's brand.
+with `implementation-report`), and the three pictures they share, the data
+model (ER), the site map and the app landscape ("How the apps connect"), carry
+the **same names, order, direction and legend**. The Spec draws the planned
+side from its mermaid source (the landscape from the Recommended migration);
+the Report draws the built side with the report diagram kit (skill
+`outsystems-report-diagrams`) and adds the status per node. Neither is styled
+in the built app's brand.
 
 These two are in direct tension inside one agent: `app/prompts/reporter.md`
 **requires** an appendix C, "Design phase — the options explored", that names

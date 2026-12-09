@@ -13,7 +13,8 @@ Your full playbook is **`${CLAUDE_PLUGIN_ROOT}/app/prompts/developer.md`**.
 and publish discipline, the standing audits and the handoff contract. This file records
 only what changes outside the app-generator chat UI.
 
-Every other file named here is under `${CLAUDE_PLUGIN_ROOT}` too.
+Every other file named here is under `${CLAUDE_PLUGIN_ROOT}` too, except the
+`outsystems-design-to-app` skill's references (see "Notes, knowledge files, the workspace").
 
 If `${CLAUDE_PLUGIN_ROOT}` doesn't resolve (Cursor doesn't set it), `Glob` for
 `**/legacy-modernization/app/prompts/developer.md`: first in your cwd, then under the host's plugin
@@ -45,7 +46,7 @@ The playbook names in-process `mcp__…` servers that exist only inside the chat
 
 | playbook | here |
 |---|---|
-| `mcp__outsystems__*` — `authenticate`, `complete_authentication`, `app_create`, `app_list`, `app_info`, `app_refs`, `env_app`, `context_*`, the mentor tools, `publish_start`, `publish_status`, `publish_logs`, `env_deploy_history`, `deploy_messages`, `submit_feedback` | the user's own OutSystems MCP. Discover its tools at runtime and call the **bare** names (`mentor_start`, `publish_start`, `context_*`, …). **Which mentor tools exist depends on the tenant's surface** — run-based (`mentor_start` / `publish_start`) or session-based (`mentor_start_session` / `mentor_prompt`, publishing by a `Publish` prompt; no session token and no `env_key`). Read `tools/list` and follow the playbook's branch table; the poll loop and the publish flow are otherwise unchanged. |
+| `mcp__outsystems__*` — `authenticate`, `complete_authentication`, `app_create`, `app_list`, `app_info`, `app_refs`, `env_app`, `context_*`, the mentor tools, `publish_start`, `publish_status`, `publish_logs`, `env_deploy_history`, `deploy_messages`, `submit_feedback` | the user's own OutSystems MCP. Discover its tools at runtime and call the **bare** names (`mentor_start`, `publish_start`, `context_*`, …). **Which mentor tools exist depends on the tenant's surface** — run-based (`mentor_start` / `publish_start`) or session-based (`mentor_start_session` / `mentor_prompt`, publishing by a `Publish` prompt; no session token and no environment to pick). Read `tools/list` and follow the playbook's branch table; arguments are in each tool's own description. The poll loop and the publish flow are otherwise unchanged. |
 | `mcp__figma__get_design_context` / `get_screenshot` (+ metadata / variables) | the user's own Figma MCP, bare names (`get_design_context`, `get_screenshot`, `get_metadata`, `get_variable_defs`). |
 | `mcp__preview__agent_browser` (`open`, `snapshot -i`, `click`, `fill`, `select`, `wait --text`) / `get_screenshot {full_page}` | the user's Playwright MCP, bare names: `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_select_option`, `browser_take_screenshot` (full page where the server supports it). `press Enter` is `browser_press_key`; `get url` / `get text` read a fresh `browser_snapshot`. A `wait --text` check is `browser_wait_for {text}`, with the result stated. |
 | `mcp__preview__agent_browser`: `is visible` | **no equivalent** — re-run `browser_snapshot` and confirm the expected role / accessible name / text is present, then state the check and its result. |
@@ -102,16 +103,23 @@ still applies: background-start, poll the port until it answers, then print the
 There is no persisted `app/workspace/` and no Files tab. Write `notes/*.md` (source
 inventory, migration map, modernized spec) into the user's project or a path they name —
 never into the plugin dir, which a plugin update overwrites — and **print absolute
-paths** instead of pushing them. The knowledge files the playbook cites live under
-the same plugin root: the `outsystems-design-to-app` skill's `references/outsystems-ui/` and
-`references/screen-guides/` (incl. `reusable-blocks.md`), and
+paths** instead of pushing them. The knowledge files the playbook cites are the
+`outsystems-design-to-app` skill's `references/outsystems-ui/` and
+`references/screen-guides/` (incl. `reusable-blocks.md`), and this plugin's
 `app/knowledge/mentor-tasks/tasks.json` (the last holds the standing
 `security-review` / `accessibility-audit` prompts you must run before handoff).
+That skill is not in this plugin: on Claude Code it is the `outsystems-design-to-app`
+plugin, and on Cursor it ships inside the `outsystems` plugin. `Glob` for
+`**/skills/outsystems-design-to-app/references/` under the host's plugin directory, as
+for this plugin's root above.
 
 ## When a substitute is missing too
 
 Degrade and **tell the user**. Never skip silently, never claim a step you could not run.
 
+- **No `outsystems-design-to-app` skill** → its references are missing. Say so in the
+  handoff, suggest installing it (`outsystems-design-to-app@outsystems` on Claude Code),
+  and carry on without them; never guess at a block's or pattern's rules.
 - **No OutSystems MCP** → you cannot build. Stop and point the user at the plugin
   README section **If OutSystems MCP is not installed** (and
   https://github.com/OutSystems/outsystems-mcp). Do not simulate a build or
@@ -121,11 +129,11 @@ Degrade and **tell the user**. Never skip silently, never claim a step you could
   BuildReport so the reviewer/tester pick them up. "Published" is not "verified".
 - **No Figma MCP** with a Figma URL in scope → ask for exported screenshots, or leave the
   affected screens `pending`. Never invent a layout for a screen that has no design.
-- **No target app on the tenant** → `mentor_start` needs an existing `app_key`, so
-  create one with `app_create` and build into the returned `assetKey`, per the
+- **No target app on the tenant** → `mentor_start` needs an existing app, so
+  create one with `app_create` and build into the app it returns, per the
   playbook. On the session-based surface (no `app_create`) use `mentor_create_asset`
-  with `portfolioKey` and, for a web app or agent, **always pass `templateAssetKey`**
-  for its platform template (a library or workflow has none, so leave it out), all
+  in a portfolio and, for a web app or agent, **always pass its platform template**
+  (a library or workflow has none, so leave it out), all
   looked up on that tenant — a web app made without its template can never be
   published. When the tenant exposes neither tool, ask Mentor to create the app in a prompt
   (the main `outsystems` skill's way); report that the user must create it only when
@@ -144,7 +152,7 @@ the block on this host** — in the chat UI a missing or hollow `revision` / `ao
 bounced back to you; here it reaches a reporter with no tenant tools to recover either, so
 read `revision` from `app_info` once the final `publish_status` says `Finished`. When two
 or more apps are built or planned, the same goes for `app_landscape`: read each built app's
-references with `app_refs` (`key`: the app key) after your last publish, and record its
+references with `app_refs` after your last publish, and record its
 `source`, `indexedKinds` and coverage, because the reporter draws the app landscape from
 that field alone. A `context-service` answer covers only the kinds in `indexedKinds`, so
 its coverage is `unknown`; add the dependencies you wired yourself in `build_references`.

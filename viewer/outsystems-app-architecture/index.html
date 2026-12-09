@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<!--
+  OutSystems App Architecture viewer.
+
+  Draws one app's architecture from the folder the outsystems-app-architecture
+  skill writes (manifest.json and the saved tool results). The files are read
+  in this browser and go nowhere: the page has no server side, no analytics
+  and no cookies. The only thing it downloads is the graph library
+  (vis-network 9.1.9, pinned with a Subresource Integrity hash) from unpkg.com,
+  or from cdn.jsdelivr.net when unpkg fails; without it, the page lists the
+  same data as plain HTML.
+
+  build.js  turns the saved files into the bundle (a port of the skill's former build.py)
+  view.js   draws the bundle (the skill's former template.html script)
+  app.js    the folder picker, the build notes and "Save as HTML"
+  The <style id="report-style"> and <template id="tpl-app"> below are the
+  former template's styles and markup; "Save as HTML" copies them, with
+  view.js and the bundle, into one file.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>OutSystems App Architecture</title>
+  <link rel="icon" href="data:," />
+  <script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"
+          integrity="sha384-yxKDWWf0wwdUj/gPeuL11czrnKFQROnLgY8ll7En9NYoXibgg3C6NK/UDHNtUgWJ"
+          crossorigin="anonymous"></script>
+  <style id="report-style">
+    :root {
+      --os-bg: #0A0A0F;
+      --os-bg-2: #11111A;
+      --os-card: #161620;
+      --os-card-2: #1C1C28;
+      --os-border: #262633;
+      --os-border-strong: #353548;
+      --os-text: #F5F5F7;
+      --os-text-muted: #9B9BA8;
+      --os-text-dim: #6B6B7A;
+      --os-red: #FF3D52;
+      --os-red-dark: #C42030;
+      --os-red-glow: rgba(255, 61, 82, 0.18);
+
+      --c-app: #FF3D52;
+      --c-uiflow: #FBBF24;
+      --c-screen: #FF8DA0;
+      --c-action: #60A5FA;
+      --c-function: #A78BFA;
+      --c-entity: #34D399;
+      --c-enum: #14B8A6;
+      --c-structure: #22D3EE;
+      --c-role: #FB923C;
+      --c-inherited: #5B5B6E;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--os-bg);
+      color: var(--os-text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+      overflow: hidden;
+    }
+    .app { display: grid; grid-template-rows: auto auto 1fr; height: 100vh; }
+
+    /* Empty state */
+    .empty-state {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: 100vh; gap: 16px; padding: 40px; text-align: center;
+    }
+    .empty-state .mark {
+      width: 64px; height: 64px; border-radius: 16px;
+      background: linear-gradient(135deg, var(--os-red) 0%, var(--os-red-dark) 100%);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; color: white; font-size: 28px;
+      box-shadow: 0 10px 40px var(--os-red-glow);
+    }
+    .empty-state h1 { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+    .empty-state p { color: var(--os-text-muted); max-width: 500px; line-height: 1.55; font-size: 14px; }
+    .empty-state code {
+      background: var(--os-card); padding: 2px 8px; border-radius: 5px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
+      border: 1px solid var(--os-border); color: var(--os-text);
+    }
+
+    /* Header */
+    header.topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 28px;
+      background: linear-gradient(180deg, #0E0E16 0%, #0A0A0F 100%);
+      border-bottom: 1px solid var(--os-border);
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--os-red) 0%, var(--os-red-dark) 100%);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 6px 20px var(--os-red-glow);
+      font-weight: 800; color: white; font-size: 18px;
+    }
+    .brand-name { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 12px; color: var(--os-text-muted); margin-top: 2px; }
+    .header-meta { display: flex; gap: 22px; align-items: center; }
+    .meta-item { display: flex; flex-direction: column; }
+    .meta-label {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--os-text-dim); font-weight: 600;
+    }
+    .meta-value { font-size: 13px; color: var(--os-text); font-weight: 500; margin-top: 3px; }
+    .meta-value.pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--os-card-2); border: 1px solid var(--os-border);
+      padding: 3px 10px; border-radius: 999px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px;
+    }
+    .pulse {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #34D399;
+      box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.5);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.6); }
+      70% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+    }
+
+    /* Stats */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 10px;
+      padding: 14px 28px;
+      background: var(--os-bg);
+      border-bottom: 1px solid var(--os-border);
+    }
+    .stat {
+      background: linear-gradient(180deg, var(--os-card) 0%, var(--os-card-2) 100%);
+      border: 1px solid var(--os-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      position: relative; overflow: hidden;
+    }
+    .stat::before {
+      content: ""; position: absolute; left: 0; top: 0; bottom: 0;
+      width: 3px; background: var(--accent, var(--os-red));
+    }
+    .stat-label {
+      font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--os-text-muted); font-weight: 600;
+    }
+    .stat-value {
+      font-size: 22px; font-weight: 700; color: var(--os-text);
+      margin-top: 4px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+    }
+    .stat-detail { font-size: 10px; color: var(--os-text-dim); margin-top: 1px; }
+
+    /* Main */
+    main {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      height: 100%;
+      overflow: hidden;
+    }
+    aside.sidebar {
+      background: var(--os-bg-2);
+      border-right: 1px solid var(--os-border);
+      padding: 18px 18px;
+      overflow-y: auto;
+    }
+    .panel-title {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--os-text-muted); font-weight: 600;
+      margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .panel-title button {
+      background: none; border: none; color: var(--os-red);
+      font-size: 10px; letter-spacing: 0.08em; cursor: pointer; font-weight: 600;
+    }
+    .panel-title button:hover { color: #ff7184; }
+
+    .search {
+      width: 100%;
+      background: var(--os-card); border: 1px solid var(--os-border);
+      border-radius: 8px; color: var(--os-text);
+      padding: 8px 12px; font-size: 13px; font-family: inherit;
+      margin-bottom: 18px; outline: none;
+    }
+    .search:focus { border-color: var(--os-red); box-shadow: 0 0 0 3px var(--os-red-glow); }
+
+    .filter-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 22px; }
+    .filter-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 7px 8px; border-radius: 7px;
+      cursor: pointer; user-select: none;
+      transition: background 120ms;
+    }
+    .filter-row:hover { background: var(--os-card); }
+    .filter-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    .filter-row .filter-name { flex: 1; font-size: 13px; color: var(--os-text); }
+    .filter-row.is-off .filter-name { color: var(--os-text-dim); text-decoration: line-through; opacity: 0.6; }
+    .filter-row.is-off .filter-swatch { opacity: 0.35; }
+    .filter-count {
+      font-size: 11px; color: var(--os-text-muted);
+      font-variant-numeric: tabular-nums;
+      background: var(--os-card); padding: 2px 7px; border-radius: 999px;
+      border: 1px solid var(--os-border);
+    }
+    .filter-row.is-off .filter-count { opacity: 0.4; }
+
+    .ctx-block {
+      background: var(--os-card); border: 1px solid var(--os-border);
+      border-radius: 10px; padding: 12px 14px; margin-bottom: 12px;
+    }
+    .ctx-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 12px; gap: 12px; }
+    .ctx-row + .ctx-row { border-top: 1px solid var(--os-border); }
+    .ctx-key { color: var(--os-text-muted); }
+    .ctx-val { color: var(--os-text); font-weight: 500; }
+
+    /* Graph */
+    .graph-wrap {
+      position: relative;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(255, 61, 82, 0.04) 0%, transparent 60%),
+        var(--os-bg);
+      overflow: hidden;
+    }
+    #network { width: 100%; height: 100%; }
+    .graph-overlay {
+      position: absolute; top: 16px; right: 16px;
+      background: rgba(15, 15, 22, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--os-border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      width: 360px; max-width: calc(100% - 32px);
+      max-height: calc(100% - 90px); overflow-y: auto;
+      pointer-events: none;
+      opacity: 0; transition: opacity 150ms;
+    }
+    .graph-overlay.is-visible { opacity: 1; pointer-events: auto; }
+    .ov-section { margin-top: 10px; }
+    .ov-section-title {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--os-text-dim); font-weight: 600; margin-bottom: 4px;
+    }
+    .ov-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .ov-table td { padding: 3px 4px; border-top: 1px solid var(--os-border); vertical-align: top; color: var(--os-text-muted); }
+    .ov-table td:first-child { color: var(--os-text); font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; white-space: nowrap; }
+    .ov-tag {
+      display: inline-block; font-size: 9px; padding: 0 5px; margin-left: 4px; border-radius: 4px;
+      border: 1px solid var(--os-border-strong); color: var(--os-text-muted);
+    }
+    .ov-note { font-size: 10.5px; color: var(--os-text-dim); line-height: 1.4; margin-top: 4px; }
+
+    /* Fallback listing (graph library unavailable); also the List view */
+    .fallback { padding: 24px 28px; overflow-y: auto; height: 100%; }
+    .listing-view { position: absolute; inset: 0; z-index: 3; background: var(--os-bg); padding-bottom: 72px; }
+    .ctrl-btn.text { width: auto; padding: 0 12px; font-size: 12px; }
+    .ctrl-btn[aria-pressed="true"] { border-color: var(--os-red); }
+    .filter-row:focus-visible, .ctrl-btn:focus-visible { outline: 2px solid var(--os-red); outline-offset: 1px; }
+    .fallback-banner {
+      background: var(--os-card); border: 1px solid var(--os-red); border-radius: 10px;
+      padding: 12px 16px; margin-bottom: 18px; font-size: 13px; line-height: 1.5; color: var(--os-text);
+    }
+    .fallback h2 { font-size: 14px; margin: 18px 0 6px; color: var(--os-text); }
+    .fallback ul { margin: 0; padding-left: 20px; font-size: 12.5px; color: var(--os-text-muted); line-height: 1.6; }
+    .fallback li strong { color: var(--os-text); font-weight: 600; }
+    .overlay-title {
+      font-size: 14px; font-weight: 600; color: var(--os-text);
+      margin-bottom: 4px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .overlay-type {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--os-text-dim); margin-bottom: 8px;
+    }
+    .overlay-desc {
+      font-size: 11px; color: var(--os-text-muted);
+      line-height: 1.45; margin-bottom: 8px;
+      max-height: 140px; overflow: hidden;
+    }
+
+    .legend-floating {
+      position: absolute; bottom: 16px; left: 16px;
+      background: rgba(15, 15, 22, 0.7);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--os-border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 11px; color: var(--os-text-muted);
+      display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+      max-width: calc(100% - 200px);
+    }
+    .legend-floating > div { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    .graph-controls {
+      position: absolute; bottom: 16px; right: 16px;
+      display: flex; gap: 8px;
+    }
+    .ctrl-btn {
+      background: rgba(15, 15, 22, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--os-border);
+      color: var(--os-text);
+      width: 36px; height: 36px; border-radius: 8px;
+      cursor: pointer; font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 120ms;
+    }
+    .ctrl-btn:hover { border-color: var(--os-red); color: var(--os-red); }
+
+    aside.sidebar::-webkit-scrollbar { width: 6px; }
+    aside.sidebar::-webkit-scrollbar-track { background: transparent; }
+    aside.sidebar::-webkit-scrollbar-thumb { background: var(--os-border-strong); border-radius: 3px; }
+  </style>
+  <link rel="stylesheet" href="viewer.css" />
+</head>
+<body>
+  <div class="viewer-bar" id="viewer-bar" hidden>
+    <span class="vb-source" id="vb-source"></span>
+    <span class="vb-actions">
+      <button type="button" class="vb-btn" id="vb-notes" aria-expanded="false" aria-controls="vb-notes-panel">Build notes</button>
+      <button type="button" class="vb-btn" id="vb-save">Save as HTML</button>
+      <button type="button" class="vb-btn" id="vb-other">Open another folder</button>
+    </span>
+  </div>
+  <div class="vb-notes-panel" id="vb-notes-panel" role="region" aria-label="Build notes" hidden></div>
+
+  <div id="app-root"></div>
+
+  <div class="landing" id="landing" role="main">
+    <div class="landing-inner">
+      <div class="landing-brand">
+        <div class="mark" aria-hidden="true">A</div>
+        <div>
+          <h1>OutSystems App Architecture</h1>
+          <p class="lead">One app's screens, actions, data model, roles, dependencies and deployments, drawn from the
+            files the <code>outsystems-app-architecture</code> skill saved.</p>
+        </div>
+      </div>
+
+      <ol class="steps">
+        <li>Choose the app's folder. Your agent's last message names it: it is
+          <code>outsystems-skills/outsystems-app-architecture/&lt;app key&gt;</code> in the folder you were
+          working in, and it holds <code>manifest.json</code>.</li>
+        <li>If the message also lists files outside that folder, this page asks for them next.</li>
+      </ol>
+      <p class="note">Your browser may ask whether to "upload" the files to this site. That only lets this page
+        read them: nothing leaves your computer.</p>
+
+      <div class="drop" id="drop" tabindex="-1">
+        <div class="drop-actions">
+          <button type="button" class="btn primary" id="btn-folder">Choose folder</button>
+          <button type="button" class="btn" id="btn-files">Choose files</button>
+        </div>
+        <div class="drop-hint">or drop the folder (or its files) here</div>
+        <input type="file" id="pick-folder" webkitdirectory multiple hidden />
+        <input type="file" id="pick-files" multiple hidden />
+      </div>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <div id="panel" class="panel"></div>
+
+      <p class="privacy">Your files stay on this computer. This page reads them in your browser and sends them
+        nowhere: it has no server side, no analytics and no cookies. The only download is the graph library
+        (vis-network 9.1.9, checked against a pinned hash) from unpkg.com, or from cdn.jsdelivr.net when unpkg
+        fails; offline, the page lists the same data without the graph.</p>
+    </div>
+  </div>
+
+  <template id="tpl-app">
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" id="hdr-mark">A</div>
+          <div>
+            <div class="brand-name" id="hdr-name">App Architecture</div>
+            <div class="brand-sub" id="hdr-sub">—</div>
+          </div>
+        </div>
+        <div class="header-meta">
+          <div class="meta-item">
+            <span class="meta-label">App Key</span>
+            <span class="meta-value pill" id="hdr-key">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Revision</span>
+            <span class="meta-value" id="hdr-rev">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Type</span>
+            <span class="meta-value" id="hdr-type">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Deployed</span>
+            <span class="meta-value" style="display:flex;align-items:center;gap:8px;"><span class="pulse" id="hdr-pulse" style="display:none"></span><span id="hdr-deployed">—</span></span>
+          </div>
+        </div>
+      </header>
+
+      <section class="stats">
+        <div class="stat" style="--accent: var(--c-uiflow)">
+          <div class="stat-label">UI Flows</div>
+          <div class="stat-value" id="stat-flows">—</div>
+          <div class="stat-detail">screens grouped</div>
+        </div>
+        <div class="stat" style="--accent: var(--c-screen)">
+          <div class="stat-label">Screens</div>
+          <div class="stat-value" id="stat-screens">—</div>
+          <div class="stat-detail">UI surfaces</div>
+        </div>
+        <div class="stat" style="--accent: var(--c-action)">
+          <div class="stat-label">Server Actions</div>
+          <div class="stat-value" id="stat-actions">—</div>
+          <div class="stat-detail">server-side logic</div>
+        </div>
+        <div class="stat" style="--accent: var(--c-function)">
+          <div class="stat-label">Client Actions</div>
+          <div class="stat-value" id="stat-client">—</div>
+          <div class="stat-detail">client-side logic</div>
+        </div>
+        <div class="stat" style="--accent: var(--c-entity)">
+          <div class="stat-label">Entities</div>
+          <div class="stat-value" id="stat-entities">—</div>
+          <div class="stat-detail">business data</div>
+        </div>
+        <div class="stat" style="--accent: var(--c-enum)">
+          <div class="stat-label">Enums</div>
+          <div class="stat-value" id="stat-enums">—</div>
+          <div class="stat-detail">static</div>
+        </div>
+        <div class="stat" style="--accent: var(--c-structure)">
+          <div class="stat-label">Structures</div>
+          <div class="stat-value" id="stat-structures">—</div>
+          <div class="stat-detail">DTOs</div>
+        </div>
+        <div class="stat" style="--accent: var(--c-role)">
+          <div class="stat-label">Roles</div>
+          <div class="stat-value" id="stat-roles">—</div>
+          <div class="stat-detail">security</div>
+        </div>
+      </section>
+
+      <main>
+        <aside class="sidebar">
+          <div class="panel-title"><span>App Context</span></div>
+          <div class="ctx-block" id="ctx-block">
+            <div class="ctx-row"><span class="ctx-key">Asset Key</span><span class="ctx-val" id="ctx-key" style="font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;">—</span></div>
+            <div class="ctx-row"><span class="ctx-key">Type</span><span class="ctx-val" id="ctx-type">—</span></div>
+            <div class="ctx-row"><span class="ctx-key">Revision</span><span class="ctx-val" id="ctx-rev">—</span></div>
+            <div class="ctx-row"><span class="ctx-key">Updated</span><span class="ctx-val" id="ctx-date">—</span></div>
+            <div class="ctx-row"><span class="ctx-key">Inherited items</span><span class="ctx-val" id="ctx-inherited">—</span></div>
+          </div>
+
+          <div id="deps-unavailable" class="ctx-block" style="display:none;color:var(--os-text-muted);font-size:11px;margin-bottom:12px"></div>
+
+          <div id="deploy-wrap" style="display:none">
+            <div class="panel-title"><span>Deployments</span><span id="deploy-asof" style="font-size:9px;letter-spacing:0.04em;text-transform:none;color:var(--os-text-dim)"></span></div>
+            <div class="ctx-block" id="deploy-block"></div>
+          </div>
+
+          <div id="filters-wrap">
+            <div class="panel-title">
+              <span>Filter by Category</span>
+              <button id="filter-reset">RESET</button>
+            </div>
+            <input class="search" id="search" type="text" placeholder="Search by name…" />
+            <div class="filter-list" id="filter-list"></div>
+
+            <div class="panel-title"><span>Relationships</span></div>
+            <div class="filter-list" id="edge-filter-list"></div>
+          </div>
+
+          <div class="panel-title"><span>Layers</span></div>
+          <div class="ctx-block" style="padding:10px 12px;font-size:11px;line-height:1.6;">
+            <div style="color:var(--os-text-muted);"><strong style="color:var(--c-screen);">UI</strong> &nbsp;UI Flows → Screens</div>
+            <div style="color:var(--os-text-muted);"><strong style="color:var(--c-action);">Logic</strong> &nbsp;Server, Client and Service Actions</div>
+            <div style="color:var(--os-text-muted);"><strong style="color:var(--c-entity);">Data</strong> &nbsp;Entities · Enums · Structures</div>
+            <div style="color:var(--os-text-muted);"><strong style="color:var(--c-role);">Security</strong> &nbsp;Roles</div>
+            <div style="color:var(--os-text-muted);"><strong style="color:#FF3D52;">Dependencies</strong> &nbsp;AI Models · Libraries</div>
+          </div>
+        </aside>
+
+        <div class="graph-wrap">
+          <div id="network"></div>
+          <div class="graph-overlay" id="overlay" role="region" aria-label="Details" aria-live="polite">
+            <div class="overlay-title" id="ov-title"></div>
+            <div class="overlay-type" id="ov-type"></div>
+            <div class="overlay-desc" id="ov-desc"></div>
+            <div id="ov-detail"></div>
+          </div>
+          <div class="legend-floating">
+            <div><span class="legend-dot" style="background:var(--c-app)"></span>App</div>
+            <div><span class="legend-dot" style="background:var(--c-uiflow)"></span>UI Flow</div>
+            <div><span class="legend-dot" style="background:var(--c-screen)"></span>Screen</div>
+            <div><span class="legend-dot" style="background:var(--c-action)"></span>Action</div>
+            <div><span class="legend-dot" style="background:var(--c-function)"></span>Client Action</div>
+            <div><span class="legend-dot" style="background:#F59E0B"></span>Service Action</div>
+            <div><span class="legend-dot" style="background:var(--c-entity)"></span>Entity</div>
+            <div><span class="legend-dot" style="background:var(--c-enum)"></span>Enum</div>
+            <div><span class="legend-dot" style="background:var(--c-structure)"></span>Structure</div>
+            <div><span class="legend-dot" style="background:var(--c-role)"></span>Role</div>
+            <div><span class="legend-dot" style="background:#FF3D52"></span>AI Model</div>
+            <div><span class="legend-dot" style="background:#F472B6"></span>Library</div>
+            <div style="color:var(--os-text-dim);font-size:10px;margin-left:4px;">Scroll · Drag · Click</div>
+          </div>
+          <div class="graph-controls">
+            <button class="ctrl-btn text" id="view-list" aria-pressed="false" title="Every item as a text list, with its details (keyboard and screen readers)">List</button>
+            <button class="ctrl-btn" id="zoom-fit" title="Fit">⤢</button>
+            <button class="ctrl-btn" id="zoom-in" title="Zoom in">+</button>
+            <button class="ctrl-btn" id="zoom-out" title="Zoom out">−</button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </template>
+
+  <script src="build.js"></script>
+  <script src="view.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

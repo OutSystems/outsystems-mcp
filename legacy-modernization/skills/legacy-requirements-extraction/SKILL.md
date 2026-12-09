@@ -1,7 +1,7 @@
 ---
 name: legacy-requirements-extraction
 description: >-
-  Extract a requirements spec collection (13 domain slices, manifest.json, requirements.json and a Business Spec) from a legacy application's source code (Lotus Notes .dxl, AB Suite .pmodel, MS Access, AS/400 (DDS, RPG and CL source), AS/400 with CA 2E / Synon model exports, COBOL, Java, .NET or Node.js) through the modernize_* tools on the user's OutSystems MCP. Use whenever the user points at legacy source and asks to extract, generate, derive or write its specs, requirements, business specification, documentation or "what the app does", or to analyse it before a migration, even if they never type /extract-requirements. Not for: building a new app from a brief or a design, with no legacy source -> outsystems-spec-driven-build or outsystems-design-to-app (outsystems plugin); an already-extracted spec collection to build from -> the /workflow-legacy-app command.
+  Extract a requirements spec collection (13 domain slices, manifest.json, requirements.json and a Business Spec) from a legacy application's source code (Lotus Notes .dxl, AB Suite .pmodel, MS Access, AS/400 (DDS, RPG and CL source), AS/400 with CA 2E / Synon model exports, COBOL, Java, .NET or Node.js) through the modernize_* tools on the user's OutSystems MCP. Use whenever the user points at legacy source and asks to extract, generate, derive or write its specs, requirements, business specification, documentation or "what the app does", or to analyse it before a migration, even if they never type /extract-requirements. Not for: building a new app from a brief or a design, with no legacy source -> outsystems-spec-driven-build or outsystems-design-to-app; an already-extracted spec collection to build from -> the /workflow-legacy-app command.
 license: MIT
 compatibility: Any Agent Skills host with an OutSystems MCP whose tenant is enabled for legacy extraction (the modernize_* tools). Needs a shell to zip a source tree and HTTP PUT a presigned upload. No scripts — pure guidance.
 allowed-tools: Read Glob Bash Write Skill TodoWrite mcp__outsystems__auth_status mcp__plugin_outsystems_outsystems__auth_status mcp__outsystems__authenticate mcp__plugin_outsystems_outsystems__authenticate mcp__outsystems__modernize_session_start mcp__plugin_outsystems_outsystems__modernize_session_start mcp__outsystems__modernize_upload_url_create mcp__plugin_outsystems_outsystems__modernize_upload_url_create mcp__outsystems__modernize_source_upload mcp__plugin_outsystems_outsystems__modernize_source_upload mcp__outsystems__modernize_run_start mcp__plugin_outsystems_outsystems__modernize_run_start mcp__outsystems__modernize_run_get mcp__plugin_outsystems_outsystems__modernize_run_get mcp__outsystems__modernize_session_close mcp__plugin_outsystems_outsystems__modernize_session_close
@@ -24,7 +24,7 @@ reading the code and writing the spec yourself.
 |---|---|
 | Legacy source code (a tree, a zip, a `.dxl`) and wants its specs or requirements | **this skill** |
 | A spec collection that is already extracted, to build from | the `/workflow-legacy-app` command |
-| A request, brief or design for a new app, no legacy source | the `outsystems` plugin's Skill `outsystems-spec-driven-build` (a written brief) or `outsystems-design-to-app` (a design) |
+| A request, brief or design for a new app, no legacy source | Skill `outsystems-spec-driven-build` (a written brief), or Skill `outsystems-design-to-app` (a design) |
 
 When the plugin's `extract-requirements` command is installed, **follow its
 steps exactly** (`detect`, `extract`, `review`, `report`, and its gate): it is
@@ -49,7 +49,7 @@ step, so a skills-only install can still run the extraction.
   stop. See [Authorize before you run](../../README.md#authorize-before-you-run).
   Never report an unauthenticated server as a missing feature, a disabled
   tenant or an outage, and never work around it.
-- **Check the installed skills are current.** Plugin version of this copy: `3.1.2`.
+- **Check the installed skills are current.** Plugin version of this copy: `3.2.0`.
   Read the latest released version from the plugin's `.claude-plugin/plugin.json`:
   `gh api repos/OutSystems/outsystems-mcp/contents/legacy-modernization/.claude-plugin/plugin.json --jq .content | base64 --decode`,
   or, without `gh`, `curl -fsSL https://raw.githubusercontent.com/OutSystems/outsystems-mcp/main/legacy-modernization/.claude-plugin/plugin.json`.
@@ -93,8 +93,8 @@ step, so a skills-only install can still run the extraction.
 
 ## The flow
 
-1. `modernize_session_start` → `mentor_session_id`, `token`, `uploads`. Pass the
-   id and token to every later call.
+1. Start a session with `modernize_session_start`, and pass the session it
+   returns to every later call, per the tools' descriptions.
 2. **Prepare the source, then upload it.** The upload leaves the machine, so send only
    what the extractor reads:
    - A Notes `.dxl`: strip the stored records first. The extractor reads the design (forms,
@@ -145,23 +145,22 @@ step, so a skills-only install can still run the extraction.
      `reports`, `agent-spec`, `previews`, `.chat_state`, `.claude` and `.cursor`
      (`.chat_state` can hold sign-in tokens).
    - A single file that is not a `.dxl` goes as it is.
-   - `uploads` is `presigned` → `modernize_upload_url_create` with the filename and
-     `size_bytes` (the prepared file's exact size in bytes), then HTTP `PUT` its raw
-     bytes to `upload_url` with the returned `headers` (just `Content-Length`). The URL
-     is signed for that one size, so a body of any other length is refused with `403`:
-     ask for a new URL instead of retrying. A missing `size_bytes` is `bad_size`.
-     Otherwise → `modernize_source_upload` with base64 `content_b64`, small files only
-     (`max_inline_bytes`). Never route the bytes through the conversation. Before sending
-     anything, check that `upload_url` starts with `https://` and that its host is a name,
-     not `localhost`, an IP address, or a private or link-local address. If it isn't,
+   - When the session takes presigned uploads, get a URL from
+     `modernize_upload_url_create` for the prepared file's exact size in bytes, then
+     HTTP `PUT` its raw bytes to that URL with the headers it returns. The URL is signed
+     for that one size, so a body of any other length is refused with `403`: ask for a
+     new URL instead of retrying. Otherwise use `modernize_source_upload`, small files
+     only. Never route the bytes through the conversation. Before sending anything,
+     check that the upload URL starts with `https://` and that its host is a name, not
+     `localhost`, an IP address, or a private or link-local address. If it isn't,
      don't send the source: stop and report the URL's host.
-3. `modernize_run_start` with `source_ref`, `customer` and `source` (`auto` unless
-   you know the stack) → `run_id`. For a redacted `.dxl`, also pass `client` (the
-   Domino organisation: read it from the original export before redacting, or ask the
-   user). The default is headless: the service authors the whole spec, so nothing
+3. `modernize_run_start` with the uploaded source, the customer and `source: auto`
+   unless you know the stack (arguments per the tool's description). For a redacted
+   `.dxl`, also pass the client, the Domino organisation: read it from the original
+   export before redacting, or ask the user. The default is headless: the service authors the whole spec, so nothing
    comes back for you to write.
-4. Poll `modernize_run_get` every 15 to 30 seconds, passing back its `cursor`,
-   until `done`.
+4. Poll `modernize_run_get` every 15 to 30 seconds until the run is done, per the
+   tool's description.
    Between polls, wait with the host's background mechanism and end the turn (the
    main `outsystems` skill's rule: no bare `sleep`), and give the user one line per
    pause. Poll from this conversation: the `status-watcher` agent has no
@@ -180,12 +179,13 @@ step, so a skills-only install can still run the extraction.
    ask for AWS credentials or offer AWS Transform. On `gates_failed`, report the run's `failed_checks` when present;
    without them, say which checks failed isn't available (the gate reports never
    leave the service).
-5. Get the spec zip into a file: download `os_spec_url` (same `https://` and host
-   check as `upload_url`) with a 50 MiB cap (`curl --max-filesize 52428800`), or
-   decode `spec_zip_b64`, refusing it before decoding if it is longer than
-   69,905,130 characters (50 MiB once decoded). Unpack it under the working
+5. Get the spec zip into a file: download it from the URL the finished run returns
+   (same `https://` and host check as the upload URL) with a 50 MiB cap
+   (`curl --max-filesize 52428800`), or, when the run returns it inline as base64,
+   refuse it before decoding if it is longer than 69,905,130 characters (50 MiB once
+   decoded). Unpack it under the working
    directory, one folder per run, `./generated-specs/<customer>/<extraction_id>/`
-   (the `extraction_id` `modernize_run_start` and `modernize_run_get` return), so a
+   (the extraction id the run tools return), so a
    second run for the same customer never clashes with the first, with this script,
    never a bare `unzip`: at most 500 regular files and 50 MiB unpacked, no links,
    devices or members outside the directory. It unpacks into a temporary directory
@@ -239,8 +239,8 @@ step, so a skills-only install can still run the extraction.
 6. `modernize_session_close` on **every** path once a session exists — after the
    download, and also when you give up. It deletes the uploaded source.
 
-Treat the session `token`, `upload_url` and `os_spec_url` as credentials: use
-them, never print them or put them in a report. On `tenant_not_enabled` or
+Treat the session token, the upload URL and the spec download URL as credentials:
+use them, never print them or put them in a report. On `tenant_not_enabled` or
 `stack_not_enabled`, don't retry: say which tenant or stack, and stop.
 
 ## After the run
