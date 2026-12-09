@@ -146,7 +146,11 @@ def _migration_nodes(source: str) -> list[dict]:
             "individually-identified rule and story, and keep a per-item trace "
             "in your workspace notes (rule/story id → the entity/action/screen "
             "that implements it) so the "
-            "validator and the report can verify each one. WHEN SUBAGENTS ARE AVAILABLE, run "
+            "validator and the report can verify each one. A SUPPLIED DESIGN (Figma or "
+            "files) IS BUILT AS GIVEN: no design options and no design-selection pause "
+            "(the designer only shows it and runs its screen-coverage pass), and "
+            "design_qa still scores the build against it. With no design, run "
+            "the design step below. WHEN SUBAGENTS ARE AVAILABLE, run "
             "the full team choreography and do NOT jump straight to building or "
             "planning: designer (emit/patch the design options) → design-selection "
             "pause (show the options and let the user pick straight away; no QA "
@@ -227,6 +231,7 @@ def _migration_nodes(source: str) -> list[dict]:
             info=[
                 f"Reads the {source} extraction input (analysis, specs, source, or Figma design)",
                 "Implements every business rule and user story from their spec sources (04-business-rules.md, 06-user-stories.md, requirements.json) with a per-item trace",
+                "A supplied design (Figma or files) is built as given: no options, no pick",
                 "With a team: designer → you pick → design gate (reviewer + tester review the picked design) → planner → developer",
                 "The pre-build design gate is mandatory — the picked design is spec-checked and visually QA'd before the screen it describes is built",
                 "You pick from a representative set of screens, not a full set — the rest of the chosen design is drawn while the build is already running",

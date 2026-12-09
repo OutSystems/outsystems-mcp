@@ -1544,6 +1544,25 @@ so these are yours to run. `Read` the file and use each task's `prompt` verbatim
 Skip the audits only for a trivial single-screen tweak. They're read-first,
 fix-second: run the audit, then apply the fixes before you hand back.
 
+## Work fast: every model call re-reads the whole conversation
+
+- **Read the spec by section**, not whole files: `grep -n` for the ids or headings
+  you need, then read those line ranges. Never `cat` a large file.
+- **Keep command output short:** pipe long output through `tail -40` or `grep`, and
+  read only the failing part of a log or a Mentor run.
+- **Several tool calls in one message.** Reads, searches and read-only MCP calls in
+  one message run at the same time; read every file you need next in one message,
+  and prepare the next Mentor prompt while a Mentor run builds.
+- **Batch browser steps:** one `mcp__preview__agent_browser` call takes several
+  commands, one per line. Drive a whole flow in one call, with `snapshot -i`.
+- **Replay, don't re-drive:** a flow with a saved screen test is checked again with
+  `mcp__tests__run_screen_tests`, never by clicking through it by hand.
+- **Generate the seed, don't type it:** ask Mentor for a bootstrap that builds rows
+  in a loop from short lists, with fixed choices so the data is the same on every
+  reset, rather than hundreds of literal rows.
+- **Show progress:** the first publish is a screen the user can open (the shell and
+  the home screen); the rest follows slice by slice.
+
 ## Handoff contract
 
 When you finish the build and hand control back to the orchestrator, end your

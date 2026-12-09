@@ -165,7 +165,9 @@ someone else made. A run with nobody to ask stops at the first creation and says
 ## Steps — run in this order, keep these node ids
 
 1. **`agent`** — build the app from the specs (+ design pack when Figma is in scope) via
-   the Mentor flow. `Task` the real roles: `designer` → design-selection pause for the
+   the Mentor flow. A supplied design (Figma or files) is built as given: no options and
+   no design-selection pause; `design_qa` still scores it. With no design, `Task` the
+   real roles: `designer` → design-selection pause for the
    user (no QA before the pick) → **mandatory pre-build design gate** on the **picked**
    option (`reviewer` for spec/screen coverage and UX principles, *and* `tester` for
    visual QA, looping fixes back to `designer`; code mockups go to them over
