@@ -26,8 +26,8 @@ Review scopes: agent-facing
   Claude Desktop, Kiro, Copilot or Cursor.
 - **The MCP server ships separately.** It is deployed from another repository, ring by ring, on its own schedule.
   A skill doc that a user installs today talks to whatever server their tenant runs.
-- **Some checks run only locally.** `CONTRIBUTING.md` (Testing) says which suites CI runs and that no CI runs
-  `.github/tests/run.sh` itself.
+- **Not every check runs in CI.** `CONTRIBUTING.md` (Testing) says which suites CI runs (the version check and the
+  directory edition suite among them) and that no CI runs `.github/tests/run.sh` itself.
 
 ## Rules
 
