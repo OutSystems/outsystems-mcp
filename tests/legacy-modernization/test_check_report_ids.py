@@ -276,6 +276,87 @@ class CheckReportIdsTest(unittest.TestCase):
         problems = self._stale_pin_case(rows, bs_text="If Order.Total > 2 x Customer.Limit")
         self.assertTrue(any("PMODEL-ORD100-0001" in p and "re-pin" in p for p in problems), problems)
 
+    # A pin beside its Business Spec, with no requirements.json: the older extractor's section 5 is headed
+    # `| ID | Tier | Requirement | Source |`, and a row's text is its Requirement cell, never the Tier.
+    TIERED_BUSINESS_SPEC = """# OrderDesk - Business Specification
+
+## 5. Requirements list
+
+| ID | Tier | Requirement | Source |
+|---|---|---|---|
+| REQ-001 | functional | Reject expired orders | order:12 |
+| RULE-001 | business | Credit hold above the limit | order:30 |
+"""
+
+    def _pin_beside_spec(self, entries, spec_text):
+        folder = self.dir / "orderdesk"
+        folder.mkdir()
+        spec = folder / "OrderDesk-Business-Spec.md"
+        spec.write_text(spec_text, encoding="utf-8")
+        pin = folder / "pinned_requirements.json"
+        pin.write_text(json.dumps({"requirements": entries}), encoding="utf-8")
+        return spec, pin
+
+    def test_a_tiered_business_spec_row_reads_its_requirement_cell(self) -> None:
+        spec, pin = self._pin_beside_spec([{"id": "REQ-001", "tier": "functional", "text": "x"}],
+                                          self.TIERED_BUSINESS_SPEC)
+        self.assertEqual(check_report_ids.business_spec_row_texts(spec, pin),
+                         {"REQ-001": "Reject expired orders", "RULE-001": "Credit hold above the limit"})
+
+    def test_an_unchanged_tiered_business_spec_beside_its_pin_is_not_stale(self) -> None:
+        # The reviewer's repro: REQ-001 pinned as "Reject expired orders", the Tier cell says "functional".
+        spec, pin = self._pin_beside_spec(
+            [{"id": "REQ-001", "tier": "functional", "text": "Reject expired orders"},
+             {"id": "RULE-001", "tier": "business_spec_rule", "text": "Credit hold above the limit"}],
+            self.TIERED_BUSINESS_SPEC)
+        self.assertEqual(check_report_ids.stale_pin_ids(spec, pin), [])
+
+    def test_a_business_spec_rule_reworded_in_a_tiered_table_is_stale(self) -> None:
+        spec, pin = self._pin_beside_spec(
+            [{"id": "REQ-001", "tier": "functional", "text": "Reject expired orders"},
+             {"id": "RULE-001", "tier": "business_spec_rule", "text": "Credit hold above twice the limit"}],
+            self.TIERED_BUSINESS_SPEC)
+        self.assertEqual(check_report_ids.stale_pin_ids(spec, pin), ["RULE-001"])
+
+    def test_a_business_spec_rule_pinned_from_the_second_cell_still_matches(self) -> None:
+        # Pins written before the Requirement cell was read took a tiered row's second cell: still the same row.
+        spec, pin = self._pin_beside_spec(
+            [{"id": "RULE-001", "tier": "business_spec_rule", "text": "business"}], self.TIERED_BUSINESS_SPEC)
+        self.assertEqual(check_report_ids.stale_pin_ids(spec, pin), [])
+
+    def test_an_id_pinned_from_requirements_json_is_not_compared_with_a_business_spec_row(self) -> None:
+        # The requirements file says "Users can add ...", the Business Spec row "Users must be able to add ...":
+        # the same requirement in two wordings. With no requirements.json to compare with, the id is skipped
+        # with a note, never called stale.
+        spec_text = self.TIERED_BUSINESS_SPEC.replace(
+            "| REQ-001 | functional | Reject expired orders | order:12 |",
+            "| REQ-001 | functional | Users must be able to add order lines | order:12 |")
+        for name in ("pinned_requirements.json", "orderdesk-requirements.json"):
+            with self.subTest(name=name):
+                folder = self.dir / name.split(".")[0]
+                folder.mkdir()
+                spec = folder / "OrderDesk-Business-Spec.md"
+                spec.write_text(spec_text, encoding="utf-8")
+                pin = folder / name
+                pin.write_text(json.dumps({"requirements": [
+                    {"id": "REQ-001", "tier": "functional", "text": "Users can add order lines"},
+                    {"id": "RULE-001", "tier": "business_spec_rule", "text": "Credit hold above the limit"}]}),
+                    encoding="utf-8")
+                self.assertEqual(check_report_ids.stale_pin_ids(spec, pin), [])
+                self.assertEqual(check_report_ids.uncompared_pin_ids(spec, pin), ["REQ-001"])
+
+    def test_the_ok_line_names_the_ids_whose_pinned_text_was_not_compared(self) -> None:
+        spec, pin = self._pin_beside_spec(
+            [{"id": "REQ-001", "tier": "functional", "text": "Reject expired orders"},
+             {"id": "RULE-001", "tier": "business_spec_rule", "text": "Credit hold above the limit"}],
+            self.TIERED_BUSINESS_SPEC)
+        self.requirements = pin
+        path = self.dir / "report.md"
+        path.write_text(GOOD, encoding="utf-8")
+        _, summary = check_report_ids.check(pin, path, business_specs=[spec])
+        self.assertIn("REQ-001", summary)
+        self.assertIn("not compared", summary)
+
     def test_figure_pct_rounds_down(self) -> None:
         # 189 of 199 is 94.97%: printed as 95% it would pass a >=95% gate it failed.
         self.assertEqual(check_report_ids.figure_pct(189, 199), 94.9)

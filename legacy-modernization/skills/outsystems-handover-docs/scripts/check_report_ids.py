@@ -504,21 +504,39 @@ def collection_home(business_spec: Path, requirements: Path) -> Path:
     return home
 
 
-def requirement_texts(requirements_path: Path) -> Dict[str, str]:
-    """Each entry's id -> its text, in a requirements file `spec_ids` accepts (an entry without text is left out)."""
+def requirement_entries(requirements_path: Path) -> List[dict]:
+    """The entries of a requirements file `spec_ids` accepts."""
     spec_ids(requirements_path)
     data = json.loads(read(requirements_path))
-    rows = data if isinstance(data, list) else data.get("requirements") or [
+    return data if isinstance(data, list) else data.get("requirements") or [
         r for tier in data.get("by_tier", {}).values() for r in tier]
-    return {row["id"]: row["text"] for row in rows if isinstance(row.get("text"), str)}
 
 
-def business_spec_row_texts(path: Path, requirements: Path) -> Dict[str, str]:
-    """Each spec id a Business Spec's requirement tables number -> its row's text, as a reader sees it.
+def requirement_texts(requirements_path: Path) -> Dict[str, str]:
+    """Each entry's id -> its text, in a requirements file `spec_ids` accepts (an entry without text is left out)."""
+    return {row["id"]: row["text"] for row in requirement_entries(requirements_path) if isinstance(row.get("text"), str)}
 
-    The rows `business_spec_ids` reads (section 5 and Requirements to confirm, headed ID or numbered by Req ID);
-    the text is the Description cell, else, in a table headed ID, the second cell. The same text a pin freezes
-    for a rule only the Business Spec numbers.
+
+#: The tier a pin gives a rule only the Business Spec numbers: its text is that row's, so it is compared with a row.
+BUSINESS_SPEC_TIER = "business_spec_rule"
+
+
+def row_text_columns(header: List[str], numbered: bool) -> List[int]:
+    """The cells that hold a requirement row's text, best first: the Description cell; else the Requirement cell
+    (`| ID | Tier | Requirement | Source |`); and in a table headed ID, the second cell, which is how a pin written
+    before the Requirement cell was read took a tiered row's text (the same row, so it still matches)."""
+    description = column(header, "description")
+    if description is not None:
+        return [description]
+    found = [column(header, "requirement")] + ([] if numbered else [1])
+    return list(dict.fromkeys(i for i in found if i is not None))
+
+
+def business_spec_row_readings(path: Path, requirements: Path) -> Dict[str, List[str]]:
+    """Each spec id a Business Spec's requirement tables number -> its row's text, as a reader sees it, read from
+    each of `row_text_columns` (best first, empty readings left out).
+
+    The rows `business_spec_ids` reads (section 5 and Requirements to confirm, headed ID or numbered by Req ID).
     """
     lines = strip_fences(read(path).splitlines())
     body_rows, headers, _ = table_rows(lines)
@@ -528,7 +546,7 @@ def business_spec_row_texts(path: Path, requirements: Path) -> Dict[str, str]:
     where = path.resolve().parent
     beside = requirements if where == requirements.resolve().parent else where / "requirements.json"
     by_number = None  # type: Optional[Dict[str, str]]
-    texts = {}  # type: Dict[str, str]
+    readings = {}  # type: Dict[str, List[str]]
     for row in (section_rows(lines, "5", body_rows) or []) + to_confirm_rows(lines, body_rows):
         if row.table not in id_tables:
             continue
@@ -546,37 +564,72 @@ def business_spec_row_texts(path: Path, requirements: Path) -> Dict[str, str]:
                 rid = by_number.get(row.cell(column(header, "req id")), "")
         else:
             rid = visible(row.first)
-        description = column(header, "description")
-        text = row.cell(description if description is not None else (None if row.table in numbered else 1))
-        if rid and text:
-            texts.setdefault(rid, text)
-    return texts
+        texts = [t for t in (row.cell(i) for i in row_text_columns(header, row.table in numbered)) if t]
+        if rid and texts:
+            readings.setdefault(rid, texts)
+    return readings
+
+
+def business_spec_row_texts(path: Path, requirements: Path) -> Dict[str, str]:
+    """Each spec id a Business Spec's requirement tables number -> its row's text, as a reader sees it.
+
+    The text is the Description cell, else the Requirement cell, else, in a table headed ID, the second cell
+    (`business_spec_row_readings`' best reading). The same text a pin freezes for a rule only the Business Spec
+    numbers.
+    """
+    return {rid: texts[0] for rid, texts in business_spec_row_readings(path, requirements).items()}
 
 
 def text_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def stale_pin_ids(business_spec: Path, requirements: Path) -> List[str]:
-    """The pinned ids whose text differs from the extraction `business_spec` belongs to (empty without a pin).
+def compare_pin(business_spec: Path, requirements: Path) -> Tuple[List[str], List[str]]:
+    """`(stale, uncompared)`: the pinned ids whose text differs from the extraction `business_spec` belongs to, and
+    the ones whose text could only be compared with a differently worded source (both empty without a pin).
 
-    A pin (`pinned_requirements.json`) freezes each id's text, and its verdicts are for that text. Checked
-    against a Business Spec from another extraction, an id reworded there would take the old test's PASS for the
-    new text. The extraction's texts are its `requirements.json` (the collection's, and a domain's own) and, for a
-    rule only the Business Spec numbers, that row's text; they are compared with the pin's by hash.
+    A pin (`pinned_requirements.json`) freezes each id's text, and its verdicts are for that text. Checked against a
+    Business Spec from another extraction, an id reworded there would take the old test's PASS for the new text.
+    Each id is compared, by hash, with the source its text was pinned from: an id from the extraction's
+    `requirements.json` with that file's text (the collection's, and a domain's own), a rule only the Business Spec
+    numbers (tier `business_spec_rule`) with that row's text. A Business Spec row words a requirement differently
+    from `requirements.json` ("Users must be able to add ..." against "Users can add ..."), so an id pinned from the
+    requirements file whose extraction has no `requirements.json` to read is not compared, and is listed as such.
     """
     if requirements.name == "requirements.json":
-        return []
-    pinned = requirement_texts(requirements)
+        return [], []
     where = business_spec.resolve().parent
-    sources = {}  # type: Dict[str, str]
+    from_file = {}  # type: Dict[str, str]
     for candidate in (collection_home(business_spec, requirements) / "requirements.json", where / "requirements.json"):
         if candidate.is_file() and candidate.resolve() != requirements.resolve():
             for rid, text in requirement_texts(candidate).items():
-                sources.setdefault(rid, text)
-    for rid, text in business_spec_row_texts(business_spec, requirements).items():
-        sources.setdefault(rid, text)
-    return [rid for rid, text in pinned.items() if rid in sources and text_hash(sources[rid]) != text_hash(text)]
+                from_file.setdefault(rid, text)
+    rows = business_spec_row_readings(business_spec, requirements)
+    stale, uncompared = [], []  # type: List[str], List[str]
+    for entry in requirement_entries(requirements):
+        rid, text = entry["id"], entry.get("text")
+        if not isinstance(text, str):
+            continue
+        if entry.get("tier") == BUSINESS_SPEC_TIER:
+            readings = rows.get(rid)
+            if readings and text_hash(text) not in {text_hash(t) for t in readings}:
+                stale.append(rid)
+        elif rid in from_file:
+            if text_hash(from_file[rid]) != text_hash(text):
+                stale.append(rid)
+        elif rid in rows:
+            uncompared.append(rid)
+    return stale, uncompared
+
+
+def stale_pin_ids(business_spec: Path, requirements: Path) -> List[str]:
+    """The pinned ids whose text differs from the extraction `business_spec` belongs to (`compare_pin`)."""
+    return compare_pin(business_spec, requirements)[0]
+
+
+def uncompared_pin_ids(business_spec: Path, requirements: Path) -> List[str]:
+    """The pinned ids `compare_pin` could compare only with a differently worded Business Spec row, so didn't."""
+    return compare_pin(business_spec, requirements)[1]
 
 
 def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Optional[List[str]]:
@@ -699,10 +752,13 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
         split = any(spec.resolve().parent.parent == collection_home(spec, requirements) / "domains"
                     for spec in business_specs)
         skipped = []  # type: List[str]
+        uncompared = []  # type: List[Tuple[str, List[str]]]
         for business_spec in business_specs:
             numbered = business_spec_ids(business_spec, requirements, split)
             # Only once the file is known to be an extraction's Business Spec: its texts are then that extraction's.
-            stale = stale_pin_ids(business_spec, requirements)
+            stale, unread = compare_pin(business_spec, requirements)
+            if unread:
+                uncompared.append((business_spec.name, unread))
             if stale:
                 raise ValueError("{}: its extraction words {} pinned id{} differently from {} ({}), so the pin's "
                                  "verdicts don't cover the new text; re-pin from this extraction and test those "
@@ -877,6 +933,10 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
     if skipped:
         summary += ("; skipped {}: an overview from before the extractor numbered requirements in it, so only "
                     "the domain specs were read").format(", ".join(skipped))
+    for spec_name, ids in uncompared:
+        summary += ("; the pinned text of {} ({}) was not compared with {}: its extraction has no requirements.json "
+                    "beside it, and a Business Spec row words a requirement differently from that file").format(
+            "1 id" if len(ids) == 1 else "{} ids".format(len(ids)), ", ".join(ids), spec_name)
     return problems, summary, figure
 
 
