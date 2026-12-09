@@ -36,7 +36,9 @@ word: *"Legacy modernization is in limited availability and isn't enabled for yo
    as they are (`REQ-001`, `BR-418`, `RULE-012`). When a pinned requirements file
    exists (`pinned_requirements.json`, the inventory the validator judged, Business
    Spec rules included), scaffold from it and check against that same file,
-   never the extractor's. The Business Spec and the
+   never the extractor's. A test proves the text it was written for: when
+   `--update` rewords an id, its tests stop counting for it until you review them
+   and re-run with `--reviewed <id>`. The Business Spec and the
    Implementation Report use the same ids, so there's no third requirement id
    family. Tag each test with the ids it proves: `{ tag: req('REQ-010') }`.
 2. **Every test has its own id, for as long as the test exists.** The first tag is

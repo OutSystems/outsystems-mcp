@@ -1,6 +1,7 @@
 """Run with: python3 -m unittest discover -s scripts -p 'test_*.py'"""
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -164,6 +165,39 @@ class ScaffoldTest(Base):
         self.assertEqual(rows["BR-418"]["untestable"], "Runs as a nightly timer with no screen.")
         self.assertEqual(self.pack_spec()["screens"], data["screens"])
         self.assertEqual((self.pack / "tests/orders.spec.ts").read_text(), GOOD_SPEC)
+
+    # A test proves the text it was written for: rewording a requirement must not hand the old test's PASS to the
+    # new text. The pack records each id's text hash; --update keeps the old one for a reworded id and names it.
+    def test_scaffold_records_each_requirements_text_hash(self):
+        self.scaffold()
+        for row in self.pack_spec()["requirements"]:
+            self.assertEqual(row["text_sha256"], hashlib.sha256(row["text"].encode("utf-8")).hexdigest())
+
+    def test_update_flags_a_reworded_requirement_and_reviewed_clears_it(self):
+        self.scaffold()
+        self.finish()
+        reworded = self.tmp / "reworded.json"
+        rows = [dict(r) for r in EXTRACTION["requirements"]]
+        rows[0]["text"] = "Require manager approval."
+        reworded.write_text(json.dumps({"requirements": rows}), encoding="utf-8")
+        code, out = self.scaffold("--update", source=reworded)
+        self.assertEqual(code, 0)
+        self.assertIn("reworded since their tests were written", out)
+        self.assertIn("REQ-001", out)
+        row = self.pack_spec()["requirements"][0]
+        self.assertEqual(row["text"], "Require manager approval.")
+        self.assertEqual(row["text_sha256"], hashlib.sha256(b"Enter orders.").hexdigest())
+        self.assertEqual((self.pack / "tests/orders.spec.ts").read_text(), GOOD_SPEC)
+        code, out = self.scaffold("--update", "--reviewed", "REQ-001", source=reworded)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.pack_spec()["requirements"][0]["text_sha256"],
+                         hashlib.sha256(b"Require manager approval.").hexdigest())
+
+    def test_reviewed_names_only_ids_the_pack_has(self):
+        self.scaffold()
+        code, out = self.scaffold("--update", "--reviewed", "REQ-404")
+        self.assertEqual(code, 1)
+        self.assertIn("REQ-404", out)
 
     def test_update_needs_no_name_and_keeps_the_packs_own(self):
         self.scaffold()
@@ -354,6 +388,21 @@ class CheckTest(Base):
         self.assertTrue(any("REQ-001: its text differs" in f for f in fails), fails)
         self.assertTrue(any("the extraction has and the pack doesn't: BR-418" in f for f in fails), fails)
         self.assertTrue(any("the pack has and the extraction doesn't: BR-0418" in f for f in fails), fails)
+
+    def test_a_tested_requirement_reworded_since_its_tests_fails_until_reviewed(self):
+        self.finish()
+        reworded = self.tmp / "reworded.json"
+        rows = [dict(r) for r in EXTRACTION["requirements"]]
+        rows[0]["text"] = "Require manager approval."
+        reworded.write_text(json.dumps({"requirements": rows}), encoding="utf-8")
+        quiet(scaffold_pack.main, [str(reworded), str(self.pack), "--update"])
+        fails, counts = check_pack.check(self.pack, reworded)
+        self.assertTrue(any("REQ-001: its text changed since its tests were written" in f for f in fails), fails)
+        self.assertEqual(counts["covered"], 1)  # REQ-001's old test no longer counts for it
+        quiet(scaffold_pack.main, [str(reworded), str(self.pack), "--update", "--reviewed", "REQ-001"])
+        fails, counts = check_pack.check(self.pack, reworded)
+        self.assertEqual(fails, [])
+        self.assertEqual(counts["covered"], 2)
 
     def test_an_untestable_flag_without_a_reason_fails(self):
         self.finish()
@@ -603,6 +652,14 @@ class MatrixTest(Base):
         verdicts = {r["id"]: r["verdict"] for r in summary["requirements"]}
         self.assertEqual((verdicts["REQ-001"], verdicts["REQ-002"]), ("Fail", "Fail"))
         self.assertEqual(summary["tests"]["passed"], 0)
+
+    def test_a_reworded_requirement_is_not_covered_by_its_old_test(self):
+        data = self.pack_spec()
+        data["requirements"][0]["text"] = "Require manager approval."  # text_sha256 still the old text's
+        (self.pack / "requirements/requirements.json").write_text(json.dumps(data), encoding="utf-8")
+        summary, _ = self.build([_result("enters", ["@TEST-001", "@REQ-001"], "expected", [{"status": "passed"}])])
+        verdicts = {r["id"]: r["verdict"] for r in summary["requirements"]}
+        self.assertEqual(verdicts["REQ-001"], "Not covered")
 
     def test_every_output_names_each_test_by_its_test_id(self):
         summary, md = self.build([

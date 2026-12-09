@@ -11,18 +11,21 @@ tests, which the tester writes from the flows it drives:
 * `requirements/requirements.json`: every extractor requirement, with its id and text
   unchanged, plus an empty `screens` list for the tester to fill. That file is the
   coverage denominator: a requirement no test is tagged with shows as Not covered.
+  Each row also records `text_sha256`, the hash of the text its tests were written for.
 
 Re-running it on an existing pack (`--update`) refreshes the requirements from a new
 extraction. It keeps the app's name, the `screens` and `untestable` the tester added
 and the `screens` map, and never touches `tests/`. Ids the new extraction dropped are
-listed.
+listed. A requirement whose text changed keeps the old text's hash and is listed as
+reworded: its tests prove the old text, so check_pack.py fails and the matrix shows it
+Not covered until those tests are reviewed and the id is passed to `--reviewed`.
 
 Usage:
 
     python3 scaffold_pack.py <requirements.json> <out-dir> --app-name "Order Desk"
         --base-url https://tenant.outsystems.app/OrderDesk
         [--sample NAME=VALUE ...] [--locale en-GB] [--timezone Europe/London]
-    python3 scaffold_pack.py <requirements.json> <out-dir> --update
+    python3 scaffold_pack.py <requirements.json> <out-dir> --update [--reviewed ID ...]
     python3 scaffold_pack.py --no-requirements <out-dir> --app-name "Order Desk" --base-url ...
 
 Exit 1 when the requirements can't be read, the pack exists and --update isn't set,
@@ -33,12 +36,13 @@ Standard library only, Python 3.8+.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
 import sys
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, Iterable, List, Tuple
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "template"
 SCHEMA = "test-evidence-pack/requirements@1"
@@ -74,19 +78,36 @@ def extractor_requirements(path: Path) -> List[dict]:
     return list(seen.values())
 
 
-def merge(fresh: List[dict], existing: dict) -> Tuple[List[dict], List[str]]:
-    """Fresh extractor rows, carrying over what the tester added to the old ones; and the dropped ids."""
+def text_hash(text: str) -> str:
+    """The hash a requirement's text is recorded by: a test proves the text it was written for."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def merge(fresh: List[dict], existing: dict, reviewed: Iterable[str] = ()) -> Tuple[List[dict], List[str], List[str]]:
+    """Fresh extractor rows, carrying over what the tester added to the old ones; the dropped and reworded ids.
+
+    A kept id whose text changed keeps the hash of the text its tests were written for, unless it is in
+    `reviewed` (its tests were checked against the new text), so its old tests don't count for the new text.
+    """
     old = {r["id"]: r for r in existing.get("requirements", []) if isinstance(r, dict) and "id" in r}
-    out = []
+    reviewed = set(reviewed)
+    out, reworded = [], []
     for row in fresh:
         entry = dict(row)
         kept = old.get(row["id"], {})
         entry["screens"] = kept.get("screens", row.get("screens", []))
         if kept.get("untestable"):
             entry["untestable"] = kept["untestable"]
+        new_hash = text_hash(row["text"])
+        old_hash = kept.get("text_sha256") or (text_hash(kept["text"]) if isinstance(kept.get("text"), str) else "")
+        if old_hash and old_hash != new_hash and row["id"] not in reviewed:
+            entry["text_sha256"] = old_hash
+            reworded.append(row["id"])
+        else:
+            entry["text_sha256"] = new_hash
         out.append(entry)
     dropped = [i for i in old if i not in {r["id"] for r in fresh}]
-    return out, dropped
+    return out, dropped, reworded
 
 
 def fill(text: str, values: Dict[str, str], suffix: str = "") -> str:
@@ -140,6 +161,9 @@ def main(argv: List[str] = None) -> int:
     parser.add_argument("--no-requirements", action="store_true",
                         help="start a pack with no requirements yet, for screen tests during a build "
                              "with no extraction; a later --update adds them")
+    parser.add_argument("--reviewed", action="append", default=[], metavar="ID",
+                        help="a reworded requirement whose tests were reviewed and updated for its new text; "
+                             "its tests count for it again (repeat for more)")
     args = parser.parse_args(argv)
     if (args.requirements is None) != args.no_requirements:
         print("FAIL pass the extractor's requirements.json, or --no-requirements (not both)", file=sys.stderr)
@@ -155,6 +179,10 @@ def main(argv: List[str] = None) -> int:
         samples = parse_samples(args.sample)
     except ValueError as exc:
         print("FAIL " + str(exc), file=sys.stderr)
+        return 1
+    unknown = [i for i in args.reviewed if i not in {r["id"] for r in fresh}]
+    if unknown:
+        print("FAIL --reviewed names ids the requirements don't have: " + ", ".join(unknown), file=sys.stderr)
         return 1
 
     out = args.out
@@ -179,12 +207,12 @@ def main(argv: List[str] = None) -> int:
             print("FAIL {} can't be read as a pack's requirements ({}); fix or remove it first".format(
                 target, exc), file=sys.stderr)
             return 1
-        rows, dropped = merge(fresh, existing)
+        rows, dropped, reworded = merge(fresh, existing, args.reviewed)
         screens = existing.get("screens", {})
         # The pack's name is set once, when it is created; an update never renames it.
         app_name = existing.get("app") or app_name
     else:
-        rows, dropped = merge(fresh, {})
+        rows, dropped, reworded = merge(fresh, {})
         screens = {}
         base = args.base_url.rstrip("/")
         values = {
@@ -229,6 +257,10 @@ def main(argv: List[str] = None) -> int:
     print("{} {}: {} requirements".format("Updated" if args.update else "Created", out, len(rows)))
     if dropped:
         print("  no longer in the extraction (their tests now show under Other checks): " + ", ".join(dropped))
+    if reworded:
+        print("  reworded since their tests were written, so those tests no longer count for them: " + ", ".join(reworded)
+              + ". Review and update the tests tagged with each for its new text, then re-run with --update "
+                "--reviewed <id>.")
     return 0
 
 

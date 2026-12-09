@@ -9,6 +9,7 @@
 // Each test also carries its own id (`testId('TEST-007')`, a TEST- tag), which every output
 // names it by, so the Implementation Report can cite a test that survives a reworded title.
 
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -97,7 +98,11 @@ function firstLine(msg) {
   return msg.replace(/\x1b\[[0-9;]*m/g, '').split('\n').find((l) => l.trim() && !l.startsWith('expect('))?.replace(/^Error:\s*/, '').trim() ?? '';
 }
 
+// A test proves the text it was written for: a requirement reworded since (its text_sha256 is the old
+// text's, see scaffold_pack.py --update) is Not covered until its tests are reviewed for the new text.
+const reworded = (r) => Boolean(r.text_sha256) && r.text_sha256 !== createHash('sha256').update(r.text ?? '', 'utf8').digest('hex');
 const verdict = (r, ts) => {
+  if (reworded(r)) return 'Not covered';
   if (ts.length === 0) return r.untestable ? 'Blocked' : 'Not covered';
   if (ts.some((t) => t.status === 'failed')) return 'Fail';
   if (ts.some((t) => t.status === 'flaky')) return 'Flaky';
@@ -122,7 +127,7 @@ const rows = listed.map((r) => {
     const s = spec.screens?.[id];
     return s ? { id, name: s.name, route: s.route } : { id, name: id, route: null };
   });
-  return { ...r, group: r.group ?? r.tier ?? '', where, tests: ts, verdict: verdict(r, ts), why: r.untestable ?? '', cite: citation(r) };
+  return { ...r, group: r.group ?? r.tier ?? '', where, tests: ts, verdict: verdict(r, ts), why: reworded(r) ? 'Reworded since its tests were written; they prove the old text until reviewed.' : r.untestable ?? '', cite: citation(r) };
 });
 
 // Where the requirement comes from in the legacy source (file, form, line), as the extraction cites it.
