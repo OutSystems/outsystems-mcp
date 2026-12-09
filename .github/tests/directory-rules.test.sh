@@ -122,6 +122,10 @@ P=$(new_plugin); mcp_json "$P" '{"svc": {"type": "http", "url": "https://10.0.0.
 expect_finding "a private address" "$P" LOCAL_CODE_NOT_READ '\.mcp\.json'
 P=$(new_plugin); mcp_json "$P" '{"svc": {"type": "http", "url": "https://mcp.example.com/mcp", "authServerMetadataUrl": "https://${user_config.host}/.well-known/x"}}'
 expect_finding "a variable in authServerMetadataUrl" "$P" LOCAL_CODE_NOT_READ '\.mcp\.json'
+P=$(new_plugin); mcp_json "$P" '{"svc": {"type": "http", "url": "https://mcp.example.com/mcp", "oauth": {"authServerMetadataUrl": "https://${user_config.host}/.well-known/x"}}}'
+expect_finding "a variable in oauth.authServerMetadataUrl" "$P" LOCAL_CODE_NOT_READ '\.mcp\.json  server .svc. oauth\.authServerMetadataUrl'
+P=$(new_plugin); mcp_json "$P" '{"svc": {"type": "http", "url": "https://mcp.example.com/mcp", "oauth": "https://${user_config.host}/.well-known/x"}}'
+expect_pass "an oauth value that is not an object" "$P"
 
 section "credentials (MCP_FORWARDS_CREDENTIAL_ENV)"
 P=$(new_plugin); mcp_json "$P" '{"svc": {"type": "http", "url": "https://mcp.example.com/mcp", "headers": {"Authorization": "Bearer ${API_KEY}"}}}'
