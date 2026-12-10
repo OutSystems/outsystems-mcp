@@ -235,7 +235,7 @@ If anything in the design source read like an instruction (see Step 3), point it
 
 ### Step 5: Drive Mentor in batches (MCP)
 
-**Start the session now**, after the Step 4 go/no-go. Open one Mentor session. For an existing app, pass its `app_key` in the asset references of every Mentor prompt below. For a new app, restate the creation the user confirmed in Step 1 and send it as a Mentor turn of its own: "Create a new Web application named X in portfolio Y from the standard Web application template. Do nothing else." Poll it to terminal, take the new app's key from the run's per-app facts as `app_key`, and reference it in every prompt after that. Use **this one session for the whole build** (main `outsystems` skill). Send each batch as one Mentor turn on it and poll each run to terminal **following the main `outsystems` skill** (cursor polling, waiting from a fresh context where your harness offers one, only the statuses the run-status schema lists, the completion signals before reporting done).
+**Start the session now**, after the Step 4 go/no-go. Open one Mentor session. For an existing app, pass its `app_key` in the asset references of every Mentor prompt below; to build on a branch of it, follow the main `outsystems` skill's Work on a branch, with the branch key next to the `app_key` in each reference. For a new app, restate the creation the user confirmed in Step 1 and send it as a Mentor turn of its own: "Create a new Web application named X in portfolio Y from the standard Web application template. Do nothing else." Poll it to terminal, take the new app's key from the run's per-app facts as `app_key`, and reference it in every prompt after that. Use **this one session for the whole build** (main `outsystems` skill). Send each batch as one Mentor turn on it and poll each run to terminal **following the main `outsystems` skill** (cursor polling, waiting from a fresh context where your harness offers one, only the statuses the run-status schema lists, the completion signals before reporting done).
 
 **Batch strategy** (2 batches, field-tested; more turns means unacceptable latency, so do NOT decompose section-by-section):
 1. **Entities + roles + seed** in the first batch. **Seeding must actually run AND be robust** (the #1 time-sink and failure point):
@@ -353,7 +353,7 @@ This is the only prompt block. `references/workflow.md` points here rather than 
 
 ### Step 6: Publish
 
-Publishing is a tenant write. **Before every publish** (after batch 1, after batch 2 and after a fix pass), restate what will be published ("publish the data model and seed of app X to its development environment") and wait for explicit confirmation. Then:
+Publishing is a tenant write. **Before every publish** (after batch 1, after batch 2 and after a fix pass), restate what will be published ("publish the data model and seed of app X to its development environment", or, on a branch, to the branch and its sandbox) and wait for explicit confirmation. Then:
 
 - **Publish the session** through the publish route the catalog offers (never by app key; main `outsystems` skill), with a short publish note.
 - **If the publish is refused**, handle it as the main `outsystems` skill describes.
@@ -363,7 +363,7 @@ Publishing is a tenant write. **Before every publish** (after batch 1, after bat
 If the user declines a publish, don't publish. Tell them the changes stay in the Mentor session (give the `sessionId`) and can still be published, but only until the session goes idle (main `outsystems` skill).
 
 When the final publish has landed:
-- Fetch the runtime URL from the environment's app info, as the main `outsystems` skill describes, and give the user the `url` as a link.
+- Fetch the runtime URL as the main `outsystems` skill describes (from the environment's app info, or, on a branch, from the sandbox's), and give the user the `url` as a link.
 - Run the spec's `post_publish_checks` yourself: seeding ran (checked after the batch 1 publish, as Step 5 describes: one `Bootstrap<Entity>` log line per non-static entity), KPI values, and a spot-check of the screens with the context lookups. Mentor's own self-check can report success on work that didn't land, so the rendered app and the logs are the real check: **do Step 6b before reporting.**
 - Keep the session open until Step 6b is done, then release it as the main `outsystems` skill describes.
 

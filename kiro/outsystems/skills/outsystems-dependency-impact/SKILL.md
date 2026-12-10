@@ -73,6 +73,10 @@ path whenever the user names a target.
 - **Only `impactKnown: true` is a verdict.** `impactKnown: false`,
   `processStatus` `Failed` / `Unknown` / still `InProgress`, or a missing
   `report` means the impact is unknown, and the page says so.
+- **Only main and the environments count.** The analysis reads what the
+  environments run, never a branch or its sandbox, so a consumer's
+  branch work shows up only once it is merged into main and published
+  (main `outsystems` skill, Branches).
 - **`report.impactedAssets` is capped at 200.** The count is
   `report.total`; when the list is shorter the page says "Showing N of M".
 

@@ -128,6 +128,10 @@ the day it was written only. The page shows deployments "as of" the
 time the files were saved. If the user asks where the app is deployed
 "now", or says "refresh" / "fresh data" / "rebuild", skip this step.
 
+The folder describes main and the environments. A branch of the app and
+its sandbox are not part of it: their work shows up once it is merged
+into main and published (main `outsystems` skill, Branches).
+
 ### Step 3 — Fetch (parallel)
 
 First write `<app-folder>/manifest.json` with exactly this content, even

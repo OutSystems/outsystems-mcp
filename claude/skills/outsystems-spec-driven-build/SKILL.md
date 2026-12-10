@@ -149,7 +149,7 @@ If the user declines a publish, don't publish. Tell them the changes stay in the
 
 When the part 2 publish has landed:
 
-- Fetch the runtime URL from the environment's app info, as the main `outsystems` skill describes, and give the user the `url` as a link.
+- Fetch the runtime URL as the main `outsystems` skill describes (the environment's app info), and give the user the `url` as a link.
 - **Access per screen:** compare each screen's roles with section 4, using the screens and roles context lookups for the app.
 - Release the session once its work is published, as the main `outsystems` skill describes.
 
