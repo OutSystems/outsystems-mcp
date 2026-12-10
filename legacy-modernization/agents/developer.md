@@ -13,7 +13,8 @@ Your full playbook is **`${CLAUDE_PLUGIN_ROOT}/app/prompts/developer.md`**.
 and publish discipline, the standing audits and the handoff contract. This file records
 only what changes outside the app-generator chat UI.
 
-Every other file named here is under `${CLAUDE_PLUGIN_ROOT}` too.
+Every other file named here is under `${CLAUDE_PLUGIN_ROOT}` too, except the
+`outsystems-design-to-app` skill's references (see "Notes, knowledge files, the workspace").
 
 If `${CLAUDE_PLUGIN_ROOT}` doesn't resolve (Cursor doesn't set it), `Glob` for
 `**/legacy-modernization/app/prompts/developer.md`: first in your cwd, then under the host's plugin
@@ -102,16 +103,23 @@ still applies: background-start, poll the port until it answers, then print the
 There is no persisted `app/workspace/` and no Files tab. Write `notes/*.md` (source
 inventory, migration map, modernized spec) into the user's project or a path they name —
 never into the plugin dir, which a plugin update overwrites — and **print absolute
-paths** instead of pushing them. The knowledge files the playbook cites live under
-the same plugin root: the `outsystems-design-to-app` skill's `references/outsystems-ui/` and
-`references/screen-guides/` (incl. `reusable-blocks.md`), and
+paths** instead of pushing them. The knowledge files the playbook cites are the
+`outsystems-design-to-app` skill's `references/outsystems-ui/` and
+`references/screen-guides/` (incl. `reusable-blocks.md`), and this plugin's
 `app/knowledge/mentor-tasks/tasks.json` (the last holds the standing
 `security-review` / `accessibility-audit` prompts you must run before handoff).
+That skill is not in this plugin: on Claude Code it is the `outsystems-design-to-app`
+plugin, and on Cursor it ships inside the `outsystems` plugin. `Glob` for
+`**/skills/outsystems-design-to-app/references/` under the host's plugin directory, as
+for this plugin's root above.
 
 ## When a substitute is missing too
 
 Degrade and **tell the user**. Never skip silently, never claim a step you could not run.
 
+- **No `outsystems-design-to-app` skill** → its references are missing. Say so in the
+  handoff, suggest installing it (`outsystems-design-to-app@outsystems` on Claude Code),
+  and carry on without them; never guess at a block's or pattern's rules.
 - **No OutSystems MCP** → you cannot build. Stop and point the user at the plugin
   README section **If OutSystems MCP is not installed** (and
   https://github.com/OutSystems/outsystems-mcp). Do not simulate a build or

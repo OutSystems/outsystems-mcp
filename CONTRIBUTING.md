@@ -2,13 +2,13 @@
 
 ## Overview
 
-This is a distribution-only repository. It packages the OutSystems MCP integration for multiple AI assistant harnesses — Claude Code (via a plugin), Claude Desktop (via the same plugin, installed separately via Desktop's plugin-install flow), Kiro (via a Power), GitHub Copilot (via mcp.json + skill doc), and Cursor (via a plugin for the app, CLI support via mcp.json) — plus a generic `SKILL.md` for other harnesses. The MCP server itself is hosted by OutSystems and is not part of this repo. The deliverables here are the Claude plugin folder `claude/` (its `.claude-plugin/plugin.json`, which also declares the MCP server, plus `skills/`, `commands/`, `agents/`, `README.md`, and `LICENSE`) plus the manifests and markdown files under `.claude-plugin/`, `.cursor-plugin/`, `kiro/`, `copilot/`, and `cursor/`. There is no compiled artifact and no build step.
+This is a distribution-only repository. It packages the OutSystems MCP integration for multiple AI assistant harnesses — Claude Code (via a plugin), Claude Desktop (via the same plugin, installed separately via Desktop's plugin-install flow), Kiro (via a Power), GitHub Copilot (via mcp.json + skill doc), and Cursor (via a plugin for the app, CLI support via mcp.json) — plus a generic `SKILL.md` for other harnesses. The MCP server itself is hosted by OutSystems and is not part of this repo. The deliverables here are the Claude plugin folder `claude/` (its `.claude-plugin/plugin.json`, which declares no MCP server, plus `skills/`, `commands/`, `agents/`, `README.md`, and `LICENSE`), the `outsystems-design-to-app` Claude plugin folder `design-to-app/`, plus the manifests and markdown files under `.claude-plugin/`, `.cursor-plugin/`, `kiro/`, `copilot/`, and `cursor/`. There is no compiled artifact and no build step.
 
 ## Prerequisites
 
 - Git.
 - At least one of the supported harnesses installed locally. Rows you cannot verify are recorded as gaps with a follow-up per the PR checklist, not skipped silently:
-  - **Claude Code** 2.1.236 or newer for plugin/skill changes (the version the `--config` / `userConfig` install recipe was verified on).
+  - **Claude Code** 2.1.236 or newer for plugin/skill changes.
   - **Claude Desktop** for MCP config changes and, on a paid plan, plugin/skill-content changes. Verifying skill content additionally requires installing the plugin via Desktop's plugin-install flow, since patching `claude_desktop_config.json` alone only wires up the MCP server.
   - **Kiro with Agent Plugins support** for Power changes (the `plugin.json` loader was checked against Kiro 1.1.14).
   - **Microsoft Copilot** (Business or Enterprise plan with MCP servers policy enabled) for Copilot changes.
@@ -30,12 +30,12 @@ There is nothing to install or build. The files under `claude/`, `.claude-plugin
 
 ```
 .claude-plugin/
-  marketplace.json        # Claude Code / Desktop marketplace manifest (lists the plugin; source "./claude")
+  marketplace.json        # Claude Code / Desktop marketplace manifest (lists the plugins; sources "./claude", "./legacy-modernization" and "./design-to-app")
 .cursor-plugin/
   marketplace.json        # Cursor marketplace manifest (lists the plugin)
 claude/                   # The Claude plugin folder: what `claude plugin install` and the Claude plugin directory ship
   .claude-plugin/         # plugin.json plus the listing icon image (see the note below the tree)
-    plugin.json           # Claude Code / Desktop plugin manifest (name, version, skills dir, commands dir, the MCP server under mcpServers with its URL built from the tenant_hostname option and no headers, userConfig, listing URLs)
+    plugin.json           # Claude Code / Desktop plugin manifest (name, version, skills dir, commands dir, listing URLs; no MCP server and no userConfig)
   LICENSE                 # Copy of the root LICENSE (the directory wants one inside the plugin folder)
   README.md               # Plugin-folder README (40+ words): the directory listing description
   agents/
@@ -48,7 +48,6 @@ claude/                   # The Claude plugin folder: what `claude plugin instal
     outsystems-tenant-architecture/   # Beta skill: SKILL.md, agents/openai.yaml (no script; its page is viewer/outsystems-tenant-architecture/)
     outsystems-app-architecture/      # Beta skill, same layout (its page is viewer/outsystems-app-architecture/)
     outsystems-dependency-impact/     # Beta skill, same layout (its page is viewer/outsystems-dependency-impact/)
-    outsystems-design-to-app/         # Beta skill: SKILL.md, references/, assets/enriched-blueprint.json, agents/openai.yaml (no script)
     outsystems-spec-driven-build/     # Beta skill: SKILL.md, templates/ (spec, interview and Mentor prompt templates), references/, assets/report-template.md, agents/openai.yaml
     outsystems-custom-code/           # Beta skill: SKILL.md, agents/openai.yaml (no script)
 copilot/
@@ -62,7 +61,14 @@ cursor/
   skills/
     outsystems/
       SKILL.md            # Agent guidance loaded by Cursor plugin
-    outsystems-*/         # Byte-identical copies of the six Beta skills under claude/skills/
+    outsystems-*/         # Byte-identical copies of the six Beta skills under claude/skills/ and design-to-app/skills/
+design-to-app/            # The outsystems-design-to-app Claude plugin, apart so that claude/ stays within the plugin directory's size limit
+  .claude-plugin/
+    plugin.json           # Its manifest (name, version, skills dir; no MCP server)
+  LICENSE                 # Copy of the root LICENSE
+  README.md               # Plugin README: install after the outsystems plugin
+  skills/
+    outsystems-design-to-app/  # Beta skill: SKILL.md, references/, assets/enriched-blueprint.json, agents/openai.yaml (no script)
 kiro/
   agents/
     status-watcher.json   # Kiro status-watcher agent; the README's Kiro recipe copies it into a workspace's .kiro/agents/
@@ -71,7 +77,7 @@ kiro/
     skills/
       outsystems/
         SKILL.md          # Agent-facing skill loaded into Kiro Chat
-      outsystems-*/       # Byte-identical copies of the six Beta skills under claude/skills/
+      outsystems-*/       # Byte-identical copies of the six Beta skills under claude/skills/ and design-to-app/skills/
 viewer/
   outsystems-*/           # The architecture Beta skills' viewer pages, published to GitHub Pages by viewer-pages.yml
 legacy-modernization/     # Second plugin in both marketplaces: the legacy migration skills, commands, roles and playbooks (own version, own README)
@@ -124,7 +130,7 @@ Common scopes: `plugin`, `power`, `kiro`, `skill`, `mentor`, `README`.
 2. Make your changes. If you touch tool semantics, update every place that documents them (`claude/skills/outsystems/SKILL.md`, `kiro/outsystems/skills/outsystems/SKILL.md`, `copilot/skill.md`, `cursor/skills/outsystems/SKILL.md`, and the root `SKILL.md`) so they stay aligned.
 3. Open a PR targeting `main`.
 4. Account for every supported harness in the AGENTS.md table, each one verified, not applicable with the reason, or a recorded gap with a follow-up, and record the outcomes in the PR body (see "Testing" below).
-5. If the PR changes a file under `claude/`, `cursor/` or `kiro/outsystems/`, raise the plugin version in the same PR, in a separate bump commit (see [Versioning and Releases](#versioning-and-releases)). The `plugin-version.yml` workflow fails the PR otherwise. Users get the change when the PR merges.
+5. If the PR changes a file under `claude/`, `design-to-app/`, `cursor/` or `kiro/outsystems/`, raise the plugin version in the same PR, in a separate bump commit (see [Versioning and Releases](#versioning-and-releases)). The `plugin-version.yml` workflow fails the PR otherwise. Users get the change when the PR merges.
 
 ## Testing
 
@@ -136,35 +142,29 @@ Apart from the Beta skills' scripts, the shipped content has no automated test s
 4. The platform check near the top of the five skill docs (the block that opens with "Platform check, only when both OutSystems MCP servers are connected"). `.github/tests/skill-platform-check.test.sh` checks that it occurs once per doc ahead of the first section and is byte-identical across them. The same suite checks the sentences in the "Go straight to the task", "Never guess opaque IDs" and "Confirm before tenant-state mutations" Rules bullets that keep those rules from overriding it, and the "Platform first" Rules bullet, byte-identical across the five skill docs. It also checks the O11 exclusions in the skill and Beta skill descriptions and in the feedback scope, and the README troubleshooting row for a request that lands on the wrong platform.
 5. The Caveats bullet that states what a `context_graph` match proves (an import or a reference, not a use) and routes the search for the apps that import or reference an entity to `context_search`. `.github/tests/skill-graph-root-list.test.sh` checks it in all five skill docs and holds it byte-identical across them. It also checks that no skill doc names `graph_root_not_found` or the phrase "apps that use an entity".
 6. The plugin version. `.github/tests/plugin-version-lockstep.test.sh` checks it in every file that carries it.
-7. The Claude plugin directory edition. `.github/tests/directory-edition.test.sh` tests `directory-edition.sh`, which builds it, and builds the edition of this repository's `claude/` at HEAD.
+7. The Claude plugin folder's size. `.github/tests/claude-plugin-size.test.sh` checks that the files Git tracks under `claude/` hold at most 500 KiB of text other than images, the Claude plugin directory's limit, and tests that count on scratch folders.
 
-Run `run.sh` when you touch that workflow, a skill doc, the README, or a file that carries the plugin version. No CI runs `run.sh` itself. `.github/workflows/skills-tests.yml` runs `skill-platform-check.test.sh` on its own, on pull requests that touch the skill docs, the README or that suite. The `plugin-version.yml` workflow runs the plugin version check and the directory edition suite on every pull request (see "Versioning and Releases").
+Run `run.sh` when you touch that workflow, a skill doc, the README, or a file that carries the plugin version. No CI runs `run.sh` itself. `.github/workflows/skills-tests.yml` runs `skill-platform-check.test.sh` on its own, on pull requests that touch the skill docs, the README or that suite. The `plugin-version.yml` workflow runs the plugin version check and the size check on every pull request (see "Versioning and Releases").
 
-The architecture Beta skills' viewer pages have Node.js suites in `tests/viewer/<skill>/` (Node.js 20 or later, no dependencies): `node --test tests/viewer/*/*.test.mjs`. They read the anonymised recordings in `tests/skills/<skill>/fixtures/`. `tests/skills/` also holds the Python checks (Python 3.10+ and `pytest`): the Cursor and Kiro copies match `claude/skills/`, no Beta skill folder holds a script, and `tests/skills/spec-driven-build/` checks the Mentor prompt templates and shipped text of `outsystems-spec-driven-build`: `python3 -m pytest -q -p no:cacheprovider tests/skills`. `.github/workflows/skills-tests.yml` runs both on every pull request that touches those folders. They test against recorded responses; a change to a Beta skill still needs a live run through an agent against a tenant.
+The architecture Beta skills' viewer pages have Node.js suites in `tests/viewer/<skill>/` (Node.js 20 or later, no dependencies): `node --test tests/viewer/*/*.test.mjs`. They read the anonymised recordings in `tests/skills/<skill>/fixtures/`. `tests/skills/` also holds the Python checks (Python 3.10+ and `pytest`): the Cursor and Kiro copies match their source under `claude/skills/` or `design-to-app/skills/`, no Beta skill folder holds a script, and `tests/skills/spec-driven-build/` checks the Mentor prompt templates and shipped text of `outsystems-spec-driven-build`: `python3 -m pytest -q -p no:cacheprovider tests/skills`. `.github/workflows/skills-tests.yml` runs both on every pull request that touches those folders. They test against recorded responses; a change to a Beta skill still needs a live run through an agent against a tenant.
 
 ### Claude Code (plugin + skills)
 
-Install the local checkout as a marketplace, then install the plugin with your tenant hostname:
+Install the local checkout as a marketplace, install the plugin, and register the server for your tenant:
 
 ```bash
 claude plugin marketplace add ~/path/to/outsystems-mcp
-claude plugin install outsystems@outsystems --config tenant_hostname=mycompany.outsystems.dev
-claude mcp list   # expect: plugin:outsystems:outsystems: https://mycompany.outsystems.dev/mcp (HTTP) - ! Needs authentication
+claude plugin install outsystems@outsystems
+claude plugin install outsystems-design-to-app@outsystems   # when the change touches design-to-app/
+claude mcp add -s user --transport http outsystems https://mycompany.outsystems.dev/mcp
+claude mcp list   # expect: outsystems: https://mycompany.outsystems.dev/mcp (HTTP) - ! Needs authentication
 ```
 
-The plugin declares the MCP server itself (the `mcpServers` key of `claude/.claude-plugin/plugin.json`), so there is no `claude mcp add` step in the GitHub edition (the directory edition, which declares no server, is covered after the next paragraph); a user-scope `outsystems` entry left over from an older recipe shadows the plugin's server when both point at the same URL. To keep the test away from your real install, point `CLAUDE_CONFIG_DIR` at an empty directory for these commands; `claude plugin install`, `claude plugin details`, and `claude mcp list` all work there without signing in. Then restart Claude Code and run an OutSystems-related prompt end-to-end (e.g. `app_list` followed by `mentor_start` → poll → `publish_start`).
+The plugin declares no MCP server (see AGENTS.md, "The Claude plugin declares no MCP server"). To keep the test away from your real install, point `CLAUDE_CONFIG_DIR` at an empty directory for these commands; `claude plugin install`, `claude plugin details`, and `claude mcp list` all work there without signing in. Then restart Claude Code and run an OutSystems-related prompt end-to-end (e.g. `app_list` followed by `mentor_start` → poll → `publish_start`).
 
-The server is declared inline in the manifest, not in a `claude/.mcp.json`. Two things follow. `claude plugin validate ./claude` schema-checks the inline `mcpServers` block, so a broken entry fails validation instead of showing up only at load time. And the server stays with the manifest when a copy of the plugin loses its root files: after the Claude desktop app updated the plugin from 1.12.0 to 1.13.0, some installs had no `.mcp.json` and no `LICENSE` while `.claude-plugin/` arrived intact. Do not move the server back to a `claude/.mcp.json`; `.github/tests/plugin-version-lockstep.test.sh` fails if that file exists.
+To test the skill's own setup recipe, which is the path a Claude plugin directory install takes, leave out the `claude mcp add` line: the first OutSystems prompt should ask for the tenant, register `outsystems` at user scope, ask for a restart, and then sign in. To test the upgrade path, install 1.16.1 with its `--config tenant_hostname=<host>` first, then update: `plugin:outsystems:outsystems` should leave `claude mcp list`, and the next OutSystems prompt should register `outsystems` with the same tenant.
 
-To test the Claude plugin directory edition (see AGENTS.md, "The Claude plugin directory edition"), build it from a commit into a scratch folder and load it from there, again with `CLAUDE_CONFIG_DIR` pointing at an empty directory:
-
-```bash
-bash .github/tests/directory-edition.sh HEAD <scratch-folder>
-claude plugin validate --profile directory --strict <scratch-folder>/claude
-claude --plugin-dir <scratch-folder>/claude
-```
-
-The edition reads only committed content, so commit first. A plugin loaded with `--plugin-dir` is not `outsystems@outsystems`, so the first OutSystems prompt takes the skill's `claude mcp add` path, as a directory install does: check that it asks for the tenant, registers `outsystems` at user scope, asks for a restart, and then signs in.
+Check the directory's rules locally with `claude plugin validate --profile directory --strict ./claude` and `bash .github/tests/claude-plugin-size.test.sh`. Do not add a server back, inline or in a `claude/.mcp.json`; `.github/tests/plugin-version-lockstep.test.sh` fails on either.
 
 ### Claude Desktop
 
@@ -211,7 +211,7 @@ Reverting too early carries its own risk: if you revert before Desktop has actua
 
    Otherwise, if you did not use the Fallback swap at all, install the plugin via whichever path above applies, and confirm the installed content is your branch's — check for wording your branch introduced — before proceeding. If the check fails, uninstall and reinstall the plugin once, and re-check. If that second attempt still shows stale content, or if the install itself fails outright, stop, run Teardown, and record Claude Desktop as a gap — skip the rest of this step and the Verification steps that follow; there is nothing further to do.
 
-   If you are continuing (the install above was confirmed, under either path): restart Desktop before continuing to step 2. Since 0.20.0 the plugin also declares the `outsystems` MCP server (since 1.16.0 in the `mcpServers` key of `claude/.claude-plugin/plugin.json`, before that in `claude/.mcp.json`; URL built from the `tenant_hostname` plugin option). Whether Desktop prompts for that option on install, and what its Chat tab does with a plugin-declared remote server whose option is unset, is unverified: record what you observe in the PR body. The Chat tab recipe below still relies on the `claude_desktop_config.json` entry, and the `mcpServers.outsystems` entry it writes is the one the rest of these steps mean by "the `outsystems` entry".
+   If you are continuing (the install above was confirmed, under either path): restart Desktop before continuing to step 2. The plugin declares no MCP server since 2.0.0 (from 0.20.0 to 1.16.1 it declared one from a `tenant_hostname` plugin option). The Chat tab recipe below relies on the `claude_desktop_config.json` entry, and the `mcpServers.outsystems` entry it writes is the one the rest of these steps mean by "the `outsystems` entry".
 2. In the Chat tab, ask an OutSystems-related question. If the agent shows zero awareness of any OutSystems-specific behavior at all — no tenant-hostname prompt, no citation of setup instructions, nothing recognizable as skill content — treat this as a suspected blocking finding, to be confirmed once steps 3 and 5 below have run: if the agent also fails to run the Desktop setup subsection in step 3 for a reason other than the harness-capability limit described there, and fails to apply `## Rules` in step 5, the finding is confirmed. A confirmed finding falsifies the `AGENTS.md` table's Claude Desktop row and `README.md`'s "delivers the same conventions doc" claim: do not merge either claim until this is resolved.
 3. Let the agent drive `claude/skills/outsystems/SKILL.md`'s "For Claude Desktop Users (Manual Config)" subsection end-to-end from a fresh state (tenant prompt, config patch, restart instruction, OAuth sign-in). This is what certifies the skill doc's own Desktop recipe works, not just that Desktop received the plugin. If the agent surfaces the skill but the recipe misleads it, note the specific step and treat it as a doc gap to fix. If the agent cannot run `npx` or read/write `claude_desktop_config.json` at all, do not treat it as a doc gap — it is a harness-capability limit, and it also invalidates `README.md`'s own Desktop paste-prompt recipe (which demands the same capabilities). Record it as a blocking finding, then complete the config edit by hand yourself, continue to step 4 (which has its own capability-limited branch for exactly this case), and then proceed through steps 5-8 normally.
 4. **Second pass, README-documented order.** Uninstall the plugin and remove the `outsystems` config entry again. Wire the MCP server using `README.md`'s Claude Desktop paste prompt, but with an intentionally broken `command` path (e.g. point it at a nonexistent binary) so the server is configured but failing to connect. A genuinely working server proves nothing here: `## First use / setup`'s entry condition (tools not visible / connection errors) is already false once a server is configured and connected, so the skip-precondition this step exists to test is never actually exercised. Restart Desktop, then reinstall the plugin **via the same branch-targeting path as step 1** — if that was the Fallback swap, this means a second bounded swap cycle, not a plain reinstall, or you will silently certify `main`'s content instead of your branch's — and restart again. Ask the same kind of OutSystems question. Confirm the skill recognizes the existing (if broken) config and does not re-run its from-scratch setup recipe — this exercises the order `README.md` actually documents (server wired first, plugin installed after), the inverse of steps 1-3 above. Record that recognizes-already-configured observation first, before the agent's next move: per `claude/skills/outsystems/SKILL.md`'s already-configured shortcut, the expected behavior is to skip the tenant-collection and config-write steps, confirm `npx` per `SKILL.md`'s step 4, confirm with the user that Desktop was restarted since the entry was last edited per `SKILL.md`'s step 6, and — since the server still won't connect after that — diagnose the broken `command` via step 5's PATH-fallback paragraph, propose its repair (replacing `command` with the absolute path from `which npx`) rather than a from-scratch setup, and have the user restart Desktop again before retrying. Confirm the agent does all five; a successful repair making the server connect is the expected outcome here and does not retroactively invalidate the observation already recorded. If step 3 recorded a harness-capability limit, hand-complete this config edit (with the intentionally broken `command`) yourself too, and test only this recognizes-already-configured half — do not attempt the README paste-prompt through the agent. Gaps found here are Desktop-setup-recipe gaps; fix and record per step 8 below.
@@ -270,11 +270,12 @@ For changes to the root `SKILL.md`, fetch the raw file from GitHub the way Step 
 
 ## Versioning and Releases
 
-This section is the one list of the files that carry the plugin version. The version lives in ten files: the five manifests, and six header values in five files. They must stay in sync. The source of truth is `claude/.claude-plugin/plugin.json` → `version`.
+This section is the one list of the files that carry the plugin version. The version lives in eleven files: seven versions in six manifests, and six header values in five files. They must stay in sync. The source of truth is `claude/.claude-plugin/plugin.json` → `version`. The `outsystems-design-to-app` Claude plugin shares it: it ships the design-to-app skill that the Cursor and Kiro plugins carry inside their `outsystems` plugin.
 
 **Claude:**
 - `claude/.claude-plugin/plugin.json` → `version`
-- `.claude-plugin/marketplace.json` → the `outsystems` entry's `version`
+- `design-to-app/.claude-plugin/plugin.json` → `version`
+- `.claude-plugin/marketplace.json` → the `outsystems` and `outsystems-design-to-app` entries' `version`
 
 **Cursor:**
 - `cursor/.cursor-plugin/plugin.json` → `version`
@@ -290,15 +291,15 @@ This section is the one list of the files that carry the plugin version. The ver
 - `kiro/outsystems/skills/outsystems/SKILL.md` → setup step 4
 - `README.md` → Step 2 of the Kiro Chat recipe and Step 2 of the Cursor CLI prompt
 
-The Claude plugin sends no header. With a literal value in the server entry of `claude/.claude-plugin/plugin.json`, the server config would change at each release and Claude Code would ask every user to sign in again; the `headersHelper` that used to send it without that cost is accepted by the Claude plugin directory only from a Verified organization (see AGENTS.md, "The Claude plugin declares the MCP server"). The bump commit edits only the files in this list.
+The Claude plugin sends no header: it declares no server (see AGENTS.md, "The Claude plugin declares no MCP server"), and a literal value on the server's registration would change at each release, so Claude Code would ask every user to sign in again. The bump commit edits only the files in this list.
 
 The Claude plugin, the Copilot recipes and the other copied-file recipes do not send the header. The value means a different thing on each harness:
 - Kiro reports the version of the last setup or refresh. Its default engine sends the GET request on `/mcp` and the sign-in discovery requests without the header. Its POST requests carry it.
 - Cursor reports the version of the last Cursor setup or refresh, App or CLI. A project `.cursor/mcp.json` entry can hide the global one.
 
-Bump the five manifests and the six header values in a single commit using the `chore(plugin):` scope (e.g. `chore(plugin): bump version 0.5.0 -> 0.6.0`). `.github/tests/plugin-version-lockstep.test.sh` fails on drift, and on a file that carries the header but is not on this list. The `plugin-version.yml` workflow runs it on every pull request.
+Bump the six manifests and the six header values in a single commit using the `chore(plugin):` scope (e.g. `chore(plugin): bump version 0.5.0 -> 0.6.0`). `.github/tests/plugin-version-lockstep.test.sh` fails on drift, and on a file that carries the header but is not on this list. The `plugin-version.yml` workflow runs it on every pull request.
 
-Each PR that changes shipped plugin content carries its own bump. Shipped plugin content is every file under `claude/`, `cursor/` and `kiro/outsystems/`, the folders the three plugins install from. On a pull request, `plugin-version.yml` runs `.github/tests/plugin-version-bump.sh`. The check fails when the PR changes such a file and the version in `claude/.claude-plugin/plugin.json` is not higher than on the base branch, by SemVer precedence. The Copilot recipes, the root `SKILL.md` and `kiro/agents/` reach users as copied files, so a change to them needs no bump. If two open PRs bump to the same version, the second one to merge must bump again.
+Each PR that changes shipped plugin content carries its own bump. Shipped plugin content is every file under `claude/`, `design-to-app/`, `cursor/` and `kiro/outsystems/`, the folders the four plugins install from. On a pull request, `plugin-version.yml` runs `.github/tests/plugin-version-bump.sh`. The check fails when the PR changes such a file and the version in `claude/.claude-plugin/plugin.json` is not higher than on the base branch, by SemVer precedence. The Copilot recipes, the root `SKILL.md` and `kiro/agents/` reach users as copied files, so a change to them needs no bump. If two open PRs bump to the same version, the second one to merge must bump again.
 
 The same lockstep applies to the other shared manifest fields (`description`, `author`, `keywords`, `license`, `homepage`, `repository`, and `displayName` where the host supports it), and to the description in both `marketplace.json` entries. See AGENTS.md's "Manifest version lockstep" for the field-by-field rule. Kiro's own Powers-panel details view used to read the description and keywords from `kiro/outsystems/POWER.md`'s frontmatter; now that the file is gone, that panel shows an empty description and no keywords for this Power. That is a cost inside Kiro's own UI, not a doc gap here — see AGENTS.md's "Skill docs must stay in lockstep across hosts" section.
 
@@ -310,22 +311,13 @@ Claude Desktop installs from the same manifest pair as Claude Code (root `.claud
 
 Versioning follows [Semantic Versioning](https://semver.org/):
 
-- **MAJOR** — breaking change to install instructions, file layout, or required harness version.
+- **MAJOR** — breaking change to install instructions, file layout, or required harness version. 2.0.0 is one: the Claude plugin stopped declaring the MCP server, so each Claude Code user registers it with `claude mcp add`, and `outsystems-design-to-app` moved to a Claude plugin of its own.
 - **MINOR** — new skill content, new workflows documented, new install path for an additional harness. An install-recipe change whose previous configuration keeps working is MINOR too (0.20.0 moved Claude Code from `claude mcp add` to the plugin's `tenant_hostname` option; entries written by the old recipe still load).
 - **PATCH** — fixes and clarifications that don't change how a user installs or invokes the integration.
 
 There is no automated release pipeline yet. After the version-bump commit lands on `main`, users pick up the change on their next `claude plugin install` or Claude Code auto-update, Claude Desktop plugin install or reinstall, Cursor Team Marketplace refresh, or Kiro Power re-fetch. Cursor and Kiro users then also run the refresh prompt in README.md, so that the plugin version header in their MCP config matches the new version.
 
-The Claude plugin directory lists the directory edition of `claude/`, which leaves the MCP server out (see AGENTS.md, "The Claude plugin directory edition"). To release to it, build the edition of the released commit onto the `claude-directory` branch and push that branch:
-
-```bash
-git fetch origin main claude-directory
-git branch -f claude-directory origin/claude-directory
-bash .github/tests/directory-edition.sh --branch claude-directory origin/main
-git push origin claude-directory
-```
-
-Skip the second command the first time, when the branch does not exist yet. The script moves the branch forward with a commit whose parents are the previous edition and the released commit, so the push needs no force. Then validate that branch in the directory's portal, with plugin path `claude`, and submit it.
+The Claude plugin directory reads `claude/` on `main`, so a release there needs no step of its own in this repository: a new version reaches directory users once the directory's scan of `main` picks it up and it passes the directory's checks. Before merging a change to `claude/`, run the two local checks in the Claude Code testing section above. The directory does not list the `outsystems-design-to-app` plugin.
 
 ### The `legacy-modernization` plugin
 

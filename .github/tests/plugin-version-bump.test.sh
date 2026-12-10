@@ -18,9 +18,9 @@ new_repo() { # version, [legacy-modernization version]
   local r
   r=$(mktemp -d "$WORK/repo.XXXXXX")
   git -C "$r" init -q
-  mkdir -p "$r/claude/.claude-plugin" "$r/cursor" "$r/kiro/outsystems" "$r/kiro/agents" "$r/copilot"
+  mkdir -p "$r/claude/.claude-plugin" "$r/cursor" "$r/kiro/outsystems" "$r/kiro/agents" "$r/copilot" "$r/design-to-app"
   jq -n --arg v "$1" '{name: "outsystems", version: $v}' > "$r/$SOURCE"
-  for f in claude/skill.md cursor/skill.md kiro/outsystems/skill.md kiro/agents/a.json copilot/skill.md README.md; do
+  for f in claude/skill.md cursor/skill.md kiro/outsystems/skill.md design-to-app/skill.md kiro/agents/a.json copilot/skill.md README.md; do
     echo base > "$r/$f"
   done
   if [ $# -gt 1 ]; then
@@ -78,7 +78,7 @@ check "copilot/ alone passes" "$(status 1.0.0 1.0.0 copilot/skill.md)" 0
 check "kiro/agents/ alone passes" "$(status 1.0.0 1.0.0 kiro/agents/a.json)" 0
 
 section "shipped plugin content changed without a higher version"
-for f in claude/skill.md cursor/skill.md kiro/outsystems/skill.md claude/new/file.md; do
+for f in claude/skill.md cursor/skill.md kiro/outsystems/skill.md design-to-app/skill.md claude/new/file.md; do
   check "$f with the same version fails" "$(status 1.0.0 1.0.0 "$f")" 1
 done
 check "a lower version fails" "$(status 1.2.0 1.1.9 claude/skill.md)" 1
@@ -97,6 +97,7 @@ check "a bump with no other change passes" "$(status 1.0.0 1.1.0)" 0
 check "a MINOR bump passes" "$(status 1.11.0 1.12.0 claude/skill.md)" 0
 check "a PATCH bump passes" "$(status 1.11.0 1.11.1 cursor/skill.md)" 0
 check "a MAJOR bump passes" "$(status 1.11.0 2.0.0 kiro/outsystems/skill.md)" 0
+check "design-to-app/ with a bump passes" "$(status 1.11.0 1.11.1 design-to-app/skill.md)" 0
 check "numbers compare as numbers, not as text" "$(status 1.9.0 1.10.0 claude/skill.md)" 0
 check "a release above its pre-release passes" "$(status 1.2.0-rc.1 1.2.0 claude/skill.md)" 0
 check "a higher numeric pre-release identifier passes" \

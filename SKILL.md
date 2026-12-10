@@ -163,7 +163,7 @@ For what an `app_refs` answer covers (`indexedKinds`, `origin`, `coverage`), rea
 
 **Add a document to a knowledge base:**
 1. List the knowledge bases and pick the one the user means by name. If none fits and the user asks for a new one, confirm the name, then create it and read it until it is `Ready`.
-2. List its data sources and take the one the user means, and ask the user when the listing does not make clear which one should hold the file; the file tools need that data source's id and an environment key, so enumerate the environments and ask which one when it is not obvious.
+2. Take the data source id the create response returned for a knowledge base you just created; for an existing one, list its data sources and take the one the user means, and ask the user when the listing does not make clear which one should hold the file; the file tools need that data source's id and an environment key, so enumerate the environments and ask which one when it is not obvious.
 3. Confirm the knowledge base and the file with the user, then upload the file.
 4. Read the file until it is `Indexed`. On `IndexingError`, tell the user and ask before retrying: the upload confirmation does not cover a retry.
 5. Report in prose: the knowledge base's name and id, the file's name and id, and its final status.
