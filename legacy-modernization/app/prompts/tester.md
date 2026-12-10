@@ -651,6 +651,8 @@ guessing at a fix, and again after republishing to confirm the error stopped.
 These are **read-only diagnostics on the live tenant** — they never change the
 app, and they need the same OutSystems auth as the mentor/publish flow (so call
 `mcp__outsystems__authenticate` first if you haven't authenticated this session).
+They read an environment, never a branch's sandbox: a build on a branch is
+tested at the sandbox's URL only (main `outsystems` skill, Branches).
 Fold findings into the test loop: logs/traces pinpoint the cause → fix the OML →
 republish → re-run the `agent_browser` check → confirm the error is gone
 in both the assert and a fresh `mcp__outsystems__app_logs` check.

@@ -848,7 +848,9 @@ whole handle: keep it for the life of the build, reuse it for every chunk, and
 return it in your `BuildReport` in place of the id/token pair. **Say which
 surface you found** in your first progress line and in the handoff — a caller
 told to expect a token that cannot exist will send you hunting for it. Resolve
-the running URL with `env_app` on either surface. Everything
+the running URL with `env_app` on either surface. These flows work on main;
+to work on a branch of the app, follow the main `outsystems` skill's Work on
+a branch instead, whose Branches table names its tools. Everything
 below that is not a tool name — the chunk cadence, the ~5-change ceiling, the
 verification discipline — applies identically to both.
 
