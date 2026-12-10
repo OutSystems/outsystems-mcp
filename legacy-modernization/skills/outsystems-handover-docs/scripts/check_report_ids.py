@@ -86,11 +86,19 @@ expected spec id. Everything else stays in N as not passing: NOT OBSERVABLE,
 FAIL, PARTIAL, NOT TESTED, Not built, Deferred. Report-local `IN-nn` and `CAP-nn`
 rows count in appendix Z's totals line but not here. P is rounded DOWN to one
 decimal, so a figure below a threshold never prints as reaching it. It is the
-number the page-1 `**P% REQs implemented and tested** X of N` card shows (the
-check fails when that card says otherwise, or still carries the old `REQs
-implemented` label), and the one the workflow's validator gate reads from the
+number the page-1 `**P% REQs validated** X of N` card shows (the check fails
+when that card says otherwise, or still carries the old `REQs implemented and
+tested` label), and the one the workflow's validator gate reads from the
 intermediate Implementation Report (`implemented_and_tested_figure`), so the gate
 and the report can't disagree.
+
+The page-1 `**P% REQs implemented** X of N` card, the first card, is held to the
+same appendix-Z rows: X is the spec ids whose row answers Implemented Yes, tested
+or not, over the same N. The validated card sits directly to its right (the second
+card). When the two differ, the first line after the card list is the note that
+says why, starting `**Why implemented and validated can differ:**`: some built
+requirements can only be checked once roles are created and assigned, or after a
+step in the ODC Portal, which a build can't take.
 
 The page-1 Gaps card, `**G Open** a not built · b failing · c not observable ·
 d untested`, is held to the same rows: G is N - X, and
@@ -99,12 +107,12 @@ Deferred; of the built rest, by the section-5 tested verdict: failing = FAIL or
 PARTIAL, or a Partial row; not observable; untested = NOT TESTED). A kind it
 leaves out counts as 0, so the parts always add up to G.
 
-Both cards are read where the PDF renders them: the cover, i.e. a list in the
+All three cards are read where the PDF renders them: the cover, i.e. a list in the
 front matter or section 0 whose every item is a `- **<number> <label>** <caption>`
 card, an indented line continuing the caption above it. A report with an appendix
 Z needs exactly one of each there; a card line anywhere else is flagged (the PDF
 shows it as body text). The Gaps caption is nothing but its `N <kind>` parts, each
-kind once, and the requirements card carries its `X of N` count.
+kind once, and both requirements cards carry their `X of N` count.
 
 A section-5 row's status agrees with its Tested verdict, an Additions row's too:
 `Implemented, tested` takes PASS; `Implemented, not tested` takes PARTIAL, NOT
@@ -165,12 +173,19 @@ STATUS_VERDICTS = {"implemented, tested": ("pass",),
                    "not built": ("fail",) + NOT_PASSED}
 # Appendix Z's totals line: `Implemented: X of N. Tested: Y of M.`
 TOTALS = re.compile(r"\bImplemented:\s*([0-9]+) of ([0-9]+)\W+Tested:\s*([0-9]+) of ([0-9]+)", re.I)
-# The page-1 KPI card the requirements figure is shown on:
-# `- **69% REQs implemented and tested** 1,532 of 2,222 expected spec ids ...`. The old label (`REQs implemented`,
-# which counted untested rows) is matched too, so a card still carrying it fails instead of going unchecked.
-REQS_CARD = re.compile(r"^\s*[-*+]\s+\*\*\s*~?([0-9]+(?:\.[0-9]+)?)\s*%\s*REQs implemented(\s+and\s+tested)?\s*\*\*(.*)$",
-                       re.I)
-REQS_LABEL = "REQs implemented and tested"
+# The page-1 KPI card the requirements figure is shown on, the second card:
+# `- **69% REQs validated** 1,532 of 2,222 expected spec ids ...` (built and PASS). The old label (`REQs implemented
+# and tested`) is matched too, so a card still carrying it fails instead of going unchecked.
+REQS_CARD = re.compile(r"^\s*[-*+]\s+\*\*\s*~?([0-9]+(?:\.[0-9]+)?)\s*%\s*REQs\s+(validated|implemented\s+and\s+tested)"
+                       r"\s*\*\*(.*)$", re.I)
+REQS_LABEL = "REQs validated"
+# The first card, directly left of the validated one: the spec ids built, tested or not.
+# `- **92% REQs implemented** 2,044 of 2,222 expected spec ids`.
+IMPLEMENTED_CARD = re.compile(r"^\s*[-*+]\s+\*\*\s*~?([0-9]+(?:\.[0-9]+)?)\s*%\s*REQs\s+implemented\s*\*\*(.*)$", re.I)
+IMPLEMENTED_LABEL = "REQs implemented"
+# The note under the pair when the two differ: why a built requirement may not be validated in the build.
+VALIDATION_NOTE = re.compile(r"^\s*\*\*\s*Why implemented and validated can differ\s*:?\s*\*\*\s*:?\s*\S", re.I)
+VALIDATION_NOTE_LEAD = "**Why implemented and validated can differ:**"
 # The page-1 Gaps card splits the shortfall from the requirements card, N - X, into its kinds:
 # `- **690 Open** 12 not built · 3 failing · 675 not observable · 2 untested`. A kind it leaves out is 0.
 GAPS_CARD = re.compile(r"^\s*[-*+]\s+\*\*\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s+Open\s*\*\*(.*)$", re.I)
@@ -1029,6 +1044,7 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
 
     Also returns the requirements figure: the spec ids whose row answers Implemented Yes and Tested Yes (built and
     PASS), over every spec id. NOT OBSERVABLE (n/a), FAIL, PARTIAL, NOT TESTED and unbuilt rows stay in the count.
+    The implemented card counts the same rows by Implemented Yes alone.
     """
     problems = []  # type: List[str]
     passing = {}  # type: Dict[str, Set[str]]
@@ -1082,7 +1098,10 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
                 problems.append("{}: {} {} says {} but its section-5 row says {}".format(
                     where, rid, answer_col, said, want.capitalize() if want != "n/a" else want))
     figure = (sum(1 for cols in passing.values() if cols == {"implemented", "tested"}), len(spec))
+    built = (sum(1 for cols in passing.values() if "implemented" in cols), len(spec))
+    problems += implemented_card(name, lines, built)
     problems += reqs_card(name, lines, figure)
+    problems += card_pair(name, lines, built, figure)
     problems += gaps_card(name, lines, figure, gap_kinds(headers, listed, ticked, spec, passing))
     totals = checklist_totals(lines)
     if totals is None:
@@ -1203,28 +1222,74 @@ def card_number(text: str) -> int:
     return int(text.replace(",", ""))
 
 
-def reqs_card(name: str, lines: List[str], figure: Tuple[int, int]) -> List[str]:
-    """The page-1 `**P% REQs implemented and tested** X of N` card shows the requirements figure, when there is one."""
+def figure_card(name: str, no: int, label: str, shown_pct: str, caption: str, figure: Tuple[int, int],
+                what: str) -> List[str]:
+    """A requirements card's `P%` and `X of N` agree with `figure`; `what` names what its rows count."""
     done, total = figure
     exact = 100.0 * done / total if total else 0.0
+    problems = []  # type: List[str]
+    count = CARD_COUNT.search(visible(caption))
+    if not count:
+        problems.append("{}:{}: the {} card gives no `X of N` count; show `{} of {} expected spec ids`".format(
+            name, no, label, done, total))
+    # The card may round down (66% for 66.25%), never up: 95% for 189 of 199 would show a gate pass.
+    if (count and (card_number(count.group(1)), card_number(count.group(2))) != figure) or \
+            not 0 <= exact - float(shown_pct) < 1:
+        problems.append("{}:{}: the {} card says {}{}, but appendix Z's spec-id rows count {} of {} {} ({:g}%)".format(
+            name, no, label, shown_pct + "%", " ({} of {})".format(*count.groups()) if count else "",
+            done, total, what, figure_pct(done, total)))
+    return problems
+
+
+def reqs_card(name: str, lines: List[str], figure: Tuple[int, int]) -> List[str]:
+    """The page-1 `**P% REQs validated** X of N` card shows the requirements figure, when there is one."""
     problems, found = cards_of_kind(name, lines, REQS_CARD, "`{}` card".format(REQS_LABEL),
                                     "`{}` cards".format(REQS_LABEL))
     for no, m in found:
-        if not m.group(2):
-            problems.append("{}:{}: the requirements card is labelled `REQs implemented`; it shows implemented AND "
-                            "tested over every expected spec id, so label it `{}`".format(name, no, REQS_LABEL))
-        shown = float(m.group(1))
-        count = CARD_COUNT.search(visible(m.group(3)))
-        if not count:
-            problems.append("{}:{}: the {} card gives no `X of N` count; show `{} of {} expected spec ids`".format(
-                name, no, REQS_LABEL, done, total))
-        # The card may round down (66% for 66.25%), never up: 95% for 189 of 199 would show a gate pass.
-        if (count and (card_number(count.group(1)), card_number(count.group(2))) != figure) or \
-                not 0 <= exact - shown < 1:
-            problems.append("{}:{}: the {} card says {}{}, but appendix Z's spec-id rows count {} of {} implemented "
-                            "and tested ({:g}%)".format(name, no, REQS_LABEL, m.group(1) + "%",
-                                                        " ({} of {})".format(*count.groups()) if count else "",
-                                                        done, total, figure_pct(done, total)))
+        if m.group(2).lower() != "validated":
+            problems.append("{}:{}: the requirements card is labelled `REQs implemented and tested`; it shows the "
+                            "requirements validated by a passing check, so label it `{}` and put the `{}` card "
+                            "directly to its left".format(name, no, REQS_LABEL, IMPLEMENTED_LABEL))
+        problems += figure_card(name, no, REQS_LABEL, m.group(1), m.group(3), figure, "implemented and tested")
+    return problems
+
+
+def implemented_card(name: str, lines: List[str], built: Tuple[int, int]) -> List[str]:
+    """The page-1 `**P% REQs implemented** X of N` card shows the spec ids built, tested or not, when there is one."""
+    problems, found = cards_of_kind(name, lines, IMPLEMENTED_CARD, "`{}` card".format(IMPLEMENTED_LABEL),
+                                    "`{}` cards".format(IMPLEMENTED_LABEL))
+    for no, m in found:
+        problems += figure_card(name, no, IMPLEMENTED_LABEL, m.group(1), m.group(2), built, "implemented")
+    return problems
+
+
+def card_pair(name: str, lines: List[str], built: Tuple[int, int], figure: Tuple[int, int]) -> List[str]:
+    """The implemented card is the first card and the validated card sits directly to its right, the second.
+
+    When the two counts differ, the first line after the card list is the note on why
+    (`**Why implemented and validated can differ:** ...`), so a reader doesn't take every built but
+    unvalidated requirement for a gap in the build.
+    """
+    cover = cover_cards(lines)
+    first = [k for k, (_, text) in enumerate(cover) if IMPLEMENTED_CARD.match(text)]
+    second = [k for k, (_, text) in enumerate(cover) if REQS_CARD.match(text)]
+    if len(first) != 1 or len(second) != 1:
+        return []  # a missing or doubled card is already reported
+    problems = []  # type: List[str]
+    if first[0] != 0 or second[0] != 1:
+        problems.append("{}:{}: the `{}` card is the first card and the `{}` card the second, directly to its "
+                        "right".format(name, cover[first[0]][0], IMPLEMENTED_LABEL, REQS_LABEL))
+    if built[0] == figure[0]:
+        return problems
+    last = max(cover[first[0]][0], cover[second[0]][0])
+    following = (k for k in range(last, len(lines)) if lines[k].strip() and not ANY_ITEM.match(lines[k])
+                 and lines[k][:1] not in (" ", "\t"))
+    after = next(following, None)
+    if after is None or not VALIDATION_NOTE.match(lines[after]):
+        problems.append("{}:{}: {} of {} spec ids are implemented but not validated; put the note on why right under "
+                        "the card list, starting `{}` (some requirements can only be checked once roles are created "
+                        "and assigned, or after a step in the ODC Portal)".format(
+                            name, last, built[0] - figure[0], built[1], VALIDATION_NOTE_LEAD))
     return problems
 
 
@@ -1320,7 +1385,7 @@ def implemented_and_tested_figure(requirements: Path, report: Path, specs: Itera
     appendix-Z row answers Implemented Yes AND Tested Yes (built, and its tested verdict is
     PASS), and N is every expected spec id: NOT OBSERVABLE, FAIL, PARTIAL, NOT TESTED, Not built
     and Deferred rows stay in N as not passing. Report-local `IN-nn` / `CAP-nn` rows don't
-    count. It is the page-1 "REQs implemented and tested" card and the number the workflow's
+    count. It is the page-1 "REQs validated" card and the number the workflow's
     validator gate reads
     from the intermediate Implementation Report. It is only returned for a report that passes
     `check`, which proves every spec id has exactly one appendix-Z row agreeing with section 5.

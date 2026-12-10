@@ -99,9 +99,15 @@ capability. Re-frame each one, and keep the trace back to its source:
   spec id (report-local `IN-nn` / `CAP-nn` rows don't count), P rounded down. A
   NOT OBSERVABLE, FAIL, PARTIAL, NOT TESTED, not built or deferred row stays in the
   denominator as not passing. It is the page-1
-  `**P% REQs implemented and tested** X of N expected spec ids` card, and the check
-  fails a card that says otherwise or keeps the old `REQs implemented` label. It
-  holds the Gaps card beside it, `**G Open** a not built · b failing · c not
+  `**P% REQs validated** X of N expected spec ids` card, and the check
+  fails a card that says otherwise or keeps the old `REQs implemented and tested`
+  label. The first card, directly left of it, is
+  `**P% REQs implemented** X of N expected spec ids`: the spec ids whose
+  appendix-Z row answers Implemented Yes, tested or not, over the same N, held to
+  those rows the same way. When the two differ, the line right under the card
+  list starts `**Why implemented and validated can differ:**` and says why (see
+  `reporter.md`); the check fails a report that leaves it out. It
+  holds the Gaps card beside them, `**G Open** a not built · b failing · c not
   observable · d untested`, to the same rows too: G must be N − X, and its parts
   must match the spec-id rows by kind and add up to G. Both cards are read where
   the PDF renders them, the cover (the bold-number list in the front matter or
