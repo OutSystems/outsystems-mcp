@@ -112,7 +112,7 @@ for doc in "${DOCS[@]}"; do
     'When the branch tools aren.t in `tools/list` at all, branches aren.t available to this user: tell them, and work on main if they agree\.$'
 
   check_match "retries only the two transient codes, with backoff" "$body" \
-    '`branch_unavailable` and `sandbox_unavailable` are transient: retry later, with backoff, and after a write read the branch back first \(its sync state, or the branch list by name\), since the write may have applied\. Don.t retry any other unchanged:$'
+    '`branch_unavailable` and `sandbox_unavailable` are transient: retry later, with backoff, and after a write read the branch back first \(its sync state, or the branch list by name\), since the write may have applied\. An unclear merge or discard deletes the sandbox anyway: if the branch is still open, publish it to the sandbox again before testing \(Work on a branch, step 4\)\. Don.t retry any other unchanged:$'
   check_match "branch_name_taken: asks for another name" "$(code_line "$body" branch_name_taken)" \
     '`branch_name_taken`: ask for another name, unless an earlier create of yours had an unclear outcome: then look the name up in the branch list, since the branch may be yours\.'
   check_match "branch_name_invalid: asks for a name that follows the rule" "$(code_line "$body" branch_name_invalid)" \
@@ -120,7 +120,7 @@ for doc in "${DOCS[@]}"; do
   check_match "branch_base_invalid: starts from a revision of main" "$(code_line "$body" branch_base_invalid)" \
     '`branch_base_invalid`: start the branch from a revision of main\.$'
   check_match "branch_behind_main: updates from main first" "$(code_line "$body" branch_behind_main)" \
-    '`branch_behind_main`: update the branch from main first\.$'
+    '`branch_behind_main`: update the branch from main first \(Work on a branch, step 5\)\.$'
   check_match "branch_not_published: edits and publishes on the branch first" "$(code_line "$body" branch_not_published)" \
     '`branch_not_published`: the branch has no revision of its own yet; edit and publish on it first \(Work on a branch, steps 2 and 3\)\.$'
   check_match "branch_changed: tests the newer revision first" "$(code_line "$body" branch_changed)" \
@@ -141,12 +141,14 @@ for doc in "${DOCS[@]}"; do
     '`feature_not_enabled`: branching isn.t enabled on this tenant; tell the user, and offer to work on main instead\.$'
   check_match "app_not_deployed_in_sandbox: follows the publication, or publishes to the sandbox" "$(code_line "$body" app_not_deployed_in_sandbox)" \
     '`app_not_deployed_in_sandbox`: the sandbox runs no revision of the app yet; follow its publication to terminal first, or, when none was started, publish the branch.s latest revision to it \(Work on a branch, step 4\)\.$'
-  check_match "development_environment_unresolved: tells the user" "$(code_line "$body" development_environment_unresolved)" \
-    '`development_environment_unresolved`: the tenant has no Development environment for the app.s portfolio, or more than one; tell the user\.$'
+  check_match "development_environment_unresolved: says the portfolio has none" "$(code_line "$body" development_environment_unresolved)" \
+    '`development_environment_unresolved`: the app.s portfolio has no Development environment; tell the user\.$'
+  check_match "ambiguous_environment: names the candidates to the user" "$(code_line "$body" ambiguous_environment)" \
+    '`ambiguous_environment`: the app.s portfolio has more than one Development environment, listed in `data.environments`\. These calls take no environment, so tell the user, naming each with its portfolio\.$'
   check_match "never restarts a publish that failed to start, and has no key to poll" "$body" \
     '^  - A publish to the sandbox or to Development that fails to start carries no code and no publication key, so there is no status to poll: never start it again blindly, since a second publish while the first builds can wedge the app\. Tell the user what its message says, and read the app in the sandbox or in Development before you offer to start it again\.$'
-  check "lists 14 code lines under the errors bullet" \
-    "$(sub_bullets "$body" 'Branch errors carry a `data.code`.' | grep -cE '^  - `')" 14
+  check "lists 15 code lines under the errors bullet" \
+    "$(sub_bullets "$body" 'Branch errors carry a `data.code`.' | grep -cE '^  - `')" 15
   mentor_codes=$(sub_bullets "$body" "Mentor's branch refusals carry an \`errorCode\` in the result's structured content")
   check "lists 6 Mentor codes under their bullet" "$(grep -cE '^  - `OS-IDE-' <<<"$mentor_codes")" 6
   check_match "OS-IDE-ALM-40917: acts as for the unusable-branch codes" "$mentor_codes" \
@@ -219,10 +221,13 @@ for doc in "${DOCS[@]}"; do
     '^   - `Failed`: nothing was saved; tell the user what its message says\.$'
   check_match "reads the ODC Studio arguments from the sync state" "$table" \
     "^\\| Read a branch's sync with main, and the ODC Studio arguments that open it \\| \`branch_status\` \\|$"
-  # The toolkit's HTTP instructions (rd-ai-ase-toolkit 66601429, M09) verify a
-  # publication without a sandboxKey with env_app in Development, and one with
-  # a sandboxKey with sandbox_app, which also gives its runtime URL. The skill
-  # must say the same, or it tells the agent something the server does not.
+  # The toolkit's HTTP instructions (rd-ai-ase-toolkit 66601429, M09; as of
+  # 9a8def79) verify a publication without a sandboxKey with env_app in
+  # Development, and one with a sandboxKey with sandbox_app, which also gives
+  # its runtime URL. The skill must say the same, or it tells the agent
+  # something the server does not. With DevIsolation off the server drops the
+  # sandbox sentence and the branch tools; the skill then works on main (the
+  # tools/list check above), so it never reaches its own sandbox text.
   check_match "verifies a sandbox publication on the sandbox's app, as the server instructions say" "$block" \
     '^4\. Make sure the sandbox runs the branch.s latest revision: .* Then read the app in the sandbox, check the revision it runs, and give the user its runtime URL'
   check_match "verifies main's publication on the app in Development, as the server instructions say" "$block" \
@@ -244,6 +249,10 @@ for doc in "${DOCS[@]}"; do
   check_match "goes back to testing when the branch changed" "$block" \
     'If it answers `branch_changed`, someone published to the branch since the test: go back to step 4\.'
   check_match "caps the merge message like a publish note" "$block" 'at most 500 UTF-16 code units'
+  check_match "tells the user a revision the merge didn't take isn't on main" "$block" \
+    'When its result names a `newerRevision`, that revision was saved on the branch after the test and isn.t on main: tell the user, since its change has to be redone on a new branch\.$'
+  check_match "reads alreadyCancelled on a discard" "$block" \
+    '`alreadyCancelled` in the result means it was discarded before, and only its sandbox went now\.$'
   check_match "says the merge deploys nothing" "$block" 'The merge lands on main and deploys nothing\.'
   check_match "publishes main's merged revision to Development, confirmed" "$block" \
     "^7\. Publish main's revision that the merge returned to Development, once the user confirms"
