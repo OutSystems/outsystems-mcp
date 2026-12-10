@@ -129,7 +129,11 @@ for doc in "${DOCS[@]}"; do
     '`branch_rejected` or `sandbox_rejected`: the platform refused the call; tell the user what its message says\.$'
   check_match "feature_not_enabled: tells the user" "$(code_line "$body" feature_not_enabled)" \
     '`feature_not_enabled`: branching isn.t enabled on this tenant; tell the user\.$'
-  check "lists 12 error lines under the errors bullet" "$(grep -cE '^  - `' <<<"$body")" 12
+  check_match "app_not_deployed_in_sandbox: publishes to the sandbox first" "$(code_line "$body" app_not_deployed_in_sandbox)" \
+    '`app_not_deployed_in_sandbox`: the sandbox runs no revision of the app yet; publish the branch.s latest revision to it first \(Work on a branch, step 4\)\.$'
+  check_match "development_environment_unresolved: tells the user" "$(code_line "$body" development_environment_unresolved)" \
+    '`development_environment_unresolved`: the app.s Development environment can.t be told apart from the others in its portfolio; tell the user\.$'
+  check "lists 14 error lines under the errors bullet" "$(grep -cE '^  - `' <<<"$body")" 14
 
   check_match "branches web and mobile apps only" "$body" \
     'Libraries and AI agent apps can.t be branched \(`asset_not_branchable`\)'

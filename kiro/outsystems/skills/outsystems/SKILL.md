@@ -200,6 +200,7 @@ The workflow names capabilities; this table maps each to its tool, and is the on
   - `branch_base_invalid`: start the branch from a revision of main.
   - `branch_behind_main`: update the branch from main first.
   - `branch_not_published`: publish the branch's latest revision to its sandbox and test it first.
+  - `app_not_deployed_in_sandbox`: the sandbox runs no revision of the app yet; publish the branch's latest revision to it first (Work on a branch, step 4).
   - `branch_changed`: the branch has a newer revision than the one you tested; test that one first (Work on a branch, step 4).
   - `branch_closed`: the branch was merged or discarded, and nothing more can change on it.
   - `branch_not_found`: list the branches again; never guess a key.
@@ -207,6 +208,7 @@ The workflow names capabilities; this table maps each to its tool, and is the on
   - `branch_revision_not_allowed`: a call that takes main's revisions was given a branch revision or a sandbox build; see Never promote a branch.
   - `asset_not_branchable`: see Web and mobile apps only.
   - `branch_rejected` or `sandbox_rejected`: the platform refused the call; tell the user what its message says.
+  - `development_environment_unresolved`: the app's Development environment can't be told apart from the others in its portfolio; tell the user.
   - `feature_not_enabled`: branching isn't enabled on this tenant; tell the user.
 
 ## Workflows
