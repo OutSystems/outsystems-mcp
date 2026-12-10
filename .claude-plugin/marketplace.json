@@ -10,7 +10,7 @@
     {
       "name": "outsystems",
       "description": "Edit, publish, deploy, and search OutSystems apps, and manage external libraries, from your AI assistant. Connects to your own OutSystems tenant's MCP server over OAuth.",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "author": {
         "name": "OutSystems AI Platform"
       },
@@ -28,7 +28,7 @@
     {
       "name": "outsystems-design-to-app",
       "description": "[Beta] Build a draft OutSystems app through your ODC tenant's Mentor from a design: a Figma URL, a screenshot, an HTML mockup, or front-end code. Needs the outsystems plugin, which carries the main OutSystems skill and sets up your tenant's MCP server.",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "author": {
         "name": "OutSystems AI Platform"
       },
