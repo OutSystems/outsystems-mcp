@@ -102,17 +102,17 @@ for doc in "${DOCS[@]}"; do
     'when a tool here is missing from it, this server or tenant doesn.t offer that step'
 
   check_match "retries only the two transient codes, with backoff" "$body" \
-    '`branch_unavailable` and `sandbox_unavailable` are transient: retry later, with backoff\. Don.t retry any other unchanged:$'
+    '`branch_unavailable` and `sandbox_unavailable` are transient: retry later, with backoff, and after a write read the branch back first \(its sync state, or the branch list by name\), since the write may have applied\. Don.t retry any other unchanged:$'
   check_match "branch_name_taken: asks for another name" "$(code_line "$body" branch_name_taken)" \
-    '`branch_name_taken`: ask for another name\.'
+    '`branch_name_taken`: ask for another name, unless an earlier create of yours had an unclear outcome: then look the name up in the branch list, since the branch may be yours\.'
   check_match "branch_name_invalid: asks for a name that follows the rule" "$(code_line "$body" branch_name_invalid)" \
     '`branch_name_invalid`: ask for a name that follows the rule in Work on a branch\.$'
   check_match "branch_base_invalid: starts from a revision of main" "$(code_line "$body" branch_base_invalid)" \
     '`branch_base_invalid`: start the branch from a revision of main\.$'
   check_match "branch_behind_main: updates from main first" "$(code_line "$body" branch_behind_main)" \
     '`branch_behind_main`: update the branch from main first\.$'
-  check_match "branch_not_published: publishes to the sandbox and tests first" "$(code_line "$body" branch_not_published)" \
-    '`branch_not_published`: publish the branch.s latest revision to its sandbox and test it first\.$'
+  check_match "branch_not_published: edits and publishes on the branch first" "$(code_line "$body" branch_not_published)" \
+    '`branch_not_published`: the branch has no revision of its own yet; edit and publish on it first \(Work on a branch, steps 2 and 3\)\.$'
   check_match "branch_changed: tests the newer revision first" "$(code_line "$body" branch_changed)" \
     '`branch_changed`: the branch has a newer revision than the one you tested; test that one first \(Work on a branch, step 4\)\.$'
   check_match "branch_closed: nothing more changes on it" "$(code_line "$body" branch_closed)" \
@@ -121,18 +121,20 @@ for doc in "${DOCS[@]}"; do
     '`branch_not_found`: list the branches again; never guess a key\.$'
   check_match "branch_not_dev_isolation: leaves it to ODC Studio" "$(code_line "$body" branch_not_dev_isolation)" \
     '`branch_not_dev_isolation`: the branch isn.t a developer-isolation branch \(a hotfix branch, for example\); leave it to ODC Studio\.$'
-  check_match "branch_revision_not_allowed: points at Never promote a branch" "$(code_line "$body" branch_revision_not_allowed)" \
-    '`branch_revision_not_allowed`: a call that takes main.s revisions was given a branch revision or a sandbox build; see Never promote a branch\.$'
+  check_match "branch_revision_not_allowed: uses a revision of main" "$(code_line "$body" branch_revision_not_allowed)" \
+    '`branch_revision_not_allowed`: a call that takes main.s revisions \(a deployment, rollback, impact analysis, release, publish to Development or model-graph read\) was given a branch revision or a sandbox build; use a revision of main, and see Never promote a branch\.$'
   check_match "asset_not_branchable: points at Web and mobile apps only" "$(code_line "$body" asset_not_branchable)" \
     '`asset_not_branchable`: see Web and mobile apps only\.$'
   check_match "branch_rejected and sandbox_rejected: passes the message on" "$(code_line "$body" branch_rejected)" \
     '`branch_rejected` or `sandbox_rejected`: the platform refused the call; tell the user what its message says\.$'
   check_match "feature_not_enabled: tells the user" "$(code_line "$body" feature_not_enabled)" \
-    '`feature_not_enabled`: branching isn.t enabled on this tenant; tell the user\.$'
-  check_match "app_not_deployed_in_sandbox: publishes to the sandbox first" "$(code_line "$body" app_not_deployed_in_sandbox)" \
-    '`app_not_deployed_in_sandbox`: the sandbox runs no revision of the app yet; publish the branch.s latest revision to it first \(Work on a branch, step 4\)\.$'
+    '`feature_not_enabled`: branching isn.t enabled on this tenant; tell the user, and offer to work on main instead\.$'
+  check_match "app_not_deployed_in_sandbox: follows the publication, or publishes to the sandbox" "$(code_line "$body" app_not_deployed_in_sandbox)" \
+    '`app_not_deployed_in_sandbox`: the sandbox runs no revision of the app yet; follow its publication to terminal first, or, when none was started, publish the branch.s latest revision to it \(Work on a branch, step 4\)\.$'
   check_match "development_environment_unresolved: tells the user" "$(code_line "$body" development_environment_unresolved)" \
-    '`development_environment_unresolved`: the app.s Development environment can.t be told apart from the others in its portfolio; tell the user\.$'
+    '`development_environment_unresolved`: the tenant has no Development environment for the app.s portfolio, or more than one; tell the user\.$'
+  check_match "never restarts a publish that failed to start" "$body" \
+    '^  - A publish to the sandbox or to Development that fails to start carries no code: never start it again blindly, since a second publish while the first builds can wedge the app; check the publication status first\.$'
   check "lists 14 error lines under the errors bullet" "$(grep -cE '^  - `' <<<"$body")" 14
 
   check_match "branches web and mobile apps only" "$body" \
@@ -172,8 +174,27 @@ for doc in "${DOCS[@]}"; do
     '^5\. Before a merge, go back to step 3 if the session has edits not yet published: a merge closes the branch'
   check_match "updates from main before a merge, then tests again" "$block" \
     'Behind main: update the branch from main, once the user confirms; it saves a revision on the branch, so go back to step 4'
-  check_match "hands unresolved conflicts to ODC Studio" "$block" \
-    "give the user the branch's ODC Studio link to resolve them there; open only that link"
+  check_match "hands an update it can't make or finish to ODC Studio" "$block" \
+    "When the catalog can't update a branch, or the update leaves conflicts it can't resolve: stop and hand the branch to the user in ODC Studio, with the arguments that open it from its sync state; never build them yourself\\. Once they updated it, go back to step 4\\."
+  check_match "reads the ODC Studio arguments from the sync state" "$table" \
+    "^\\| Read a branch's sync with main, and the ODC Studio arguments that open it \\| \`branch_status\` \\|$"
+  # The toolkit's HTTP instructions (rd-ai-ase-toolkit 66601429, M09) verify a
+  # publication without a sandboxKey with env_app in Development, and one with
+  # a sandboxKey with sandbox_app, which also gives its runtime URL. The skill
+  # must say the same, or it tells the agent something the server does not.
+  check_match "verifies a sandbox publication on the sandbox's app, as the server instructions say" "$block" \
+    '^4\. Make sure the sandbox runs the branch.s latest revision: .* Then read the app in the sandbox, check the revision it runs, and give the user its runtime URL'
+  check_match "verifies main's publication on the app in Development, as the server instructions say" "$block" \
+    'read the app in Development, check it runs that revision, and give its runtime URL'
+  check_match "maps the sandbox's app read, runtime URL included, to sandbox_app" "$table" \
+    '^\| Read the app in a branch.s sandbox, its runtime URL included \| `sandbox_app` \|$'
+  check_match "maps the environment's app read, runtime URL included, to env_app" "$table" \
+    '^\| Read the app in an environment, its runtime URL included \| `env_app` \|$'
+  check_match "takes the runtime URL from the sandbox's app after a branch publish" \
+    "$(bullet "$doc" 'An app'"'"'s runtime URL is the `url` of its app info.')" \
+    'after a publish on a branch, read the app in the branch.s sandbox \(see Branches\)'
+  check_match "tells main's revisions apart in answers" "$(section_body "$doc" '## Answering')" \
+    "An app's latest revision can be a branch's: the app info's \`mainRevision\` and each revision row's \`isMain\` tell main's apart\\.$"
   check_match "tests a newer branch revision before a merge" "$block" \
     'The branch.s latest revision is newer than the tested one: go back to step 4\.'
   check_match "merges only in sync, with the tested revision the latest" "$block" \
@@ -259,11 +280,12 @@ pointers() { # skill -> one line per file and phrase: "<file under the skill>	<p
     outsystems-spec-driven-build)
       printf '%s\t%s\n' SKILL.md 'Fetch the runtime URL as the main `outsystems` skill describes (the environment'"'"'s app info)' ;;
     outsystems-app-architecture)
-      printf '%s\t%s\n' SKILL.md 'The folder describes main and the environments. A branch of the app and its sandbox are not part of it' ;;
+      printf '%s\t%s\n' \
+        SKILL.md 'The folder describes main and the environments. A branch of the app and its sandbox are not part of it' \
+        SKILL.md '`mainRevision` and each row'"'"'s `isMain` tell main'"'"'s apart.' ;;
     outsystems-tenant-architecture)
       printf '%s\t%s\n' \
-        SKILL.md 'Drift compares the latest revision of main (`app_list`)' \
-        SKILL.md 'A branch'"'"'s revisions and its sandbox are not deployments and never count here (main `outsystems` skill, Branches)' ;;
+        SKILL.md 'A branch'"'"'s revisions and its sandbox are not deployments and never count here (main `outsystems` skill, Branches), but the latest revision can be a branch'"'"'s, so on an app with branches drift can mean unmerged branch work' ;;
     outsystems-dependency-impact)
       printf '%s\t%s\n' SKILL.md '**Only main and the environments count.** The analysis reads what the environments run, never a branch or its sandbox' ;;
     outsystems-custom-code)
