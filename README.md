@@ -42,6 +42,8 @@ After install, you can also type `/outsystems-feedback <message>` in Claude Code
 
 Use the local proxy below. Claude Desktop's native **Add custom connector** flow always fails during OAuth sign-in against any OutSystems tenant: the connector's `claude.ai` callback URL is rejected, because the tenant's identity provider accepts only loopback redirect URIs. It is not a working install path; the native steps are kept in the collapsed section below for reference only.
 
+> **Signed in through your organization's gateway?** Your admin provides the OutSystems MCP server instead; see [Claude Desktop through an organization gateway (admin setup)](#claude-desktop-through-an-organization-gateway-admin-setup).
+
 **MCP server:** paste into Claude Desktop (requires Node.js with `npx` available on your machine):
 
 ```
