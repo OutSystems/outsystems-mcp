@@ -98,6 +98,43 @@ If the flow starts working: on a Team or Enterprise plan you may not see "Add cu
 
 On macOS, the managed settings file is `/Library/Application Support/ClaudeCode/managed-settings.json`. For Linux and Windows, find the location in the [Claude Code settings documentation](https://code.claude.com/docs/en/settings). `"autoUpdate": true` turns on auto-update for the `outsystems` marketplace. `FORCE_AUTOUPDATE_PLUGINS` keeps plugin updates on where the Claude Code updater is off. Claude Desktop runs its bundled Claude Code with that updater off, so Desktop needs this key for plugin auto-updates. The managed settings apply to that bundled Claude Code too. The update comes within about ten minutes after the first message of a session. The running session keeps the version it loaded, and the update applies on the next launch. Tested on Claude Code 2.1.310 and on the Claude Code 2.1.299 that Claude Desktop bundles.
 
+### Claude Desktop through an organization gateway (admin setup)
+
+When people sign in to Claude Desktop through their organization's gateway instead of a Claude account, Claude Desktop loads only MCP servers the organization provides: entries in the gateway's `managedMcpServers` setting, and servers that plugins declare. It ignores the `claude mcp add` entry the Claude Code recipe writes, and users can't add a remote server themselves. The OutSystems plugin installs its skills but no tools, because it declares no MCP server. An admin adds the OutSystems MCP server once, and users then click **Connect**.
+
+Each OutSystems tenant has its own MCP URL and its own sign-in, so add one entry per tenant your people use:
+
+```json
+{
+  "managedMcpServers": [
+    {
+      "name": "OutSystems - Production",
+      "transport": "http",
+      "url": "https://<tenant>/mcp",
+      "oauth": true
+    },
+    {
+      "name": "OutSystems - Development",
+      "transport": "http",
+      "url": "https://<other-tenant>/mcp",
+      "oauth": true
+    }
+  ]
+}
+```
+
+- `<tenant>` is the tenant hostname, the host part of your OutSystems URL, for example `mycompany.outsystems.dev`.
+- `"oauth": true` uses automatic client registration: there is no client ID or secret to set up. The first time a user clicks **Connect**, Claude Desktop opens the tenant's sign-in in the browser.
+- Give each entry a name that tells users which tenant it is. Everyone sees every entry; only people who can sign in to a tenant can connect to it.
+- Set it where the rest of your gateway configuration lives: the **Connectors** page of the Enterprise Admin Console, your gateway's policy, or your device management. See Anthropic's [managed MCP servers](https://claude.com/docs/third-party/claude-desktop/extensions) and [sign-in](https://claude.com/docs/third-party/claude-desktop/mcp-sign-in) guides for the format each place expects.
+- Before you announce it, sign in through the gateway yourself, open **Plugins > Connectors**, and click **Connect** on each entry.
+
+Users then:
+
+1. Install the `outsystems` plugin as described above, for the skills.
+2. Open **Plugins > Connectors** and click **Connect** on their tenant's entry, then sign in.
+3. Start a new session. The OutSystems tools are there.
+
 ## Install - Kiro Chat
 
 **Skill:** the OutSystems Power carries it. Install the Power yourself from the Powers panel: **Add Custom Power** > **Import power from GitHub**, paste the URL below, then **Install**.
