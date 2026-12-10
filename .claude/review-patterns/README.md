@@ -8,6 +8,6 @@ reviewer. `REVIEW.md` holds the rules and their severities; these files hold wha
 before.
 
 Add a pattern when a kind of finding recurs, or when one is a defect shape a reviewer can recognise in a new diff;
-each bullet cites the pull request it came from, and marks one that is still open with `(open)`. Keep each file to what a reviewer needs
+each bullet cites the pull request it came from. Keep each file to what a reviewer needs
 to find the problem in a new diff: the shape of the defect, how to check it, and the PRs where it was found. This
 repository is public: name no customer, tenant, person or internal tool, and link nothing internal.

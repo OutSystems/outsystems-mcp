@@ -8,7 +8,8 @@ to push. Recurring findings from this repository's own reviews, with the cases b
 (`.github/workflows/ai-review.yml`); they comment and block nothing, so a reviewer does not skip a check because they
 cover it.
 
-Severities (a rule's own heading severity wins over these definitions): **MUST** names a harness, an input or a user that gets a wrong result; **SHOULD** is right today and
+Severities (a rule's own heading severity wins over these definitions): **MUST** names a harness, an input or a
+user that gets a wrong result; **SHOULD** is right today and
 wrong after a plausible change; **COULD** changes nothing a user or an agent can observe.
 
 The line below is read by review agents that support review scopes; nothing in this repository reads it. It turns on
@@ -33,9 +34,11 @@ Review scopes: agent-facing
 
 ### 1. Run the local suites against the current `main` (MUST when one fails)
 
-Run `.github/tests/run.sh` at the PR head, and `.github/tests/plugin-version-bump.sh "$(git merge-base origin/main HEAD)" HEAD` after
-fetching `main` (the merge base, so a branch that is behind `main` is not failed for `main`'s own bump; CI checks the merge commit the same way). CI runs the bump check on each push to a pull request, but its result is for the base as of that run and nothing re-runs it when
-`main` moves, so a version that was above `main` when the branch was cut can equal it by review time. Say in the review
+Run `.github/tests/run.sh` at the PR head. For the version check, fetch `pull/<n>/merge` and run
+`.github/tests/plugin-version-bump.sh origin/main FETCH_HEAD`, as CI does on the merge checkout: a branch that is
+behind `main` is not failed for `main`'s own bump, and a version that was above `main` when the branch was cut and
+equals it now is caught. CI runs the bump check on each push to a pull request, but its result is for the base as of
+that run and nothing re-runs it when `main` moves, so the local run is the current one. Say in the review
 which suites ran and which could not.
 
 ### 2. Behavioural text changes in all five skill docs (SHOULD; MUST for a `## Rules` bullet)
@@ -56,8 +59,8 @@ so; the review asks for it rather than assuming.
 
 A skill sentence that describes server behaviour (an argument it accepts, an error it returns, a tool it lists) is true
 for the server the tenant runs, which may predate the server change it relies on. The PR names the server change and
-says what an older server does with the new instruction (an argument it refuses as unknown, for example). A sentence that is only true after a server release that has
-not reached every ring needs a fallback, or the PR waits for the release.
+says what an older server does with the new instruction (an argument it refuses as unknown, for example). A sentence that is only true after a server release
+that has not reached every ring needs a fallback, or the PR waits for the release.
 
 ### 5. The main `outsystems` skill wins (SHOULD)
 
@@ -81,9 +84,9 @@ edit to the pinned file that it would miss (`.claude/review-patterns/test-qualit
 ### 8. Frontmatter describes this plugin (SHOULD)
 
 A skill's `description` and `compatibility` describe what this repository's plugin does on the harnesses it supports,
-not the upstream project the content came from. The Beta skills declare no `allowed-tools` at all; the main skill docs declare no MCP tools there and
-nothing beyond `Read`, `Grep`, `Glob` and `LS`; only `legacy-modernization/` lists its MCP tools,
-each in both forms `AGENTS.md` gives.
+not the upstream project the content came from. The Beta skills declare no `allowed-tools` at all; the main skill docs declare no MCP tools there and nothing
+beyond `Read`, `Grep`, `Glob` and `LS`. The agent files (`claude/agents/`, `legacy-modernization/`) list their MCP
+tools, each in both forms `AGENTS.md` gives.
 
 ### 9. Public content (MUST)
 
