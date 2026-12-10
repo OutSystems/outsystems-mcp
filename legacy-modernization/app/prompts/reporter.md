@@ -107,7 +107,8 @@ Implemented Yes AND Tested Yes (built, and PASS), over every expected spec id
 the denominator as not passing; report-local `IN-nn` / `CAP-nn` rows don't
 count; it is the same number the page-1 card shows, and the checker fails a
 card that says otherwise). `check_report_ids.py <requirements.json> <report.md>
---figure`, with the same `--business-spec` / `--spec` arguments as below, prints
+--figure` (`pinned_requirements.json` as `<requirements.json>` when one is pinned, the
+inventory the Test Evidence Pack is built from), with the same `--business-spec` / `--spec` arguments as below, prints
 it as `REQS IMPLEMENTED AND TESTED X of N (P%)` once the report passes the id check, with P
 rounded down (the in-app server reads it the same way). So the statuses you
 write here ARE the gate's score, and the report's numbers have to be right
@@ -218,6 +219,8 @@ folded ids beside the entry's id. When the input has a
 `requirements.json`, prove the id rules with the handover-docs skill's script
 instead of eyeballing them:
 `python3 <handover-docs skill folder>/scripts/check_report_ids.py <requirements.json> <report.md> --business-spec <Customer>-Business-Spec.md`
+(with a pin, `<requirements.json>` is `pinned_requirements.json`, the same inventory
+the Test Evidence Pack is built from, so its `--matrix` must cover every pinned id)
 (drop `--business-spec` when the spec collection has no Business Spec; for an
 application split into business domains, pass `--business-spec` once for the
 overview `<Customer>-Business-Spec.md`, whose section 5 and `Requirements to
@@ -230,7 +233,10 @@ proves section 5 lists the brief's numbered rows one for one, in its order, and
 lets the report cite the brief's re-derived `CAP-nn` ids). Fix every `FAIL` line and run it again until it prints `OK`;
 a report it fails is not ready to render. **Fix the report, never
 `requirements.json` or the spec**, and never add ids to the brief you pass
-with `--spec` to make a line pass. If a `FAIL` looks wrong, report it as
+with `--spec` to make a line pass. A `FAIL` saying the extraction words pinned
+ids differently from the pin isn't a report problem either: no edit clears it,
+so stop and tell the caller to re-pin from that extraction and test the ids it
+names again. If a `FAIL` looks wrong, report it as
 OUTSTANDING with the line instead of reshaping the report around it.
 **`render_pdf` enforces it on this server**: rendering an Implementation Report
 runs the same check against the spec collection's `requirements.json`, and a

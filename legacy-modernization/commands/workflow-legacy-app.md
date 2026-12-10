@@ -201,7 +201,8 @@ someone else made. A run with nobody to ask stops at the first creation and says
    the final report is this one, made final."* (see "Intermediate reports" in
    `app/prompts/reporter.md`). When the input has a `requirements.json`, run the
    handover-docs skill's `check_report_ids.py <requirements.json> <that report> --figure`
-   with the same `--business-spec` / `--spec` arguments the reporter guide gives it, until
+   (`<requirements.json>` is `pinned_requirements.json` when one is pinned, the same
+   inventory the Test Evidence Pack is built from; else the extraction's) with the same `--business-spec` / `--spec` arguments the reporter guide gives it, until
    it prints `OK`; its `REQS IMPLEMENTED AND TESTED X of N (P%)` line is the report's
    "REQs implemented and tested" card: the spec ids whose appendix-Z row answers
    Implemented Yes AND Tested Yes, over every expected spec id (NOT OBSERVABLE, FAIL,
@@ -222,12 +223,15 @@ someone else made. A run with nobody to ask stops at the first creation and says
    you write `victory-lap-report-rev-<rev>.md` with what stands, what doesn't, and every
    discrepancy.
 5. **`report`** — **always runs.** First write and run the **Test Evidence Pack**
-   yourself (Skill `outsystems-test-evidence-pack`): scaffold it from the extraction's
-   `requirements.json`, write one test per flow from the tester's `pack` entries (each
+   yourself (Skill `outsystems-test-evidence-pack`): scaffold it from
+   `pinned_requirements.json` when one is pinned (the inventory the validator judged,
+   Business Spec rules included; without a pin, the extraction's `requirements.json`),
+   write one test per flow from the tester's `pack` entries (each
    keeping the entry's `test_id` as its `testId(...)` tag, unless another pack test
    already has that id: that test keeps it, and the new one takes the next free id
    `check_pack.py` prints) plus
-   the signed-out `@ACCESS` checks, run `check_pack.py` and `npm test`, and hand the
+   the signed-out `@ACCESS` checks, run `check_pack.py --requirements <that same file>`
+   (never the extractor's when a pin exists) and `npm test`, and hand the
    reporter its `summary.json` and matrix (its section 5 names each requirement's tests
    by those test ids). Then delegate `reporter` (inline fallback):
    `<AppName>-r<revision>-report.md` is the **last intermediate report, made final**:

@@ -107,8 +107,9 @@ shows it as body text). The Gaps caption is nothing but its `N <kind>` parts, ea
 kind once, and the requirements card carries its `X of N` count.
 
 A section-5 row's status agrees with its Tested verdict, an Additions row's too:
-`Implemented, tested` takes PASS, `Implemented, not tested` takes PARTIAL, NOT
-TESTED or NOT OBSERVABLE.
+`Implemented, tested` takes PASS; `Implemented, not tested` takes PARTIAL, NOT
+TESTED or NOT OBSERVABLE; `Changed` takes anything but FAIL; `Partial`, `Deferred`
+and `Not built` take anything but PASS.
 
 Exit 1 on any mismatch, or with one FAIL line when an input file can't be
 read. Standard library only, Python 3.8+.
@@ -117,6 +118,7 @@ read. Standard library only, Python 3.8+.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -151,10 +153,16 @@ SPEC_TOKEN = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:[-_.][A-Za-z0-9]+)+$")
 IMPLEMENTED = {"implemented, tested": "yes", "implemented, not tested": "yes", "changed": "yes",
                "partial": "partial", "deferred": "no", "not built": "no"}
 TESTED = {"pass": "yes", "partial": "partial", "fail": "no", "not tested": "no", "not observable": "n/a"}
-# The Tested verdicts each section-5 `Implemented, ...` status allows (reporter.md's status vocabulary): a tested
-# row passed, and a row that wasn't fully driven to a verdict didn't (a FAIL lands on Partial or lower).
+# The Tested verdicts each section-5 status allows (reporter.md's status vocabulary): a tested row passed, a row
+# that wasn't fully driven to a verdict didn't, a FAIL lands on Partial or lower, and only a built row (Implemented,
+# tested or Changed) can PASS.
+NOT_PASSED = ("partial", "not tested", "not observable")
 STATUS_VERDICTS = {"implemented, tested": ("pass",),
-                   "implemented, not tested": ("partial", "not tested", "not observable")}
+                   "implemented, not tested": NOT_PASSED,
+                   "changed": ("pass",) + NOT_PASSED,
+                   "partial": ("fail",) + NOT_PASSED,
+                   "deferred": ("fail",) + NOT_PASSED,
+                   "not built": ("fail",) + NOT_PASSED}
 # Appendix Z's totals line: `Implemented: X of N. Tested: Y of M.`
 TOTALS = re.compile(r"\bImplemented:\s*([0-9]+) of ([0-9]+)\W+Tested:\s*([0-9]+) of ([0-9]+)", re.I)
 # The page-1 KPI card the requirements figure is shown on:
@@ -478,6 +486,167 @@ def numbered_spec_ids(requirements_path: Path, spec_name: str) -> Dict[str, str]
     return numbers
 
 
+def collection_home(business_spec: Path, requirements: Path) -> Path:
+    """The spec collection's folder a Business Spec is read against.
+
+    The extraction's `requirements.json` sits in it, so that file's folder. A pin
+    (`pinned_requirements.json`, any other name) may be stored apart, in the workspace: then the collection is
+    the Business Spec's own, the folder holding the extractor's `requirements.json` above its `domains/` or beside
+    it, and a spec in no collection is still refused. The root above `domains/` comes first: a domain spec may have
+    a `requirements.json` of its own beside it, and its collection is still the root's.
+    """
+    home = requirements.resolve().parent
+    if requirements.name == "requirements.json":
+        return home
+    where = business_spec.resolve().parent
+    for candidate in (where.parent.parent if where.parent.name == "domains" else None, where):
+        if candidate is not None and (candidate / "requirements.json").is_file():
+            return candidate
+    return home
+
+
+def requirement_entries(requirements_path: Path) -> List[dict]:
+    """The entries of a requirements file `spec_ids` accepts."""
+    spec_ids(requirements_path)
+    data = json.loads(read(requirements_path))
+    return data if isinstance(data, list) else data.get("requirements") or [
+        r for tier in data.get("by_tier", {}).values() for r in tier]
+
+
+def requirement_texts(requirements_path: Path) -> Dict[str, str]:
+    """Each entry's id -> its text, in a requirements file `spec_ids` accepts (an entry without text is left out)."""
+    return {row["id"]: row["text"] for row in requirement_entries(requirements_path) if isinstance(row.get("text"), str)}
+
+
+#: The tier a pin gives a rule only the Business Spec numbers: its text is that row's, so it is compared with a row.
+BUSINESS_SPEC_TIER = "business_spec_rule"
+
+
+#: Header cells that never hold a requirement's words, whatever else the table has.
+NOT_TEXT_COLUMNS = ("id", "req id", "tier", "type", "source", "status", "priority", "domain")
+
+
+def row_text_column(header: List[str]) -> Optional[int]:
+    """The cell that holds a requirement row's text: the Description cell, else the Requirement cell
+    (`| ID | Tier | Requirement | Source |`), else the Rule cell (`| ID | Rule | Source |`), else the first cell
+    after the id that is not a Tier, Type, Source, Status, Priority or Domain cell. Never a tier: a row can keep
+    its tier and change its rule, so a pin that froze the tier would verify nothing."""
+    for name in ("description", "requirement", "rule"):
+        found = column(header, name)
+        if found is not None:
+            return found
+    return next((i for i, h in enumerate(header) if i and not re.sub(r"[`*_]", "", h).strip().startswith(
+        NOT_TEXT_COLUMNS)), None)
+
+
+def business_spec_row_texts(path: Path, requirements: Path) -> Dict[str, str]:
+    """Each spec id a Business Spec's requirement tables number -> its row's text (`row_text_column`), as a reader
+    sees it. The text a pin freezes for a rule only the Business Spec numbers, and the text it is checked against.
+
+    The rows `business_spec_ids` reads (section 5 and Requirements to confirm, headed ID or numbered by Req ID).
+    """
+    lines = strip_fences(read(path).splitlines())
+    body_rows, headers, _ = table_rows(lines)
+    numbered = {table for table, header in headers.items() if column(header, "req id") is not None}
+    id_tables = numbered | {table for table, header in headers.items()
+                            if header and re.sub(r"[`*_]", "", header[0]).strip() == "id"}
+    where = path.resolve().parent
+    beside = requirements if where == requirements.resolve().parent else where / "requirements.json"
+    by_number = None  # type: Optional[Dict[str, str]]
+    texts = {}  # type: Dict[str, str]
+    for row in (section_rows(lines, "5", body_rows) or []) + to_confirm_rows(lines, body_rows):
+        if row.table not in id_tables:
+            continue
+        header = headers[row.table]
+        if row.table in numbered:
+            source = column(header, "source id")
+            if source is not None:
+                rid = row.cell(source)
+            else:
+                if by_number is None:
+                    try:
+                        by_number = numbered_spec_ids(beside, path.name)
+                    except ValueError:
+                        by_number = {}
+                rid = by_number.get(row.cell(column(header, "req id")), "")
+        else:
+            rid = visible(row.first)
+        text = row.cell(row_text_column(header))
+        if rid and text:
+            texts.setdefault(rid, text)
+    return texts
+
+
+def text_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def compare_pin(business_spec: Path, requirements: Path,
+                others: Iterable[Path] = ()) -> Tuple[List[str], List[str]]:
+    """`(stale, uncompared)`: the pinned ids whose text differs from the extraction `business_spec` belongs to, and
+    the ones whose text could only be compared with a differently worded source (both empty without a pin).
+
+    A pin (`pinned_requirements.json`) freezes each id's text, and its verdicts are for that text. Checked against a
+    Business Spec from another extraction, an id reworded there would take the old test's PASS for the new text.
+    Each id is compared, by hash, with the source its text was pinned from: an id from the extraction's
+    `requirements.json` with that file's text (the collection's, and a domain's own), a rule only the Business Spec
+    numbers (tier `business_spec_rule`) with that row's text, or, once the extraction has moved the rule out of the
+    Business Spec into its `requirements.json`, with that file's text. A rule counts as moved out only when neither
+    `business_spec` nor any of `others` (the run's other Business Specs: a split app's overview and domain specs)
+    numbers it; one another spec numbers is compared when that spec is. Two specs of the run may word one rule
+    differently (an overview's Requirements to confirm row and its domain spec's row): the writer pins the first row
+    and names its spec in the entry's `source`, so the rule is compared with that spec's row alone, and only while
+    that spec is checked. An entry whose `source` names no spec of the run that numbers it is compared with
+    `business_spec`'s row. A Business Spec row words a requirement differently
+    from `requirements.json` ("Users must be able to add ..." against "Users can add ..."), so an id pinned from the
+    requirements file whose extraction has no `requirements.json` to read is not compared, and is listed as such.
+    """
+    if requirements.name == "requirements.json":
+        return [], []
+    where = business_spec.resolve().parent
+    from_file = {}  # type: Dict[str, str]
+    for candidate in (collection_home(business_spec, requirements) / "requirements.json", where / "requirements.json"):
+        if candidate.is_file() and candidate.resolve() != requirements.resolve():
+            for rid, text in requirement_texts(candidate).items():
+                from_file.setdefault(rid, text)
+    rows = business_spec_row_texts(business_spec, requirements)
+    run = {business_spec.resolve(): rows}  # type: Dict[Path, Dict[str, str]]
+    for other in others:
+        if other.resolve() not in run:
+            run[other.resolve()] = business_spec_row_texts(other, requirements)
+    elsewhere = {rid for path, texts in run.items() if path != business_spec.resolve() for rid in texts}
+    stale, uncompared = [], []  # type: List[str], List[str]
+    for entry in requirement_entries(requirements):
+        rid, text = entry["id"], entry.get("text")
+        if not isinstance(text, str):
+            continue
+        if entry.get("tier") == BUSINESS_SPEC_TIER and (rid in rows or rid in elsewhere):
+            # The row the writer pinned: the one in the spec its `source` names, when the run has it.
+            origin = [path for path, texts in run.items() if path.name == entry.get("source") and rid in texts]
+            if origin:
+                if business_spec.resolve() in origin and all(
+                        text_hash(run[path][rid]) != text_hash(text) for path in origin):
+                    stale.append(rid)
+            elif rid in rows and text_hash(rows[rid]) != text_hash(text):
+                stale.append(rid)
+        elif rid in from_file:
+            if text_hash(from_file[rid]) != text_hash(text):
+                stale.append(rid)
+        elif rid in rows:
+            uncompared.append(rid)
+    return stale, uncompared
+
+
+def stale_pin_ids(business_spec: Path, requirements: Path) -> List[str]:
+    """The pinned ids whose text differs from the extraction `business_spec` belongs to (`compare_pin`)."""
+    return compare_pin(business_spec, requirements)[0]
+
+
+def uncompared_pin_ids(business_spec: Path, requirements: Path) -> List[str]:
+    """The pinned ids `compare_pin` could compare only with a differently worded Business Spec row, so didn't."""
+    return compare_pin(business_spec, requirements)[1]
+
+
 def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Optional[List[str]]:
     """The spec ids an extractor Business Spec's requirement table rows name, in order.
 
@@ -495,7 +664,7 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
     by Req ID name no spec id: a Source id cell that is not a single spec id or, with no Source id column,
     a Req ID the `requirements.json` beside it doesn't number (every such row is named at once).
     """
-    home = requirements.resolve().parent
+    home = collection_home(path, requirements)
     where = path.resolve().parent
     if path.name.lower().endswith("-business-brief.md"):
         raise ValueError("{}: is a Business Brief, not the extractor's Business Spec; pass it with --spec".format(
@@ -517,7 +686,8 @@ def business_spec_ids(path: Path, requirements: Path, split: bool = False) -> Op
                  if column(headers[table], "source id") is None}
     by_number = {}  # type: Dict[str, str]
     if no_source:
-        by_number = numbered_spec_ids(requirements if where == home else where / "requirements.json", path.name)
+        beside = where == requirements.resolve().parent
+        by_number = numbered_spec_ids(requirements if beside else where / "requirements.json", path.name)
     if not rows and id_tables & headed:
         # A header-only requirements table under the right heading: nothing left to confirm, so zero ids.
         return []
@@ -594,11 +764,21 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
         # The pack is built from requirements.json alone, so only these ids can have a matrix row.
         packed = list(expected)
         business_specs = list(business_specs)
-        domains = requirements.resolve().parent / "domains"
-        split = any(spec.resolve().parent.parent == domains for spec in business_specs)
+        split = any(spec.resolve().parent.parent == collection_home(spec, requirements) / "domains"
+                    for spec in business_specs)
         skipped = []  # type: List[str]
+        uncompared = []  # type: List[Tuple[str, List[str]]]
         for business_spec in business_specs:
             numbered = business_spec_ids(business_spec, requirements, split)
+            # Only once the file is known to be an extraction's Business Spec: its texts are then that extraction's.
+            stale, unread = compare_pin(business_spec, requirements, business_specs)
+            if unread:
+                uncompared.append((business_spec.name, unread))
+            if stale:
+                raise ValueError("{}: its extraction words {} pinned id{} differently from {} ({}), so the pin's "
+                                 "verdicts don't cover the new text; re-pin from this extraction and test those "
+                                 "ids again".format(business_spec.name, len(stale), "" if len(stale) == 1 else "s",
+                                                    requirements.name, ", ".join(stale)))
             if numbered is None:
                 skipped.append(business_spec.name)
                 continue
@@ -768,6 +948,10 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
     if skipped:
         summary += ("; skipped {}: an overview from before the extractor numbered requirements in it, so only "
                     "the domain specs were read").format(", ".join(skipped))
+    for spec_name, ids in uncompared:
+        summary += ("; the pinned text of {} ({}) was not compared with {}: its extraction has no requirements.json "
+                    "beside it, and a Business Spec row words a requirement differently from that file").format(
+            "1 id" if len(ids) == 1 else "{} ids".format(len(ids)), ", ".join(ids), spec_name)
     return problems, summary, figure
 
 
@@ -912,9 +1096,10 @@ def checklist(name: str, lines: List[str], headers: Dict[int, List[str]], listed
 
 
 def status_pairing(name: str, headers: Dict[int, List[str]], rows: Iterable[Row]) -> List[str]:
-    """A section-5 row's `Implemented, ...` status agrees with its Tested verdict, Additions rows included.
+    """A section-5 row's status agrees with its Tested verdict, Additions rows included.
 
-    `Implemented, tested` takes PASS; `Implemented, not tested` takes PARTIAL, NOT TESTED or NOT OBSERVABLE.
+    `Implemented, tested` takes PASS; `Implemented, not tested` takes PARTIAL, NOT TESTED or NOT OBSERVABLE;
+    `Changed` takes anything but FAIL; `Partial`, `Deferred` and `Not built` take anything but PASS.
     Otherwise the row contradicts itself, and appendix Z, which restates both halves, would count it either way.
     An addition isn't in appendix Z, but its Status and Tested columns are the same and must agree all the same.
     """
@@ -931,12 +1116,14 @@ def status_pairing(name: str, headers: Dict[int, List[str]], rows: Iterable[Row]
         verdict = leading_term(row.cell(tested_index), verdicts)
         if status is None or verdict is None or verdict in STATUS_VERDICTS[status]:
             continue
-        if verdict == "pass":
+        if verdict == "pass" and status in ("partial", "deferred", "not built"):
+            fix = "only a built row (`Implemented, tested`, or `Changed`) can PASS"
+        elif verdict == "pass":
             fix = "a row driven to PASS is `Implemented, tested`"
         elif verdict == "fail":
             fix = "a FAIL lands on Partial or lower"
         else:
-            fix = "only a PASS row is `Implemented, tested`; this one is `Implemented, not tested`"
+            fix = "only a PASS row is `Implemented, tested`; make this one `Implemented, not tested`"
         problems.append("{}:{} (section 5): {} is `{}` but its Tested cell says {}; {}".format(
             name, row.line_no, rid, row.cell(status_index), verdict.upper(), fix))
     return problems
