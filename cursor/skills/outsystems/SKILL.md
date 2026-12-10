@@ -223,10 +223,10 @@ The workflow names capabilities; this table maps each to its tool, and is the on
 - **Test in the sandbox, with no data tools and no debugger.** The sandbox shares the Development environment's data, so what a test writes there lands in Development's data. Logs and traces read the environments, not the sandbox.
 - **Never promote a branch.** A branch revision or a sandbox build is never deployed, rolled back, analysed for deployment impact or released (see Caveats).
 - **Confirm each branch write in a turn of its own**: creating, discarding, updating from main, merging into main, and the publish of main after a merge. A publish on a branch is a publish: confirm it as one, naming the branch and its sandbox as where it lands.
-- **Branch errors carry a `data.code`.** `branch_unavailable` and `sandbox_unavailable` are transient: retry later, with backoff, and after a write read the branch back first (its sync state, or the branch list by name), since the write may have applied. Don't retry any other unchanged:
+- **Branch errors carry a `data.code`.** `branch_unavailable` and `sandbox_unavailable` are transient: retry later, with backoff, and after a write read the branch back first (its sync state, or the branch list by name), since the write may have applied. An unclear merge or discard deletes the sandbox anyway: if the branch is still open, publish it to the sandbox again before testing (Work on a branch, step 4). Don't retry any other unchanged:
   - `branch_name_taken`: ask for another name, unless an earlier create of yours had an unclear outcome: then look the name up in the branch list, since the branch may be yours. `branch_name_invalid`: ask for a name that follows the rule in Work on a branch.
   - `branch_base_invalid`: start the branch from a revision of main.
-  - `branch_behind_main`: update the branch from main first.
+  - `branch_behind_main`: update the branch from main first (Work on a branch, step 5).
   - `branch_not_published`: the branch has no revision of its own yet; edit and publish on it first (Work on a branch, steps 2 and 3).
   - `app_not_deployed_in_sandbox`: the sandbox runs no revision of the app yet; follow its publication to terminal first, or, when none was started, publish the branch's latest revision to it (Work on a branch, step 4).
   - `branch_changed`: the branch has a newer revision than the one you tested; test that one first (Work on a branch, step 4).
@@ -236,7 +236,8 @@ The workflow names capabilities; this table maps each to its tool, and is the on
   - `branch_revision_not_allowed`: a call that takes main's revisions (a deployment, rollback, impact analysis, release, publish to Development or model-graph read) was given a branch revision or a sandbox build; use a revision of main, and see Never promote a branch.
   - `asset_not_branchable`: see Web and mobile apps only.
   - `branch_rejected` or `sandbox_rejected`: the platform refused the call; tell the user what its message says.
-  - `development_environment_unresolved`: the tenant has no Development environment for the app's portfolio, or more than one; tell the user.
+  - `development_environment_unresolved`: the app's portfolio has no Development environment; tell the user.
+  - `ambiguous_environment`: the app's portfolio has more than one Development environment, listed in `data.environments`. These calls take no environment, so tell the user, naming each with its portfolio.
   - `feature_not_enabled`: branching isn't enabled on this tenant; tell the user, and offer to work on main instead.
   - A publish to the sandbox or to Development that fails to start carries no code and no publication key, so there is no status to poll: never start it again blindly, since a second publish while the first builds can wedge the app. Tell the user what its message says, and read the app in the sandbox or in Development before you offer to start it again.
 - **Mentor's branch refusals carry an `errorCode` in the result's structured content**, with a message to pass on. Don't retry any unchanged:
@@ -274,9 +275,9 @@ To keep a change off main until it's tested, use Work on a branch instead (see B
    - `Conflict`, or the catalog can't update a branch: stop and hand the branch to the user in ODC Studio. Open the result's `handOff.studioDeepLink` when it has one (where this host can't open a link, give it to the user); otherwise give them the arguments that open the branch, from its sync state. Never build either yourself. Once they updated it, go back to step 4.
    - `Failed`: nothing was saved; tell the user what its message says.
    The branch's latest revision is newer than the tested one: go back to step 4.
-6. In sync, with the tested revision the branch's latest: restate the merge into main, naming the tested revision and the merge message (at most 500 UTF-16 code units, like a publish note), and wait for confirmation. Pass that revision to the merge. The merge lands on main and deploys nothing. If it answers `branch_changed`, someone published to the branch since the test: go back to step 4.
+6. In sync, with the tested revision the branch's latest: restate the merge into main, naming the tested revision and the merge message (at most 500 UTF-16 code units, like a publish note), and wait for confirmation. Pass that revision to the merge. The merge lands on main and deploys nothing. If it answers `branch_changed`, someone published to the branch since the test: go back to step 4. When its result names a `newerRevision`, that revision was saved on the branch after the test and isn't on main: tell the user, since its change has to be redone on a new branch.
 7. Publish main's revision that the merge returned to Development, once the user confirms, and follow the publication to terminal (if it fails to start, see the last line of Branch errors). A `failed` carrying `indeterminate: true` is not a confirmed failure: never publish again on it, and check it as Edit an existing app and ship it, step 4, says. Once it succeeded, read the app in Development, check it runs that revision, and give its runtime URL. On a failure, tell the user the merge is on main and the publish to Development failed, with its reason. When the catalog can't publish a revision of main, tell the user the merge is on main but not yet in Development, and that they publish it from ODC Studio.
-8. To abandon the work instead, discard the branch, once the user confirms; that removes its sandbox too.
+8. To abandon the work instead, discard the branch, once the user confirms; that removes its sandbox too. `alreadyCancelled` in the result means it was discarded before, and only its sandbox went now.
 
 **Promote a build across environments:**
 1. Start a deployment with the asset key, the target `env_key`, and `from_env` for the source (or pin with `build_key` + `revision`); it returns an operation key.
