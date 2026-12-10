@@ -66,7 +66,7 @@ All five counts must be equal for a phrase in `## Rules` or in any other lockste
 
 ### The branch capability table
 
-The `## Branches` section of the five skill docs holds the one table from capability to tool name for branching, and it is the only place in the skill docs that names those tools: the "Work on a branch" workflow names capabilities, and the bundled Beta skills and the legacy playbooks point at the section. To rename a branch tool or move it to another server (the Agent Gateway's kebab-case names, for example), edit its table row, identically in the five docs. `.github/tests/skill-branch-workflow.test.sh` keeps the section, the workflow and the branch clauses in Tools at a glance, Caveats, Rules, Answering and Mentor byte-identical across the five docs, each tool named once per doc, and no branch tool named in a Beta skill.
+The `## Branches` section of the five skill docs holds the one table from capability to tool name for branching, and it is the only place in the skill docs that names those tools: the "Work on a branch" workflow names capabilities, and the bundled Beta skills and the legacy playbooks point at the section. To rename a branch tool or move it to another server (the Agent Gateway's kebab-case names, for example), edit its table row, identically in the five docs. `.github/tests/skill-branch-workflow.test.sh` keeps the section, the workflow, and every line from Tools at a glance to Feedback that mentions a branch byte-identical across the five docs, pins their wording, and checks that each tool in the table is named once per doc, that no Beta skill names any tool in the table, host-prefixed forms included, and that each Beta copy carries its pointers to the section.
 
 ### Exception: setup / installation flows
 
