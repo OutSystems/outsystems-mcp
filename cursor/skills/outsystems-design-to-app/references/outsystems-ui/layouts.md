@@ -24,6 +24,8 @@ Layouts live in the **app's own `Layouts` flow** (not in the OutSystemsUI librar
 
 ## Placeholder structure
 
+Official description of screens, layout blocks and their placeholders: https://success.outsystems.com/documentation/outsystems_developer_cloud/building_apps/user_interface/screens/. Layout markup is the template's own: place content in the placeholders, never rebuild the layout.
+
 ### `LayoutSideMenu`
 
 | Placeholder | Required content | Notes |

@@ -28,7 +28,7 @@ A calendar display for time-based data (events, appointments, deadlines, tasks).
 
 ## Styling
 
-- Day cells: `border-size-s` plus a border-colour class defined in `theme_extensions` (e.g. `border-color: var(--color-neutral-3)`), padding-xs internally. Today highlighted with primary background accent or border
+- Day cells: a thin border in the design's border colour, padding-xs inside. Today highlighted with a primary background accent or border
 - Weekend columns: subtle background-neutral-1
 - Event cards: border-radius-soft, padding-xs, font-size-xs. Color-coded by category using extended palette (not semantic colors — reserve those for status)
 - Current time indicator: horizontal line in primary color across the time grid (week/day views)

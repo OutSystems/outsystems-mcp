@@ -23,7 +23,7 @@ A dashboard presents a high-level overview of key metrics and recent activity. E
 
 ## Styling
 
-- Counter tiles: `Card` block with soft shadow, border-radius, and internal padding. Background neutral-0 or neutral-1. Icon on the left or top, value prominently sized
+- Counter tiles: `Card` block with soft shadow, border-radius, and internal padding. Background: the card's own surface or a subtle grey. Icon on the left or top, value prominently sized
 - Charts: `Card` block with an `h3` title and padding. Ensure minimum height for readability (~300px)
 - Summary list: compact table with striping for readability, or card-based list items
 - Trend indicators: semantic colors — green/success for positive, red/error for negative, neutral for flat

@@ -30,7 +30,7 @@ Main + rail → Container orders-rich (exact split, SKILL.md Step 3a exception 2
 
 ## Workflow: consult the OS UI blocks FIRST, then compose the anatomy
 
-1. **Read the OS UI block references before composing.** You must build the anatomy from *real* blocks with their *real* inputs, placeholders, and classes — never invented ones. Consult the skill's own `references/outsystems-ui/*` (patterns, `ui-reference.md`, `styles-and-utilities.md`). For each region of the design, find the block that matches (Card, Columns*, Gallery, Table, ProgressBar, TimelineItem, Tag, UserAvatar, Breadcrumbs, DatePickerRange, DropdownSearch, AreaChart/LineChart/BarChart, …) and read its real inputs and placeholders. Use `styles-and-utilities.md` as the utility-class reference: a class that isn't listed there is either a custom class you must define in `theme_extensions`, or a typo.
+1. **Read the OS UI block references before composing.** You must build the anatomy from *real* blocks with their *real* inputs, placeholders, and classes — never invented ones. Consult the skill's own `references/outsystems-ui/*` (patterns, `ui-reference.md`, `styles-and-utilities.md`). For each region of the design, find the block that matches (Card, Columns*, Gallery, Table, ProgressBar, TimelineItem, Tag, UserAvatar, Breadcrumbs, DatePickerRange, DropdownSearch, AreaChart/LineChart/BarChart, …) and take its exact inputs and placeholders from its official card (`https://outsystems-ui.outsystems.com/llms-blocks.txt`); when you can't read the card, state what the block must show and do instead of guessing input names. Use `styles-and-utilities.md` for the utility classes and for how the theme is written: a class that isn't a utility is a design class you must define in `theme_extensions`.
 2. **Compose the screen's widget-tree anatomy** from those blocks — nested, with the visual styles inline as real classes, plus data bindings and chart series (below).
 3. **Define custom classes once** in `design_system.theme_extensions` (the app.css) — any class the anatomy references that isn't a stock OS utility, in one of the two forms of "The theme" below.
 
@@ -181,9 +181,9 @@ The theme of the worked example above:
 
 - **`from` names the source rule**, with the selector exactly as the source writes it (and the file name too, when the styles are in more than one attached file: `aurora.css .chip`). Mentor takes that rule's values, with the source's CSS variables resolved. Check every `from` against the source: a selector the source doesn't have is a silent no-op, like a dangling class.
 - **A note in brackets limits what is taken** when the rule carries more than the class should: `body (background, color and font only)`, `.kpi-strip (margin-bottom only: the Gallery makes the columns)`. Columns and grids come from the anatomy's blocks, never from the source.
-- **`add` holds only what the source rule lacks:** what OutSystems UI needs on top (`!important` to beat a block's own colours, `display: block` on an Expression, resetting an Input's or Dropdown's own border and padding) and the sizing gates the source doesn't set (`white-space: nowrap`, a `min-width`, a fixed sparkline width; see "Sizing completeness").
-- **`selector`** still targets an OutSystems UI block's own markup (the selected ButtonGroup item, the pagination buttons), and that class still takes its values `from` the matching source rule. A class with no source counterpart (a breadcrumb separator the source doesn't draw, a media query it doesn't have) keeps a written-out `rule`.
-- **`css_variables` holds only the OutSystems UI overrides** (`--color-primary`, `--color-background-body`, …), which the source can't name. The source's own variables aren't declared again.
+- **`add` holds only what the source rule lacks:** what OutSystems UI needs on top, said as what it must achieve rather than how (the value wins over the block's own: "over the Tag's own colours"; `display: block` on an Expression; no border or padding of the Input's or Dropdown's own) and the sizing gates the source doesn't set (`white-space: nowrap`, a `min-width`, a fixed sparkline width; see "Sizing completeness").
+- **`part`** styles a part of the block the class sits on (the selected ButtonGroup item, the current page in Pagination, a breadcrumb's separator), named in words; that class still takes its values `from` the matching source rule. Never write an OutSystems UI class or markup selector: the names differ between OutSystems UI themes (see [`outsystems-ui/styles-and-utilities.md`](outsystems-ui/styles-and-utilities.md), "Restyling a block's own parts"). `selector` is only for the app's own markup (`.orders-accent::before`). A class with no source counterpart (a breadcrumb separator the source doesn't draw, a media query it doesn't have) keeps a written-out `rule`.
+- **`css_variables` holds only the brand colours** (`--color-primary`, `--color-secondary`), which the source can't name. The source's own variables aren't declared again.
 - **The descriptive tokens stay out** (`colors`, `typography`, `spacing`, `border_radius`, `shadows`, `visual_rules`): the source and the screenshot carry them.
 - **The anatomy is written at region level** ("Two levels of detail", above): blocks, bindings, behaviour and the class names each region carries; how it looks is in the source.
 
@@ -193,9 +193,9 @@ The theme of the worked example above:
   "classes": [
     { "name": "orders-canvas",         "from": "body (background, color and font only)" },
     { "name": "orders-kpi-value",      "from": ".kpi .val", "add": "white-space: nowrap; min-width: 4ch;" },
-    { "name": "orders-pill-delivered", "from": ".pill.delivered", "add": "color and background with !important (beats the Tag's own colours)" },
-    { "name": "orders-chips", "selector": ".orders-chips .button-group-selected-item", "from": ".chip.on" },
-    { "name": "orders-crumbs", "selector": ".orders-crumbs .breadcrumbs-item:not(:last-child)::after", "rule": "content: '/'; margin: 0 4px; color: #94A3B8;" }
+    { "name": "orders-pill-delivered", "from": ".pill.delivered", "add": "color and background over the Tag's own colours" },
+    { "name": "orders-chips", "part": "the selected item", "from": ".chip.on" },
+    { "name": "orders-crumbs", "part": "the separator between items", "rule": "content: '/'; margin: 0 4px; color: #94A3B8;" }
   ]
 }
 ```
