@@ -130,7 +130,9 @@ time the files were saved. If the user asks where the app is deployed
 
 The folder describes main and the environments. A branch of the app and
 its sandbox are not part of it: their work shows up once it is merged
-into main and published (main `outsystems` skill, Branches).
+into main and published (main `outsystems` skill, Branches). `app_info`'s
+`revision` and a row of the recent revisions can still be a branch's:
+`mainRevision` and each row's `isMain` tell main's apart.
 
 ### Step 3 — Fetch (parallel)
 
