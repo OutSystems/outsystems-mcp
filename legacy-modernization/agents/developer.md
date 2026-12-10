@@ -131,13 +131,10 @@ Degrade and **tell the user**. Never skip silently, never claim a step you could
   affected screens `pending`. Never invent a layout for a screen that has no design.
 - **No target app on the tenant** → `mentor_start` needs an existing app, so
   create one with `app_create` and build into the app it returns, per the
-  playbook. On the session-based surface (no `app_create`) use `mentor_create_asset`
-  in a portfolio and, for a web app or agent, **always pass its platform template**
-  (a library or workflow has none, so leave it out), all
-  looked up on that tenant — a web app made without its template can never be
-  published. When the tenant exposes neither tool, ask Mentor to create the app in a prompt
-  (the main `outsystems` skill's way); report that the user must create it only when
-  Mentor can't.
+  playbook. Without `app_create`, ask Mentor to create the app in a prompt that names
+  its type, exact name and, for a web app or agent, **its platform template** (a library
+  or workflow has none). A web app made without its template can never be published.
+  Report that the user must create it only when Mentor can't.
 
 ## Handoff
 
