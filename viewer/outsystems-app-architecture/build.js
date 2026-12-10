@@ -17,7 +17,8 @@
  *
  *   {
  *     schema: 3,
- *     app: { key, name, type, revision, description, date },
+ *     app: { key, name, type, revision, mainRevision?, description, date },
+ *                     // mainRevision: app_info's, when an integer; revision can be a branch's
  *     uiFlows: [{ key, name }],
  *     screens: [{ k, n, flow, desc, pub, date, title?, inputs: [{ n, t, req? }] }],
  *     actions: [{ k, n, kind: "action"|"client"|"service", desc, pub,
@@ -949,6 +950,10 @@
       description: truthy(description) ? description : '',
       date: pySlice(truthy(revisionDateTime) ? revisionDateTime : '', 10),
     };
+    // `revision` is the app's latest, which can be a branch's; `mainRevision`
+    // (RDEV-10934) is main's, the one environments can run.
+    const mainRevision = get(appInfo, 'mainRevision');
+    if (pyInt(mainRevision)) app.mainRevision = mainRevision;
 
     // UI flows (derived from the screens) and screens.
     const uiFlows = new Map();
@@ -1068,7 +1073,7 @@
       // The env_apps files were saved as the calls returned: the oldest one
       // dates the snapshot, shown "as of" because deployments change without
       // the app's revision changing.
-      deployments = buildDeployments(envList, envApps, appKey, app.revision,
+      deployments = buildDeployments(envList, envApps, appKey, mainRevisionOf(app),
         isoUtc(appsMtimes.length ? Math.min(...appsMtimes) : now), app.type);
     }
     const revisions = buildRevisions(readOptional(input.revisions || null, 'revisions', log));
@@ -1452,6 +1457,11 @@
     ].join('\n');
   }
 
+  /** Main's latest revision: `mainRevision` when the server sent it, else `revision`. */
+  function mainRevisionOf(app) {
+    return app && pyInt(app.mainRevision) ? app.mainRevision : app && app.revision;
+  }
+
   /** A download name for the saved report. */
   function reportFileName(bundle) {
     const name = String((bundle.app && bundle.app.name) || 'app').normalize('NFKD').replace(/[^\w.-]+/g, '-')
@@ -1464,7 +1474,7 @@
     BuildError, BadInput, BadPage, TruncatedSection, MissingFile, KeyErr, ShapeError, ManifestError, StaleBundle,
     unwrapToolResult, readJson, isErrorResult, readOptional, loadSection, isOwned, actionKind, parseTs, isoUtc,
     parseRecords, signature, cleanTitle, screenInputs, refsDeps, refsCoverage, refsCacheVerdict, connectionDeps,
-    mergeDeps, buildDeployments, buildRevisions, buildBundle, bundleSchema, readSavedBundle, summaryLines,
+    mergeDeps, buildDeployments, buildRevisions, mainRevisionOf, buildBundle, bundleSchema, readSavedBundle, summaryLines,
     parseManifest, manifestFiles, locateFiles, isAbsolutePath, baseName, buildFromManifest, describeError,
     savedReportScript, savedReportHtml, reportFileName, sha256Base64,
   };

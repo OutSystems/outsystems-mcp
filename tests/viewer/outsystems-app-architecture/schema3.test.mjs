@@ -325,6 +325,28 @@ test('env_apps keeps only the exact app key', () => {
   assert.equal(dep.latestRevision, 13);
 });
 
+test('deployments count behind from mainRevision, not a branch\'s latest revision', () => {
+  const info = Object.assign(fixtureJson('app-info.json'), { revision: 15, mainRevision: 14 });
+  const b = bundleOf({
+    appInfo: ref('app-info.json', info),
+    envList: ref('env-list.json', { results: [{ key: 'd', name: 'dev', purpose: 'Development', order: 0 }] }),
+    envApps: [['d', ref('env-apps-d.json', envApps([{ applicationKey: info.assetKey, name: 'App', revision: 14 }]))]],
+  });
+  assert.equal(b.app.revision, 15);
+  assert.equal(b.app.mainRevision, 14);
+  assert.equal(b.deployments.latestRevision, 14);
+  const dev = b.deployments.envs[0];
+  assert.equal(dev.rev, 14);
+  assert.ok(!dev.behind, 'Development runs main\'s latest: nothing behind');
+  assert.equal(B.mainRevisionOf({ revision: 15 }), 15);
+  assert.equal(B.mainRevisionOf({ revision: 15, mainRevision: 14 }), 14);
+  assert.equal(bundleOf({ appInfo: ref('app-info.json', Object.assign(info, { mainRevision: null })) }).app.mainRevision, undefined);
+  const view = viewerText('view.js');
+  assert.match(view, /const mainRev = app\.mainRevision != null \? app\.mainRevision : app\.revision;/);
+  assert.match(view, /'hdr-rev'\)\.textContent  = `r\$\{mainRev\}`/);
+  assert.match(view, /'ctx-rev'\)\.textContent  = `r\$\{mainRev\}`/);
+});
+
 test('a truncated env_apps without a match is unknown, not undeployed', () => {
   let dep = B.buildDeployments(ENVS, {
     d: envApps(Array(3).fill({ applicationKey: 'x', name: 'App2' }), true),
