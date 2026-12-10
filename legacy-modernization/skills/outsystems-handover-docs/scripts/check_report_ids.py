@@ -1266,9 +1266,9 @@ def implemented_card(name: str, lines: List[str], built: Tuple[int, int]) -> Lis
 def card_pair(name: str, lines: List[str], built: Tuple[int, int], figure: Tuple[int, int]) -> List[str]:
     """The implemented card is the first card and the validated card sits directly to its right, the second.
 
-    When the two counts differ, the first line after the card list is the note on why
-    (`**Why implemented and validated can differ:** ...`), so a reader doesn't take every built but
-    unvalidated requirement for a gap in the build.
+    When the two counts differ, the first paragraph after the last cover card (and its wrapped caption)
+    is the note on why (`**Why implemented and validated can differ:** ...`): some built requirements can
+    only be checked after steps a build can't take, and the failing and untested ones are in the Gaps card.
     """
     cover = cover_cards(lines)
     first = [k for k, (_, text) in enumerate(cover) if IMPLEMENTED_CARD.match(text)]
@@ -1281,16 +1281,35 @@ def card_pair(name: str, lines: List[str], built: Tuple[int, int], figure: Tuple
                         "right".format(name, cover[first[0]][0], IMPLEMENTED_LABEL, REQS_LABEL))
     if built[0] == figure[0]:
         return problems
-    last = max(cover[first[0]][0], cover[second[0]][0])
-    following = (k for k in range(last, len(lines)) if lines[k].strip() and not ANY_ITEM.match(lines[k])
-                 and lines[k][:1] not in (" ", "\t"))
-    after = next(following, None)
-    if after is None or not VALIDATION_NOTE.match(lines[after]):
+    last = cover[-1][0]  # the last cover card, 1-based: the note goes under the whole card list
+    if not validation_note_follows(lines, last):
         problems.append("{}:{}: {} of {} spec ids are implemented but not validated; put the note on why right under "
                         "the card list, starting `{}` (some requirements can only be checked once roles are created "
-                        "and assigned, or after a step in the ODC Portal)".format(
-                            name, last, built[0] - figure[0], built[1], VALIDATION_NOTE_LEAD))
+                        "and assigned, or after a step in the ODC Portal; failing and untested ones are listed in "
+                        "the Gaps card)".format(name, last, built[0] - figure[0], built[1], VALIDATION_NOTE_LEAD))
     return problems
+
+
+def validation_note_follows(lines: List[str], last: int) -> bool:
+    """The first paragraph after the card at 1-based line `last` and its wrapped caption is the note on why.
+
+    Nothing may come between: the first nonblank line is the note's, bullet or not, indented or not (up to
+    three spaces, as markdown reads a paragraph). Its lines up to the next blank one are read as one, so a
+    note whose text breaks right after its bold lead still counts.
+    """
+    k = last  # 0-based index of the line after the card
+    while k < len(lines) and lines[k][:1] in (" ", "\t") and lines[k].strip() and not ANY_ITEM.match(lines[k]):
+        k += 1  # the card's wrapped caption
+    while k < len(lines) and not lines[k].strip():
+        k += 1
+    if k == len(lines) or "\t" in lines[k][:len(lines[k]) - len(lines[k].lstrip())] or \
+            len(lines[k]) - len(lines[k].lstrip()) > 3:
+        return False
+    paragraph = []  # type: List[str]
+    while k < len(lines) and lines[k].strip():
+        paragraph.append(lines[k].strip())
+        k += 1
+    return bool(VALIDATION_NOTE.match(" ".join(paragraph)))
 
 
 def gap_kinds(headers: Dict[int, List[str]], listed: Dict[str, Row], ticked: Dict[str, Row], spec: Set[str],

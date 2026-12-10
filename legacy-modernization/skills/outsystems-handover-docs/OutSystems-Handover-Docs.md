@@ -106,7 +106,9 @@ capability. Re-frame each one, and keep the trace back to its source:
   appendix-Z row answers Implemented Yes, tested or not, over the same N, held to
   those rows the same way. When the two differ, the line right under the card
   list starts `**Why implemented and validated can differ:**` and says why (see
-  `reporter.md`); the check fails a report that leaves it out. It
+  `reporter.md`: steps a build can't take, and failing or untested requirements
+  listed in the Gaps card); the check fails a report that leaves it out, or puts
+  anything between the last card and the note. It
   holds the Gaps card beside them, `**G Open** a not built · b failing · c not
   observable · d untested`, to the same rows too: G must be N − X, and its parts
   must match the spec-id rows by kind and add up to G. Both cards are read where

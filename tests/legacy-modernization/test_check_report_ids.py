@@ -24,7 +24,7 @@ GOOD = """# Northwind Orders — Implementation Report
 - **60% REQs validated** 3 of 5 expected spec ids
 - **2 Open** 1 failing · 1 not observable
 
-**Why implemented and validated can differ:** some requirements can only be checked once roles are created and assigned to users, or after a step in the ODC Portal (for example, connecting an external identity provider). A build can't take those steps, so those requirements count as implemented but not validated. That is expected, not a gap in the build.
+**Why implemented and validated can differ:** some requirements can only be checked once roles are created and assigned to users, or after a step in the ODC Portal (for example, connecting an external identity provider). A build can't take those steps, so those requirements count as implemented but not validated. Failing and untested requirements are listed in the Gaps card.
 
 REQ-001 and REQ-002 are built; RULE-012 is Changed.
 
@@ -158,7 +158,7 @@ def with_rule(report: str, cell: str, a_cell: str = "", z_cell: str = "") -> str
 
 IMPLEMENTED = "- **100% REQs implemented** 5 of 5 expected spec ids\n"
 CARD = "- **60% REQs validated** 3 of 5 expected spec ids\n"
-NOTE = ("**Why implemented and validated can differ:** some requirements can only be checked once roles are created and assigned to users, or after a step in the ODC Portal (for example, connecting an external identity provider). A build can't take those steps, so those requirements count as implemented but not validated. That is expected, not a gap in the build.")
+NOTE = ("**Why implemented and validated can differ:** some requirements can only be checked once roles are created and assigned to users, or after a step in the ODC Portal (for example, connecting an external identity provider). A build can't take those steps, so those requirements count as implemented but not validated. Failing and untested requirements are listed in the Gaps card.")
 GAPS = "- **2 Open** 1 failing · 1 not observable\n"
 # GOOD carries the implemented card, then these two page-1 cards, then the note; with_cards swaps the two.
 CARDS = CARD + GAPS
@@ -589,6 +589,37 @@ class CheckReportIdsTest(unittest.TestCase):
         self.assertFlags(moved, needle)
         wrapped = GOOD.replace(NOTE, NOTE.replace(" the ODC Portal", "\nthe ODC Portal"))
         self.assertEqual(self.run_check(wrapped), [])
+
+    def test_the_note_holds_when_the_unvalidated_requirements_are_failing(self) -> None:
+        # Both built-but-not-validated rows fail their check: the note says where they are (the Gaps card),
+        # and no longer that the difference is expected rather than a gap.
+        failing = GOOD.replace("| Implemented, not tested | NOT OBSERVABLE |", "| Implemented, not tested | PARTIAL |")
+        failing = failing.replace("| NFR-03 | Pages open in under 2 seconds | Yes | n/a |",
+                                  "| NFR-03 | Pages open in under 2 seconds | Yes | Partial |")
+        failing = failing.replace("Tested: 4 of 5.", "Tested: 4 of 6.")
+        failing = failing.replace(GAPS, "- **2 Open** 2 failing\n")
+        self.assertEqual(failing.count("| PARTIAL |"), 2)
+        self.assertEqual(self.run_check(failing), [])
+        self.assertIn("Failing and untested requirements are listed in the Gaps card.", NOTE)
+        self.assertNotIn("not a gap", GOOD)
+        prompt = (Path(__file__).resolve().parents[2] / "legacy-modernization/app/prompts/reporter.md").read_text(encoding="utf-8")
+        self.assertIn(NOTE, prompt)
+        self.assertNotIn("not a gap", prompt)
+
+    def test_the_note_follows_the_last_cover_card_with_nothing_between(self) -> None:
+        needle = "put the note on why right under the card list"
+        without = GOOD.replace(NOTE + "\n\n", "")
+        # Between the validated and Gaps cards, it is no longer under the card list.
+        between = without.replace(CARD + GAPS, CARD + "\n" + NOTE + "\n\n" + GAPS)
+        self.assertFlags(between, needle)
+        # An unrelated bullet before it puts other content between the cards and the note.
+        bulleted = GOOD.replace(NOTE, "- REQ-001 is the order entry screen.\n\n" + NOTE)
+        self.assertFlags(bulleted, needle)
+
+    def test_the_note_may_be_indented_a_little_or_break_after_its_lead(self) -> None:
+        self.assertEqual(self.run_check(GOOD.replace(NOTE, " " + NOTE)), [])
+        lead = "**Why implemented and validated can differ:**"
+        self.assertEqual(self.run_check(GOOD.replace(lead + " ", lead + "\n")), [])
 
     def test_when_every_built_requirement_is_validated_no_note_is_needed(self) -> None:
         # REQ-002 and NFR-03 not built: implemented and validated are both 3 of 5.

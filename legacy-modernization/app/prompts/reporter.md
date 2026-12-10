@@ -294,7 +294,7 @@ lives in a data app or a screen in another delivered app is not lost.
      When the two differ, the first line after the card list (it renders right
      under the cards on page 1) is this note, word for word:
 
-     **Why implemented and validated can differ:** some requirements can only be checked once roles are created and assigned to users, or after a step in the ODC Portal (for example, connecting an external identity provider). A build can't take those steps, so those requirements count as implemented but not validated. That is expected, not a gap in the build.
+     **Why implemented and validated can differ:** some requirements can only be checked once roles are created and assigned to users, or after a step in the ODC Portal (for example, connecting an external identity provider). A build can't take those steps, so those requirements count as implemented but not validated. Failing and untested requirements are listed in the Gaps card.
 
      The checker fails a report whose two counts differ without it. Then
      exactly five more cards, in this order:
