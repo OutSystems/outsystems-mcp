@@ -4,13 +4,16 @@
 # "Work on a branch" workflow, and the branch clauses in Tools at a glance,
 # Caveats, Rules, Answering and Mentor session round-trip. Pins the rules
 # Studio enforces: web and mobile apps only, test in the sandbox before a
-# merge, update from main first, a merge that lands on main and deploys
-# nothing, each branch write confirmed, and no promotion of a branch.
+# merge, update from main first, a merge of the tested revision that lands
+# on main and deploys nothing, each branch write confirmed, and no
+# promotion of a branch. Every line from Tools at a glance to Feedback that
+# mentions a branch is byte-identical across the five docs.
 #
-# The table is the one place that names the branch tools, so a tool that
-# is renamed or moves to another server is one edit, made identically in
-# the five docs: each tool name appears once per doc, in its table row,
-# and never in the bundled Beta skills, which point at the table.
+# The table is the one place that names its tools, so a tool that is
+# renamed or moves to another server is one edit, made identically in the
+# five docs: each tool name appears once per doc, in its table row, and
+# never in the bundled Beta skills, which point at the main skill's
+# Branches section instead; each Beta copy carries those pointers.
 
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -25,13 +28,13 @@ DOCS=(
 TOOLS=(
   branch_list branch_info branch_revisions branch_status branch_create
   sandbox_publish publish_status sandbox_app mentor_update_branch_from_main
-  branch_merge branch_discard publish_start env_app
+  branch_merge branch_discard publish_revision env_app
 )
 
-CODES=(
-  branch_name_taken branch_closed branch_behind_main branch_not_found
-  branch_not_published asset_not_branchable feature_not_enabled
-)
+name_regex() { # tool names -> an ERE that finds them, host-prefixed forms included
+  local IFS='|'
+  printf '(^|[^a-z0-9_]|__)(%s)([^a-z0-9_]|$)' "$*"
+}
 
 section_body() { # doc, heading line -> the lines under it, up to the next ## heading
   awk -v h="$2" '$0 == h { on = 1; next } on && /^## / { exit } on' "$REPO_ROOT/$1"
@@ -50,20 +53,32 @@ workflow_before() { # doc -> the workflow heading right above "Work on a branch"
        /^\*\*[^*]+:\*\*$/ { last = $0 }' "$REPO_ROOT/$1"
 }
 
+branch_lines() { # doc -> every line from Tools at a glance to Feedback that mentions a branch
+  awk '/^## Tools at a glance$/ { on = 1 } /^## Feedback$/ { on = 0 } on' "$REPO_ROOT/$1" | grep -i branch
+}
+
 bullet() { # doc, bold lead -> the bullet that starts with it
   grep -F -- "- **$2**" "$REPO_ROOT/$1"
 }
 
+code_line() { # body, code -> the error-list line that explains the code
+  grep -E -- "^  - (\`[a-z_]+\`: [^\`]*[.] )?\`$2\`" <<<"$1" | head -n 1
+}
+
+publish_bullet='- **Publish** — compile edited OML into a new revision, by asking Mentor to publish inside a mentor turn. On main it lands in the tenant'"'"'s Development environment; on a branch, on the branch and in its sandbox. Edited OML has no separate publish tool; see Caveats.'
+branches_bullet='- **Branches** — where the tenant has branching, change a web or mobile app apart from main: create a branch, publish it to its own sandbox and test it there, update it from main, merge it into main, or discard it. See Branches.'
+
 first_section_hash=""
 first_workflow_hash=""
-first_mentor_hash=""
-first_caveats_hash=""
+first_lines_hash=""
 for doc in "${DOCS[@]}"; do
   section "$doc"
   body=$(section_body "$doc" '## Branches')
   table=$(printf '%s\n' "$body" | grep -E '^\| ')
   block=$(workflow_block "$doc")
   text=$(cat "$REPO_ROOT/$doc")
+  glance=$(section_body "$doc" '## Tools at a glance')
+  caveats=$(awk '$0 == "### Caveats" { on = 1; next } on && /^#/ { exit } on' "$REPO_ROOT/$doc")
 
   check "has one ## Branches section" "$(grep -cx '## Branches' "$REPO_ROOT/$doc")" 1
   check "places ## Branches right after the Context Service section" \
@@ -72,20 +87,50 @@ for doc in "${DOCS[@]}"; do
     "$(heading_before "$doc" '## Workflows')" '## Branches'
 
   for tool in "${TOOLS[@]}"; do
-    check "names $tool once in the doc" "$(grep -oE "(^|[^a-z_])${tool}([^a-z_]|$)" <<<"$text" | wc -l | tr -d ' ')" 1
+    check "names $tool once in the doc" "$(grep -oE "$(name_regex "$tool")" <<<"$text" | wc -l | tr -d ' ')" 1
     check "names $tool in its table row" \
       "$(grep -cE "^\| [^|]+ \| \`${tool}\` \|$" <<<"$table")" 1
   done
+  check "never names publish_start, which the remote server withholds" \
+    "$(grep -cE "$(name_regex publish_start)" <<<"$text")" 0
+  check_match "publishes main's merged revision with publish_revision" "$table" \
+    "^\| Publish main's revision a merge made to Development \| \`publish_revision\` \|$"
   check_match "maps editing on a branch to the Mentor session tools" "$table" \
     '^\| Edit and publish on a branch \| the Mentor session tools, with the branch key in each asset reference \|$'
   check "keeps the table to its header, its rule and 14 rows" "$(wc -l <<<"$table" | tr -d ' ')" 16
   check_match "defers to tools/list over the table" "$body" \
     'when a tool here is missing from it, this server or tenant doesn.t offer that step'
 
-  for code in "${CODES[@]}"; do
-    check_match "handles $code" "$body" "\`$code\`"
-  done
-  check_match "never retries a branch error unchanged" "$body" "don't retry any unchanged"
+  check_match "retries only the two transient codes, with backoff" "$body" \
+    '`branch_unavailable` and `sandbox_unavailable` are transient: retry later, with backoff\. Don.t retry any other unchanged:$'
+  check_match "branch_name_taken: asks for another name" "$(code_line "$body" branch_name_taken)" \
+    '`branch_name_taken`: ask for another name\.'
+  check_match "branch_name_invalid: asks for a name that follows the rule" "$(code_line "$body" branch_name_invalid)" \
+    '`branch_name_invalid`: ask for a name that follows the rule in Work on a branch\.$'
+  check_match "branch_base_invalid: starts from a revision of main" "$(code_line "$body" branch_base_invalid)" \
+    '`branch_base_invalid`: start the branch from a revision of main\.$'
+  check_match "branch_behind_main: updates from main first" "$(code_line "$body" branch_behind_main)" \
+    '`branch_behind_main`: update the branch from main first\.$'
+  check_match "branch_not_published: publishes to the sandbox and tests first" "$(code_line "$body" branch_not_published)" \
+    '`branch_not_published`: publish the branch.s latest revision to its sandbox and test it first\.$'
+  check_match "branch_changed: tests the newer revision first" "$(code_line "$body" branch_changed)" \
+    '`branch_changed`: the branch has a newer revision than the one you tested; test that one first \(Work on a branch, step 4\)\.$'
+  check_match "branch_closed: nothing more changes on it" "$(code_line "$body" branch_closed)" \
+    '`branch_closed`: the branch was merged or discarded, and nothing more can change on it\.$'
+  check_match "branch_not_found: lists again, never guesses" "$(code_line "$body" branch_not_found)" \
+    '`branch_not_found`: list the branches again; never guess a key\.$'
+  check_match "branch_not_dev_isolation: leaves it to ODC Studio" "$(code_line "$body" branch_not_dev_isolation)" \
+    '`branch_not_dev_isolation`: the branch isn.t a developer-isolation branch \(a hotfix branch, for example\); leave it to ODC Studio\.$'
+  check_match "branch_revision_not_allowed: points at Never promote a branch" "$(code_line "$body" branch_revision_not_allowed)" \
+    '`branch_revision_not_allowed`: a call that takes main.s revisions was given a branch revision or a sandbox build; see Never promote a branch\.$'
+  check_match "asset_not_branchable: points at Web and mobile apps only" "$(code_line "$body" asset_not_branchable)" \
+    '`asset_not_branchable`: see Web and mobile apps only\.$'
+  check_match "branch_rejected and sandbox_rejected: passes the message on" "$(code_line "$body" branch_rejected)" \
+    '`branch_rejected` or `sandbox_rejected`: the platform refused the call; tell the user what its message says\.$'
+  check_match "feature_not_enabled: tells the user" "$(code_line "$body" feature_not_enabled)" \
+    '`feature_not_enabled`: branching isn.t enabled on this tenant; tell the user\.$'
+  check "lists 12 error lines under the errors bullet" "$(grep -cE '^  - `' <<<"$body")" 12
+
   check_match "branches web and mobile apps only" "$body" \
     'Libraries and AI agent apps can.t be branched \(`asset_not_branchable`\)'
   check_match "says a library reaches consumers only through main" "$body" \
@@ -104,39 +149,61 @@ for doc in "${DOCS[@]}"; do
   check "keeps the workflow right after Edit an existing app and ship it" \
     "$(workflow_before "$doc")" '**Edit an existing app and ship it:**'
   check_no_match "names capabilities, not tools, in the workflow" "$block" \
-    '`(branch|sandbox|publish|env|mentor)_[a-z_]+`'
+    "$(name_regex "${TOOLS[@]}" publish_start)"
   check_match "confirms a branch before creating it" "$block" \
     'To create one, restate its name and the main revision it starts from'
   check_match "keeps the name rule" "$block" \
     'letters, digits, `_` and `-`, at most 64, and can.t start with `hotfix-r`'
   check_match "edits with the branch key in each asset reference" "$block" \
     'Edit in a Mentor session with the branch key in each asset reference'
-  check_match "tests in the sandbox on the revision just published" "$block" \
-    'check it runs the revision just published'
+  check_match "publishes to the sandbox only after a publish that succeeded without one" "$block" \
+    'Only when the publish succeeded and saved a revision but the run reports no publication to the branch.s sandbox, publish that revision to the sandbox\.'
+  check_match "never publishes again on a timed-out, failed or indeterminate publish" "$block" \
+    'A publish that timed out, failed or came back indeterminate is not that case: never publish again on it'
+  check_match "publishes an existing newer revision, not a new publish turn" "$block" \
+    'when it runs an older one, publish that existing revision to the sandbox rather than sending a new publish turn'
+  check_match "names the revision the sandbox runs as the tested revision" "$block" \
+    'check the revision it runs, and give the user its runtime URL to test there\. That revision is the tested revision\.'
+  check_match "publishes the session's edits before a merge" "$block" \
+    '^5\. Before a merge, go back to step 3 if the session has edits not yet published: a merge closes the branch'
   check_match "updates from main before a merge, then tests again" "$block" \
-    'Behind main: update the branch from main, once the user confirms;.*then test it again'
+    'Behind main: update the branch from main, once the user confirms; it saves a revision on the branch, so go back to step 4'
   check_match "hands unresolved conflicts to ODC Studio" "$block" \
     "give the user the branch's ODC Studio link to resolve them there; open only that link"
-  check_match "merges only in sync and published" "$block" '^6\. In sync and published: '
+  check_match "tests a newer branch revision before a merge" "$block" \
+    'The branch.s latest revision is newer than the tested one: go back to step 4\.'
+  check_match "merges only in sync, with the tested revision the latest" "$block" \
+    '^6\. In sync, with the tested revision the branch.s latest: restate the merge into main, naming the tested revision'
+  check_match "passes the tested revision to the merge" "$block" 'Pass that revision to the merge\.'
+  check_match "goes back to testing when the branch changed" "$block" \
+    'If it answers `branch_changed`, someone published to the branch since the test: go back to step 4\.'
   check_match "caps the merge message like a publish note" "$block" 'at most 500 UTF-16 code units'
   check_match "says the merge deploys nothing" "$block" 'The merge lands on main and deploys nothing\.'
-  check_match "publishes main to Development after the merge, confirmed" "$block" \
-    '^7\. Publish main to Development, once the user confirms'
+  check_match "publishes main's merged revision to Development, confirmed" "$block" \
+    "^7\. Publish main's revision that the merge returned to Development, once the user confirms"
+  check_match "never re-publishes main on an indeterminate failure" "$block" \
+    'A `failed` carrying `indeterminate: true` is not a confirmed failure: never publish again on it'
+  check_match "gives Development's URL only after it runs the merged revision" "$block" \
+    'Once it succeeded, read the app in Development, check it runs that revision, and give its runtime URL\.'
   check_match "discards only once confirmed" "$block" 'discard the branch, once the user confirms'
   check_match "points Edit an existing app and ship it at the branch workflow" "$text" \
     'To keep a change off main until it.s tested, use Work on a branch instead \(see Branches\)\.'
 
-  check_match "lists Branches in Tools at a glance" "$(section_body "$doc" '## Tools at a glance')" \
-    '^- \*\*Branches\*\* .+ See Branches\.$'
-  check_match "says where a publish lands on main and on a branch" "$text" \
-    "On main it lands in the tenant's Development environment; on a branch, on the branch and in its sandbox\."
-  check_match "names the two branch publishes as the only publish-tool exceptions" "$text" \
-    'The two exceptions are on branches: publishing a branch revision to its sandbox, and publishing main after a merge'
-  caveats=$(bullet "$doc" "Promote, roll back, analyse and release main's revisions only.")
-  caveats+=$'\n'$(bullet "$doc" 'An app'"'"'s runtime URL is the `url` of its app info.')
-  check "has the two branch Caveats bullets" "$(grep -c . <<<"$caveats")" 2
-  check "sits both branch Caveats bullets under ### Caveats" \
-    "$(awk '$0 == "### Caveats" { on = 1; next } on && /^#/ { exit } on' "$REPO_ROOT/$doc" | grep -cF -f <(printf '%s\n' "$caveats"))" 2
+  check "carries the Tools at a glance Publish bullet word for word" \
+    "$(grep -F -- '- **Publish** — ' <<<"$glance")" "$publish_bullet"
+  check "carries the Tools at a glance Branches bullet word for word" \
+    "$(grep -F -- '- **Branches** — ' <<<"$glance")" "$branches_bullet"
+  publish_caveat=$(bullet "$doc" 'Publish edited OML inside a mentor turn; there is no publish tool for it.')
+  check "sits the publish Caveats bullet under ### Caveats" "$(grep -cF -- "$publish_caveat" <<<"$caveats")" 1
+  check_match "says a publish in a branch session lands on the branch" "$publish_caveat" \
+    'It lands in the development environment, or, in a session on a branch, on the branch \(see Branches\)\. It also reconciles'
+  check_match "names the existing-revision publishes as branch-only" "$publish_caveat" \
+    'Publishing a revision that already exists is a different call, used only on branches: a branch revision to its sandbox, or main.s revision a merge made to Development \(see Branches\)\.$'
+  for lead in "Promote, roll back, analyse and release main's revisions only." \
+              'An app'"'"'s runtime URL is the `url` of its app info.'; do
+    check "sits the \"$lead\" bullet under ### Caveats" \
+      "$(grep -cF -- "$(bullet "$doc" "$lead")" <<<"$caveats")" 1
+  done
 
   check_match "counts branch writes as destructive" "$(bullet "$doc" 'Confirm before tenant-state mutations.')" \
     'Branch writes are destructive actions too: creating or discarding a branch, updating a branch from main, and merging a branch into main'
@@ -157,12 +224,10 @@ for doc in "${DOCS[@]}"; do
   hash=$(printf '%s' "$block" | git hash-object --stdin)
   [ -n "$first_workflow_hash" ] || first_workflow_hash=$hash
   check "workflow is byte-identical to ${DOCS[0]}" "$hash" "$first_workflow_hash"
-  hash=$(printf '%s' "$mentor" | git hash-object --stdin)
-  [ -n "$first_mentor_hash" ] || first_mentor_hash=$hash
-  check "Mentor branch bullet is byte-identical to ${DOCS[0]}" "$hash" "$first_mentor_hash"
-  hash=$(printf '%s' "$caveats" | git hash-object --stdin)
-  [ -n "$first_caveats_hash" ] || first_caveats_hash=$hash
-  check "branch Caveats bullets are byte-identical to ${DOCS[0]}" "$hash" "$first_caveats_hash"
+  hash=$(branch_lines "$doc" | git hash-object --stdin)
+  [ -n "$first_lines_hash" ] || first_lines_hash=$hash
+  check "every branch line from Tools at a glance to Feedback is byte-identical to ${DOCS[0]}" \
+    "$hash" "$first_lines_hash"
 done
 
 section "bundled Beta skills"
@@ -170,10 +235,49 @@ beta_dirs=(design-to-app/skills)
 for dir in claude/skills cursor/skills kiro/outsystems/skills; do
   for skill in "$REPO_ROOT/$dir"/outsystems-*; do beta_dirs+=("${skill#"$REPO_ROOT/"}"); done
 done
-pattern=$(IFS='|'; printf '(^|[^a-z_])(%s)([^a-z_]|$)' "${TOOLS[*]}")
+pattern=$(name_regex "${TOOLS[@]}")
 for dir in "${beta_dirs[@]}"; do
-  check "$dir names no branch tool (they point at the main skill's table)" \
+  check "$dir names no tool of the Branches table" \
     "$(grep -rlE -- "$pattern" "$REPO_ROOT/$dir" | wc -l | tr -d ' ')" 0
+done
+
+pointers() { # skill -> one line per file and phrase: "<file under the skill>	<phrase>"
+  case "$1" in
+    outsystems-design-to-app)
+      printf '%s\t%s\n' \
+        SKILL.md 'to build on a branch of it, follow the main `outsystems` skill'"'"'s Work on a branch' \
+        SKILL.md '", or, on a branch, to the branch and its sandbox) and wait for explicit confirmation' \
+        SKILL.md 'On a branch, the runtime logs read Development, not the sandbox: check the seeding through the sandbox'"'"'s screens instead' \
+        SKILL.md 'tell the user the seed rows land in Development'"'"'s data, which the sandbox shares' \
+        SKILL.md 'or, on a branch, the seeded rows on the sandbox'"'"'s screens)' \
+        SKILL.md '(from the environment'"'"'s app info, or, on a branch, from the sandbox'"'"'s)' \
+        references/gotchas/iterative-deployments.md '## Refine on a branch when others use the app' ;;
+    outsystems-spec-driven-build)
+      printf '%s\t%s\n' SKILL.md 'Fetch the runtime URL as the main `outsystems` skill describes (the environment'"'"'s app info)' ;;
+    outsystems-app-architecture)
+      printf '%s\t%s\n' SKILL.md 'The folder describes main and the environments. A branch of the app and its sandbox are not part of it' ;;
+    outsystems-tenant-architecture)
+      printf '%s\t%s\n' \
+        SKILL.md 'Drift compares the latest revision of main (`app_list`)' \
+        SKILL.md 'A branch'"'"'s revisions and its sandbox are not deployments and never count here (main `outsystems` skill, Branches)' ;;
+    outsystems-dependency-impact)
+      printf '%s\t%s\n' SKILL.md '**Only main and the environments count.** The analysis reads what the environments run, never a branch or its sandbox' ;;
+    outsystems-custom-code)
+      printf '%s\t%s\n' SKILL.md 'External libraries can'"'"'t be branched (main skill, Branches)' ;;
+  esac
+}
+
+for dir in "${beta_dirs[@]}"; do
+  for skill_dir in "$REPO_ROOT/$dir" "$REPO_ROOT/$dir"/outsystems-*; do
+    [ -f "$skill_dir/SKILL.md" ] || continue
+    skill=$(basename "$skill_dir")
+    while IFS=$'\t' read -r file phrase; do
+      [ -n "$file" ] || continue
+      flat=$(tr '\n' ' ' <"$skill_dir/$file" | tr -s ' ')
+      check "${skill_dir#"$REPO_ROOT/"}/$file points at the main skill's branches: $phrase" \
+        "$(grep -cF -- "$phrase" <<<"$flat")" 1
+    done < <(pointers "$skill")
+  done
 done
 
 finish
