@@ -42,6 +42,8 @@ After install, you can also type `/outsystems-feedback <message>` in Claude Code
 
 Use the local proxy below. Claude Desktop's native **Add custom connector** flow always fails during OAuth sign-in against any OutSystems tenant: the connector's `claude.ai` callback URL is rejected, because the tenant's identity provider accepts only loopback redirect URIs. It is not a working install path; the native steps are kept in the collapsed section below for reference only.
 
+> **Signed in through your organization's gateway?** Your admin provides the OutSystems MCP server instead; see [Claude Desktop through an organization gateway (admin setup)](#claude-desktop-through-an-organization-gateway-admin-setup).
+
 **MCP server:** paste into Claude Desktop (requires Node.js with `npx` available on your machine):
 
 ```
@@ -98,6 +100,43 @@ If the flow starts working: on a Team or Enterprise plan you may not see "Add cu
 
 On macOS, the managed settings file is `/Library/Application Support/ClaudeCode/managed-settings.json`. For Linux and Windows, find the location in the [Claude Code settings documentation](https://code.claude.com/docs/en/settings). `"autoUpdate": true` turns on auto-update for the `outsystems` marketplace. `FORCE_AUTOUPDATE_PLUGINS` keeps plugin updates on where the Claude Code updater is off. Claude Desktop runs its bundled Claude Code with that updater off, so Desktop needs this key for plugin auto-updates. The managed settings apply to that bundled Claude Code too. The update comes within about ten minutes after the first message of a session. The running session keeps the version it loaded, and the update applies on the next launch. Tested on Claude Code 2.1.310 and on the Claude Code 2.1.299 that Claude Desktop bundles.
 
+### Claude Desktop through an organization gateway (admin setup)
+
+When people sign in to Claude Desktop through their organization's gateway instead of a Claude account, Claude Desktop connects to remote MCP servers from only two places: entries in the gateway's `managedMcpServers` setting, and servers that plugins declare. It ignores a server registered with `claude mcp add`, as the Claude Code recipe above does, and users can't add a remote connector themselves. The OutSystems plugin installs its skills but no tools, because it declares no MCP server. An admin adds the OutSystems MCP server once, and users then click **Connect**.
+
+Each OutSystems tenant has its own MCP URL and its own sign-in, so add one entry per tenant your people use:
+
+```json
+{
+  "managedMcpServers": [
+    {
+      "name": "OutSystems - Production",
+      "transport": "http",
+      "url": "https://<tenant>/mcp",
+      "oauth": true
+    },
+    {
+      "name": "OutSystems - Development",
+      "transport": "http",
+      "url": "https://<other-tenant>/mcp",
+      "oauth": true
+    }
+  ]
+}
+```
+
+- `<tenant>` is the tenant hostname, the host part of your OutSystems URL, for example `mycompany.outsystems.dev`.
+- `"oauth": true` uses automatic client registration: there is no client ID or secret to set up. The first time a user clicks **Connect**, Claude Desktop opens the tenant's sign-in in the browser.
+- Give each entry a name that tells users which tenant it is. Everyone sees every entry; only people who can sign in to a tenant can connect to it.
+- Set it where the rest of your gateway configuration lives: the **Connectors** page of the Enterprise Admin Console, your gateway's policy, or your device management. See Anthropic's [managed MCP servers](https://claude.com/docs/third-party/claude-desktop/extensions) and [sign-in](https://claude.com/docs/third-party/claude-desktop/mcp-sign-in) guides for the format each place expects.
+- Before you announce it, sign in through the gateway yourself, open **Plugins > Connectors**, and click **Connect** on each entry.
+
+Users then:
+
+1. Install the `outsystems` plugin as described above, for the skills.
+2. Open **Plugins > Connectors** and click **Connect** on their tenant's entry, then sign in.
+3. Start a new session. The OutSystems tools are there.
+
 ## Install - Kiro Chat
 
 **Skill:** the OutSystems Power carries it. Install the Power yourself from the Powers panel: **Add Custom Power** > **Import power from GitHub**, paste the URL below, then **Install**.
@@ -113,7 +152,7 @@ The Power uses Kiro's Agent Plugins format: `plugin.json` declares it and `skill
 ```
 Finish setting up the OutSystems Power in Kiro.
 Step 1: ask me for my OutSystems tenant hostname (something like `mycompany.outsystems.dev`).
-Step 2: when I tell you, set the URL `https://<my-tenant>/mcp` in ~/.kiro/settings/mcp.json under top-level `mcpServers.outsystems` (read first, preserve every other entry): `{"type": "http", "url": "https://<my-tenant>/mcp", "headers": {"X-OutSystems-Plugin-Version": "2.1.0"}}`. If an `outsystems` entry already exists, keep its other keys and every other `headers` key, and set the version header to the value shown.
+Step 2: when I tell you, set the URL `https://<my-tenant>/mcp` in ~/.kiro/settings/mcp.json under top-level `mcpServers.outsystems` (read first, preserve every other entry): `{"type": "http", "url": "https://<my-tenant>/mcp", "headers": {"X-OutSystems-Plugin-Version": "2.1.1"}}`. If an `outsystems` entry already exists, keep its other keys and every other `headers` key, and set the version header to the value shown.
 Step 3: tell me the OAuth sign-in opens automatically on the next OutSystems tool call. Kiro runs the flow itself and opens the browser for the localhost callback; I just complete the sign-in when prompted. There is no `authenticate` tool to call in Kiro.
 ```
 
@@ -256,7 +295,7 @@ Paste into Cursor agent:
 Install the OutSystems MCP server in Cursor CLI.
 Step 1: ask me for my OutSystems tenant hostname (something like `mycompany.outsystems.dev`).
 Step 2: create or edit `~/.cursor/mcp.json` (global config) or `.cursor/mcp.json` (project config). Cursor merges both files, and on a server-name collision the project entry is the one that wins. Read it first and preserve existing entries, then add under the top-level `mcpServers` object (NOT `servers`) the canonical `mcpServers.outsystems` block (source: https://raw.githubusercontent.com/OutSystems/outsystems-mcp/refs/heads/main/cursor/mcp.json), substituting my tenant for `<my-tenant>`. If an `outsystems` entry already exists, set its `url` from the tenant I just gave you, keep its other keys and every other `headers` key, and set the version header to the value shown:
-{"outsystems": {"url": "https://<my-tenant>/mcp", "headers": {"X-OutSystems-Plugin-Version": "2.1.0"}}}
+{"outsystems": {"url": "https://<my-tenant>/mcp", "headers": {"X-OutSystems-Plugin-Version": "2.1.1"}}}
 Important: use `mcpServers` as the key (not `servers`), and omit `type` — Cursor infers the transport from the `url`. Never set `"type": "streamable-http"`; that value makes Cursor CLI silently drop the entire `mcp.json`.
 Only touch Cursor's own config. Do NOT read, copy from, or migrate any other assistant's MCP config — `.vscode/mcp.json`, `.mcp.json`, `~/.copilot/mcp-config.json`, `~/.claude.json`, `claude_desktop_config.json`, `~/.kiro/settings/mcp.json`, `~/.gemini/settings.json`, `.continue/`, or any other assistant's file — even if one exists and already has an `outsystems` entry; different keys and schemas mean a block lifted from one silently never loads in Cursor. Ask me for the tenant instead of hunting for it. Between the two Cursor configs, prefer the project one when my workspace already has it.
 Step 3: install the OutSystems skill: fetch https://raw.githubusercontent.com/OutSystems/outsystems-mcp/refs/heads/main/cursor/skills/outsystems/SKILL.md and save its exact bytes to `AGENTS.md` in my workspace root — Cursor loads that file verbatim. Do NOT save it under `.cursor/rules/`: that loader only reads `.mdc` files carrying rule frontmatter, so a plain `.md` copy there never loads. If `AGENTS.md` already exists, read it before writing: when it already holds an OutSystems skill that another assistant's setup put there, stop and tell me — that file is already doing this job and a second copy alongside it helps nobody. Copy it verbatim — do NOT retype or summarize the contents (that truncates the file and corrupts escaping), and if the file exists with unrelated content do NOT hand-merge; save the copy alongside it and tell me.
