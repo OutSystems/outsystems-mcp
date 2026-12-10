@@ -165,7 +165,9 @@ someone else made. A run with nobody to ask stops at the first creation and says
 ## Steps — run in this order, keep these node ids
 
 1. **`agent`** — build the app from the specs (+ design pack when Figma is in scope) via
-   the Mentor flow. `Task` the real roles: `designer` → design-selection pause for the
+   the Mentor flow. A supplied design (Figma or files) is built as given: no options and
+   no design-selection pause; `design_qa` still scores it. With no design, `Task` the
+   real roles: `designer` → design-selection pause for the
    user (no QA before the pick) → **mandatory pre-build design gate** on the **picked**
    option (`reviewer` for spec/screen coverage and UX principles, *and* `tester` for
    visual QA, looping fixes back to `designer`; code mockups go to them over
@@ -200,8 +202,10 @@ someone else made. A run with nobody to ask stops at the first creation and says
    `app/prompts/reporter.md`). When the input has a `requirements.json`, run the
    handover-docs skill's `check_report_ids.py <requirements.json> <that report> --figure`
    with the same `--business-spec` / `--spec` arguments the reporter guide gives it, until
-   it prints `OK`; its `REQS IMPLEMENTED X of N (P%)` line is the report's
-   "REQs implemented" card. Without a `requirements.json` there is no figure, and the gate
+   it prints `OK`; its `REQS IMPLEMENTED AND TESTED X of N (P%)` line is the report's
+   "REQs implemented and tested" card: the spec ids whose appendix-Z row answers
+   Implemented Yes AND Tested Yes, over every expected spec id (NOT OBSERVABLE, FAIL,
+   PARTIAL, NOT TESTED and unbuilt rows stay in it as not passing). Without a `requirements.json` there is no figure, and the gate
    keeps your `pass_rate_pct`. Render it and surface it the way the substitution table
    says for `render_pdf` and `show_file`. Write one on every validator pass, including each
    loop.
@@ -229,7 +233,7 @@ someone else made. A run with nobody to ask stops at the first creation and says
    `<AppName>-r<revision>-report.md` is the **last intermediate report, made final**:
    copy it, drop the intermediate title suffix and lead line, keep its ids and statuses,
    and add the victory lap's findings and the evidence links. Its
-   `check_report_ids.py --figure` line may not show fewer requirements implemented than
+   `check_report_ids.py --figure` line may not show fewer requirements implemented and tested than
    the intermediate report's: a status the victory lap overturns goes back through the
    `validator` gate (a loop, then a new intermediate report), never quietly into the final
    report. It keeps the shared 0–9 + A skeleton and the document
@@ -291,7 +295,7 @@ tenant that does not serve it yet does not list it, and the call is skipped.
 | `app_key` | The app the run was asked to build: the one on the checklist's `app:` line. A run that built several apps still names that one, and the others are found through their links. When no single app was asked for, it is the first built app in `app_landscape`. |
 | `conversation_id` | That app's latest Mentor conversation: the last `mentor_conversations` entry that carries its `app_key`. |
 | `started_at` | The `started_at` noted in Preflight, unchanged: UTC, written like `2026-01-31T08:21:12Z`. |
-| `requirements_total`, `requirements_implemented` | `N` and `X` from the **final** report's `REQS IMPLEMENTED X of N (P%)` line. `X` counts requirements implemented in full; a partly implemented one does not count. No `requirements.json`, so no such line: leave both out. |
+| `requirements_total`, `requirements_implemented` | `N` and `X` from the **final** report's `REQS IMPLEMENTED AND TESTED X of N (P%)` line. `X` counts requirements implemented in full and tested PASS; a partly implemented one, or one that was not observed passing, does not count. No `requirements.json`, so no such line: leave both out. |
 | `mentor_calls_total` | The count the add-up command (below) prints for the logs on the checklist's `mentor_log` line. |
 | `mentor_execution_time_in_secs` | The seconds that same command prints. |
 
@@ -397,14 +401,15 @@ Two gates, **separate counters**, both re-running the same step. Full text:
 
 | Gate | After | Passes at | Re-runs | Max re-runs |
 |---|---|---|---|---|
-| Functional | `validator` | **≥95%** of the validator's combined checklist PASS **and** ≥95% "REQs implemented" in the intermediate report | `agent` | **5** |
+| Functional | `validator` | **≥95%** of the validator's combined checklist PASS **and** ≥95% "REQs implemented and tested" in the intermediate report | `agent` | **5** |
 | Design fidelity | `design_qa` | **≥95%** of built screens PASS `outsystems-ui-exactness` claim scoring | `agent` | **5** |
 
 - **The functional gate's pass rate is the LOWER of** your `pass_rate_pct` and the
-  intermediate report's `REQS IMPLEMENTED` percentage (when the input has a
+  intermediate report's `REQS IMPLEMENTED AND TESTED` percentage (when the input has a
   `requirements.json`). So a report reading 5% can never follow a passed gate.
-- Score by the file's verdict accounting — `PASS` only in the numerator, a `PARTIAL` is
-  **never** rounded up, `NOT OBSERVABLE` leaves the denominator.
+- Score by the file's verdict accounting — `PASS` only in the numerator, every expected
+  item in the denominator: a `PARTIAL` is **never** rounded up, and `NOT OBSERVABLE`
+  stays in as not passing, with its reason in the report.
 - **Below the threshold with loops remaining you MUST loop back.** "Close enough",
   "effort already spent" and "diminishing returns" are workflow violations.
 - **Before each loopback:** (a) write `progress-report-rev-<reruns_used+1>.md` with the

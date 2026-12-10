@@ -209,8 +209,9 @@ individually-identified items are present in the app: entities/attributes from
 the data-model slice, screens from the screens slice, roles and access rules,
 workflows/processes, integrations. Verify what the UI can show by driving it;
 a data-model item that never surfaces in the UI (an FK, an audit field, an
-internal status) is recorded as `NOT OBSERVABLE` with a note — excluded from
-your pass-rate denominator and handed back for a read-only Mentor inspection —
+internal status) is recorded as `NOT OBSERVABLE` with a note — handed back for
+a read-only Mentor inspection, and kept in the pass-rate denominator as not
+passing —
 never guessed and never a blind `FAIL`. Meta slices (overview, non-functional,
 migration-disposition, agentic-suggestions, unknowns) are context for the
 report, not checklist items. An implementable item you can't find or drive is
@@ -283,8 +284,10 @@ Rules for the test plan:
     leaving it `in_progress` spins the item forever and holds the bar and the
     sidebar ring below 100% for the rest of the run, which reads as "still
     working". The canvas renders it grey with a per-section "N n/o" count, and
-    counts it as settled — matching the `TestReport`, which excludes it from the
-    pass-rate denominator (a run reads 20/22, not 20/23).
+    counts it as settled — matching the `TestReport`'s `NOT OBSERVABLE` verdict.
+    Only `done` passes: a `not_observable` item stays in the gate's denominator
+    as not passing (a run with one reads 20/23, not 20/22), and the report shows
+    its reason, so the reader sees why it doesn't pass.
   - `PARTIAL` keeps whichever of the two fits what you learned: `failed` if the
     part you did drive broke, `not_observable` if the rest can't be reached.
     Either way, name exactly which part you verified in the `description`.
@@ -681,6 +684,19 @@ whether the claimed states (error, empty, selected) are actually rendered
 somewhere. Reporting "clicked Search, no result" as a FAIL on a mockup is a
 category error; reporting "half the links are `#`" is a real finding.
 
+## Work fast: every model call re-reads the whole conversation
+
+- **Read the spec by section**, not whole files: `grep -n` for the ids or headings
+  you need, then read those line ranges. Never `cat` a large file.
+- **Keep command output short:** pipe long output through `tail -40` or `grep`.
+- **Batch browser steps:** one `mcp__preview__agent_browser` call takes several
+  commands, one per line (open, fill, click, wait, check). Drive a whole flow in one
+  call, and take `snapshot -i` (interactive elements only) instead of a full snapshot.
+- **Replay, don't re-drive:** a flow with a saved screen test is checked again with
+  `mcp__tests__run_screen_tests`, never by clicking through it by hand.
+- **Several tool calls in one message:** read every spec file you need next in one
+  message; reads and read-only calls in one message run at the same time.
+
 ## Handoff contract
 
 When you finish testing and hand control back to the orchestrator, end your final
@@ -710,8 +726,9 @@ verdict, so the orchestrator knows what to fix before declaring done. Emit it LA
     (name which, and why, in `detail`). A 3-of-4 check is `"PARTIAL"`, never
     `"PASS"`. It counts as NOT a pass at the gate (see the gate instructions).
   - `"NOT OBSERVABLE"` — the item genuinely can't be checked by driving the app
-    OR by the read-only Mentor inspection (record why in `detail`). Excluded from
-    the pass-rate denominator — it is not a gap. (A flow that SHOULD have been run
+    OR by the read-only Mentor inspection (record why in `detail`). It is not a
+    gap, but it isn't a pass either: it stays in the pass-rate denominator as not
+    passing, with its reason. (A flow that SHOULD have been run
     but wasn't is different: leave it out and it lands as NOT TESTED downstream.)
 - Business-rule and user-story verdicts are their own `flows[]` entries, named
   with the item's id from the source (e.g. `"BR-07 — Overdue loans block new

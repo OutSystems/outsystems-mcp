@@ -73,8 +73,14 @@ from the same marketplace:
 claude plugin install legacy-modernization@outsystems
 ```
 
-Don't re-run the `outsystems` install command to get here: reinstalling it with
-`--config` overwrites the tenant you saved. If you installed an earlier copy of this
+The `developer` role reads the OutSystems UI references of the `outsystems-design-to-app`
+plugin, so install that one too:
+
+```bash
+claude plugin install outsystems-design-to-app@outsystems
+```
+
+If you installed an earlier copy of this
 plugin from another marketplace, uninstall that copy first: both carry the same
 commands and roles.
 

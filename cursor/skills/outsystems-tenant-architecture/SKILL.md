@@ -41,7 +41,7 @@ system fonts.
 - The OutSystems MCP server is connected and signed in. This skill reads
   the tools named below; tool names here are the server's own, and your
   harness may show them with a prefix (in Claude Code,
-  `mcp__plugin_outsystems_outsystems__app_list` for `app_list`).
+  `mcp__outsystems__app_list` for `app_list`).
 - Your own file tools: Write saves each page file and the manifest, Read
   opens the one small file you ever read back (`manifest.json`), and Glob
   shows what a folder holds. No shell command and no script is involved.
