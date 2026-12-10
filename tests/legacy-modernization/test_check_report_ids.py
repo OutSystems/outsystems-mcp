@@ -314,6 +314,66 @@ class CheckReportIdsTest(unittest.TestCase):
         problems = self.run_check(report, business_specs=[overview, domain])
         self.assertTrue(any("PMODEL-ORD100-0001" in p and "re-pin" in p for p in problems), problems)
 
+    def test_a_pin_outside_a_split_collection_whose_domain_has_its_own_requirements_json_keeps_the_root(self) -> None:
+        # A domain may carry a requirements.json of its own. The collection is still the root above domains/, so an
+        # older overview with no section 5 counts as a split one, as it does against the root's requirements.json.
+        extraction = self.dir / "extraction"
+        domain_dir = extraction / "domains" / "001-orders"
+        domain_dir.mkdir(parents=True)
+        rows = json.loads(self.requirements.read_text(encoding="utf-8"))["requirements"]
+        (extraction / "requirements.json").write_text(json.dumps({"requirements": rows}), encoding="utf-8")
+        (domain_dir / "requirements.json").write_text(json.dumps({"requirements": rows}), encoding="utf-8")
+        overview = extraction / "Northwind-Business-Spec.md"
+        overview.write_text("# Northwind\n\n## 10. Glossary\n\n| ID | Term |\n|---|---|\n| GLOSS-001 | Order |\n",
+                            encoding="utf-8")
+        domain = domain_dir / "Northwind-Orders-Business-Spec.md"
+        domain.write_text(BUSINESS_SPEC, encoding="utf-8")
+        workspace = self.dir / "workspace"
+        workspace.mkdir()
+        pin = workspace / "pinned_requirements.json"
+        pin.write_text(json.dumps({"requirements": rows + [
+            {"id": "PMODEL-ORD100-0001", "tier": "business_spec_rule", "text": "If Order.Total > Customer.Limit"}]}),
+            encoding="utf-8")
+        report = with_rule(GOOD, "PMODEL-ORD100-0001")
+        self.requirements = extraction / "requirements.json"
+        self.assertEqual(self.run_check(report, business_specs=[overview, domain]), [])
+        self.requirements = pin
+        self.assertEqual(check_report_ids.collection_home(domain, pin), extraction.resolve())
+        self.assertEqual(self.run_check(report, business_specs=[overview, domain]), [])
+
+    def test_a_rule_two_split_specs_word_differently_is_compared_with_the_row_it_was_pinned_from(self) -> None:
+        # The overview's Requirements to confirm row and the domain spec's row word one rule differently. The writer
+        # pins the first row and names its spec in `source`: a fresh pin passes, and re-pinning stays possible.
+        extraction = self.dir / "extraction"
+        (extraction / "domains" / "001-orders").mkdir(parents=True)
+        rows = json.loads(self.requirements.read_text(encoding="utf-8"))["requirements"]
+        (extraction / "requirements.json").write_text(json.dumps({"requirements": rows}), encoding="utf-8")
+        overview = extraction / "Northwind-Business-Spec.md"
+        overview_text = ("# Northwind\n\n## 9. Open questions\n\n### Requirements to confirm\n\n"
+                         "| ID | Domains | Requirement |\n|---|---|---|\n"
+                         "| PMODEL-ORD100-0001 | orders | Credit hold above the limit |\n")
+        overview.write_text(overview_text, encoding="utf-8")
+        domain = extraction / "domains" / "001-orders" / "Northwind-Orders-Business-Spec.md"
+        domain.write_text(BUSINESS_SPEC, encoding="utf-8")
+        workspace = self.dir / "workspace"
+        workspace.mkdir()
+        pin = workspace / "pinned_requirements.json"
+        pin.write_text(json.dumps({"requirements": rows + [
+            {"id": "PMODEL-ORD100-0001", "tier": "business_spec_rule", "text": "Credit hold above the limit",
+             "source": overview.name}]}), encoding="utf-8")
+        self.requirements = pin
+        report = with_rule(GOOD, "PMODEL-ORD100-0001")
+        self.assertEqual(self.run_check(report, business_specs=[overview, domain]), [])
+        # The domain spec's wording was never the pinned one, so rewording it there changes nothing.
+        domain.write_text(BUSINESS_SPEC.replace("If Order.Total > Customer.Limit", "Require manager approval"),
+                          encoding="utf-8")
+        self.assertEqual(self.run_check(report, business_specs=[overview, domain]), [])
+        # Reworded in the spec it was pinned from, it is stale.
+        overview.write_text(overview_text.replace("Credit hold above the limit", "Credit hold above twice the limit"),
+                            encoding="utf-8")
+        problems = self.run_check(report, business_specs=[overview, domain])
+        self.assertTrue(any("PMODEL-ORD100-0001" in p and "re-pin" in p for p in problems), problems)
+
     def test_a_business_spec_rule_moved_into_requirements_json_unchanged_passes(self) -> None:
         rows = json.loads(self.requirements.read_text(encoding="utf-8"))["requirements"]
         moved = rows + [{"id": "PMODEL-ORD100-0001", "tier": "functional", "text": "If Order.Total > Customer.Limit"}]

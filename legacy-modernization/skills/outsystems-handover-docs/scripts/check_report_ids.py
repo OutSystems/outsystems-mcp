@@ -491,14 +491,15 @@ def collection_home(business_spec: Path, requirements: Path) -> Path:
 
     The extraction's `requirements.json` sits in it, so that file's folder. A pin
     (`pinned_requirements.json`, any other name) may be stored apart, in the workspace: then the collection is
-    the Business Spec's own, the folder holding the extractor's `requirements.json` beside it or above its
-    `domains/`, and a spec in no collection is still refused.
+    the Business Spec's own, the folder holding the extractor's `requirements.json` above its `domains/` or beside
+    it, and a spec in no collection is still refused. The root above `domains/` comes first: a domain spec may have
+    a `requirements.json` of its own beside it, and its collection is still the root's.
     """
     home = requirements.resolve().parent
     if requirements.name == "requirements.json":
         return home
     where = business_spec.resolve().parent
-    for candidate in (where, where.parent.parent if where.parent.name == "domains" else None):
+    for candidate in (where.parent.parent if where.parent.name == "domains" else None, where):
         if candidate is not None and (candidate / "requirements.json").is_file():
             return candidate
     return home
@@ -592,7 +593,11 @@ def compare_pin(business_spec: Path, requirements: Path,
     numbers (tier `business_spec_rule`) with that row's text, or, once the extraction has moved the rule out of the
     Business Spec into its `requirements.json`, with that file's text. A rule counts as moved out only when neither
     `business_spec` nor any of `others` (the run's other Business Specs: a split app's overview and domain specs)
-    numbers it; one another spec numbers is compared when that spec is. A Business Spec row words a requirement differently
+    numbers it; one another spec numbers is compared when that spec is. Two specs of the run may word one rule
+    differently (an overview's Requirements to confirm row and its domain spec's row): the writer pins the first row
+    and names its spec in the entry's `source`, so the rule is compared with that spec's row alone, and only while
+    that spec is checked. An entry whose `source` names no spec of the run that numbers it is compared with
+    `business_spec`'s row. A Business Spec row words a requirement differently
     from `requirements.json` ("Users must be able to add ..." against "Users can add ..."), so an id pinned from the
     requirements file whose extraction has no `requirements.json` to read is not compared, and is listed as such.
     """
@@ -605,17 +610,24 @@ def compare_pin(business_spec: Path, requirements: Path,
             for rid, text in requirement_texts(candidate).items():
                 from_file.setdefault(rid, text)
     rows = business_spec_row_texts(business_spec, requirements)
-    elsewhere = set()  # type: Set[str]
+    run = {business_spec.resolve(): rows}  # type: Dict[Path, Dict[str, str]]
     for other in others:
-        if other.resolve() != business_spec.resolve():
-            elsewhere.update(business_spec_row_texts(other, requirements))
+        if other.resolve() not in run:
+            run[other.resolve()] = business_spec_row_texts(other, requirements)
+    elsewhere = {rid for path, texts in run.items() if path != business_spec.resolve() for rid in texts}
     stale, uncompared = [], []  # type: List[str], List[str]
     for entry in requirement_entries(requirements):
         rid, text = entry["id"], entry.get("text")
         if not isinstance(text, str):
             continue
         if entry.get("tier") == BUSINESS_SPEC_TIER and (rid in rows or rid in elsewhere):
-            if rid in rows and text_hash(rows[rid]) != text_hash(text):
+            # The row the writer pinned: the one in the spec its `source` names, when the run has it.
+            origin = [path for path, texts in run.items() if path.name == entry.get("source") and rid in texts]
+            if origin:
+                if business_spec.resolve() in origin and all(
+                        text_hash(run[path][rid]) != text_hash(text) for path in origin):
+                    stale.append(rid)
+            elif rid in rows and text_hash(rows[rid]) != text_hash(text):
                 stale.append(rid)
         elif rid in from_file:
             if text_hash(from_file[rid]) != text_hash(text):
