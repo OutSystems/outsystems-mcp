@@ -13,7 +13,9 @@
 # renamed or moves to another server is one edit, made identically in the
 # five docs: each tool name appears once per doc, in its table row, and
 # never in the bundled Beta skills, which point at the main skill's
-# Branches section instead; each Beta copy carries those pointers.
+# Branches section instead; each Beta copy, and each legacy-modernization
+# playbook, carries those pointers. The table also maps two shared tools,
+# publish_status and env_app, which other sections may name.
 
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -27,8 +29,8 @@ DOCS=(
 
 TOOLS=(
   branch_list branch_info branch_revisions branch_status branch_create
-  sandbox_publish publish_status sandbox_app mentor_update_branch_from_main
-  branch_merge branch_discard publish_revision env_app
+  sandbox_publish sandbox_app mentor_update_branch_from_main
+  branch_merge branch_discard publish_revision
 )
 
 name_regex() { # tool names -> an ERE that finds them, host-prefixed forms included
@@ -55,6 +57,10 @@ workflow_before() { # doc -> the workflow heading right above "Work on a branch"
 
 branch_lines() { # doc -> every line from Tools at a glance to Feedback that mentions a branch
   awk '/^## Tools at a glance$/ { on = 1 } /^## Feedback$/ { on = 0 } on' "$REPO_ROOT/$1" | grep -i branch
+}
+
+sub_bullets() { # body, bold lead -> the lines of the bullet that starts with it
+  awk -v l="- **$2" 'index($0, l) == 1 { on = 1; next } on && /^- / { exit } on' <<<"$1"
 }
 
 bullet() { # doc, bold lead -> the bullet that starts with it
@@ -93,6 +99,8 @@ for doc in "${DOCS[@]}"; do
   done
   check "never names publish_start, which the remote server withholds" \
     "$(grep -cE "$(name_regex publish_start)" <<<"$text")" 0
+  check_match "maps following a publication to publish_status" "$table" \
+    '^\| Follow a publication \| `publish_status` \|$'
   check_match "publishes main's merged revision with publish_revision" "$table" \
     "^\| Publish main's revision a merge made to Development \| \`publish_revision\` \|$"
   check_match "maps editing on a branch to the Mentor session tools" "$table" \
@@ -100,6 +108,8 @@ for doc in "${DOCS[@]}"; do
   check "keeps the table to its header, its rule and 14 rows" "$(wc -l <<<"$table" | tr -d ' ')" 16
   check_match "defers to tools/list over the table" "$body" \
     'when a tool here is missing from it, this server or tenant doesn.t offer that step'
+  check_match "works on main, if the user agrees, when no branch tool is listed" "$body" \
+    'When the branch tools aren.t in `tools/list` at all, branches aren.t available to this user: tell them, and work on main if they agree\.$'
 
   check_match "retries only the two transient codes, with backoff" "$body" \
     '`branch_unavailable` and `sandbox_unavailable` are transient: retry later, with backoff, and after a write read the branch back first \(its sync state, or the branch list by name\), since the write may have applied\. Don.t retry any other unchanged:$'
@@ -133,9 +143,24 @@ for doc in "${DOCS[@]}"; do
     '`app_not_deployed_in_sandbox`: the sandbox runs no revision of the app yet; follow its publication to terminal first, or, when none was started, publish the branch.s latest revision to it \(Work on a branch, step 4\)\.$'
   check_match "development_environment_unresolved: tells the user" "$(code_line "$body" development_environment_unresolved)" \
     '`development_environment_unresolved`: the tenant has no Development environment for the app.s portfolio, or more than one; tell the user\.$'
-  check_match "never restarts a publish that failed to start" "$body" \
-    '^  - A publish to the sandbox or to Development that fails to start carries no code: never start it again blindly, since a second publish while the first builds can wedge the app; check the publication status first\.$'
-  check "lists 14 error lines under the errors bullet" "$(grep -cE '^  - `' <<<"$body")" 14
+  check_match "never restarts a publish that failed to start, and has no key to poll" "$body" \
+    '^  - A publish to the sandbox or to Development that fails to start carries no code and no publication key, so there is no status to poll: never start it again blindly, since a second publish while the first builds can wedge the app\. Tell the user what its message says, and read the app in the sandbox or in Development before you offer to start it again\.$'
+  check "lists 14 code lines under the errors bullet" \
+    "$(sub_bullets "$body" 'Branch errors carry a `data.code`.' | grep -cE '^  - `')" 14
+  mentor_codes=$(sub_bullets "$body" "Mentor's branch refusals carry an \`errorCode\` in the result's structured content")
+  check "lists 6 Mentor codes under their bullet" "$(grep -cE '^  - `OS-IDE-' <<<"$mentor_codes")" 6
+  check_match "OS-IDE-ALM-40917: acts as for the unusable-branch codes" "$mentor_codes" \
+    '^  - `OS-IDE-ALM-40917`: the branch can.t be used; its message says why: not found, merged, cancelled, or not a developer-isolation branch\. Act as for `branch_not_found`, `branch_closed` or `branch_not_dev_isolation`\.$'
+  check_match "OS-IDE-CONVERSATIONAL-40309: tells the user, as for feature_not_enabled" "$mentor_codes" \
+    '^  - `OS-IDE-CONVERSATIONAL-40309`: as for `feature_not_enabled`\.$'
+  check_match "OS-IDE-CONVERSATIONAL-40056: as for asset_not_branchable" "$mentor_codes" \
+    '^  - `OS-IDE-CONVERSATIONAL-40056`: as for `asset_not_branchable`\.$'
+  check_match "OS-IDE-CONVERSATIONAL-40057: works on the branch's latest" "$mentor_codes" \
+    '^  - `OS-IDE-CONVERSATIONAL-40057`: the revision asked for isn.t the branch.s latest; leave the revision out to work on the latest\.$'
+  check_match "OS-IDE-CONVERSATIONAL-40915: opens a new session" "$mentor_codes" \
+    '^  - `OS-IDE-CONVERSATIONAL-40915`: the session already holds the app on main or on another branch; open a new session for this branch\.$'
+  check_match "OS-IDE-CONVERSATIONAL-40916: says nothing reached main" "$mentor_codes" \
+    '^  - `OS-IDE-CONVERSATIONAL-40916`: a branch session can.t write to main; nothing reached main, and the changes stay on the branch until it is merged\.$'
 
   check_match "branches web and mobile apps only" "$body" \
     'Libraries and AI agent apps can.t be branched \(`asset_not_branchable`\)'
@@ -159,23 +184,39 @@ for doc in "${DOCS[@]}"; do
   check_match "confirms a branch before creating it" "$block" \
     'To create one, restate its name and the main revision it starts from'
   check_match "keeps the name rule" "$block" \
-    'letters, digits, `_` and `-`, at most 64, and can.t start with `hotfix-r`'
+    'A name is 1 to 64 ASCII letters, digits, `_` and `-`, and can.t start with `hotfix-r` in any letter case\.'
   check_match "edits with the branch key in each asset reference" "$block" \
     'Edit in a Mentor session with the branch key in each asset reference'
-  check_match "publishes to the sandbox only after a publish that succeeded without one" "$block" \
-    'Only when the publish succeeded and saved a revision but the run reports no publication to the branch.s sandbox, publish that revision to the sandbox\.'
-  check_match "never publishes again on a timed-out, failed or indeterminate publish" "$block" \
-    'A publish that timed out, failed or came back indeterminate is not that case: never publish again on it'
+  check_match "opens a new session rather than switching one to the branch" "$block" \
+    'A session that already holds the app on main or on another branch can.t switch: open a new one\.'
+  check_match "says a publish turn on a branch also publishes to the sandbox" "$block" \
+    'a publish turn in that session saves a revision on the branch and publishes it to the branch.s sandbox\.'
+  check_match "publishes a saved revision the sandbox isn't running to the sandbox" "$block" \
+    'When the run saved a revision but reports that the sandbox isn.t running it \(a failure saying "The revision was saved on the branch, but the branch.s sandbox isn.t running it"\), or reports no sandbox publication at all, publish that saved revision to the sandbox: that isn.t a second publish of the turn\.'
+  check_match "never publishes again on a timed-out or indeterminate publish" "$block" \
+    'A publish that timed out, or failed with `indeterminate: true`, is not that case: never publish again on it'
+  check_match "fixes a confirmed failure and publishes in a new turn" "$block" \
+    'After a confirmed failure, fix what it names and publish in a new turn\.'
+  check "points both existing-revision publishes at the failed-start line" \
+    "$(grep -cF '(if it fails to start, see the last line of Branch errors)' <<<"$block")" 2
   check_match "publishes an existing newer revision, not a new publish turn" "$block" \
     'when it runs an older one, publish that existing revision to the sandbox rather than sending a new publish turn'
   check_match "names the revision the sandbox runs as the tested revision" "$block" \
     'check the revision it runs, and give the user its runtime URL to test there\. That revision is the tested revision\.'
   check_match "publishes the session's edits before a merge" "$block" \
     '^5\. Before a merge, go back to step 3 if the session has edits not yet published: a merge closes the branch'
-  check_match "updates from main before a merge, then tests again" "$block" \
-    'Behind main: update the branch from main, once the user confirms; it saves a revision on the branch, so go back to step 4'
-  check_match "hands an update it can't make or finish to ODC Studio" "$block" \
-    "When the catalog can't update a branch, or the update leaves conflicts it can't resolve: stop and hand the branch to the user in ODC Studio, with the arguments that open it from its sync state; never build them yourself\\. Once they updated it, go back to step 4\\."
+  check_match "updates from main before a merge, which publishes to the sandbox" "$block" \
+    'Behind main: update the branch from main, once the user confirms\. The update saves a revision on the branch and publishes it to the sandbox itself; act on its `status`:$'
+  check_match "acts on an Updated result by its sandbox status" "$block" \
+    '^   - `Updated`: by its `sandbox.status`\. `Deployed`: test at its `runtimeUrl`\. `DeployedWithoutUrl`: read the app in the sandbox for the URL, then test\. `StillRunning`: don.t publish; read the app in the sandbox again later\. `Failed` or `Unavailable`: publish that revision to the sandbox as in step 4\. `NotAllowed`: tell the user they may not deploy to the sandbox.s environment\. What the update merged is untested until then\.$'
+  check_match "carries on when the branch is up to date" "$block" \
+    '^   - `UpToDate`: main has nothing the branch lacks; carry on\.$'
+  check_match "reloads and updates again when the branch moved on" "$block" \
+    '^   - `NotStarted`: do what its message says\. When the branch moved on since the session loaded it, reload the asset \(see Reload only on request\), then update again\.$'
+  check_match "hands a conflict to ODC Studio, through the hand-off link first" "$block" \
+    "^   - \`Conflict\`, or the catalog can't update a branch: stop and hand the branch to the user in ODC Studio\\. Open the result's \`handOff.studioDeepLink\` when it has one \\(where this host can't open a link, give it to the user\\); otherwise give them the arguments that open the branch, from its sync state\\. Never build either yourself\\. Once they updated it, go back to step 4\\.$"
+  check_match "tells the user when the update failed" "$block" \
+    '^   - `Failed`: nothing was saved; tell the user what its message says\.$'
   check_match "reads the ODC Studio arguments from the sync state" "$table" \
     "^\\| Read a branch's sync with main, and the ODC Studio arguments that open it \\| \`branch_status\` \\|$"
   # The toolkit's HTTP instructions (rd-ai-ase-toolkit 66601429, M09) verify a
@@ -242,6 +283,12 @@ for doc in "${DOCS[@]}"; do
     "$(section_body "$doc" '## Mentor session round-trip' | grep -cF -- "$mentor")" 1
   check_match "tells falling behind main apart from a publish conflict" "$mentor" \
     'Falling behind main is not that conflict: update the branch from main'
+  check_match "holds each app on main or on one branch per session" "$mentor" \
+    'A session holds each app on main or on one branch for its whole life: to switch \(main to a branch, a branch to main after its merge, or one branch to another\), open a new session\.$'
+  check_match "starts a session over to move an app between main and a branch" "$(bullet "$doc" 'Reuse one session for the whole task.')" \
+    'or to move an app between main and a branch, or between branches, which a session can.t do\.$'
+  check_match "reloads only on request, or when an update says the branch moved on" "$(bullet "$doc" 'Reload only on request.')" \
+    'One exception: an update from main that didn.t start because the branch moved on since the session loaded it says to reload; with no unpublished edits in the session \(Work on a branch, step 5\), do so, then update again\.'
 
   hash=$(printf '%s' "$body" | git hash-object --stdin)
   [ -n "$first_section_hash" ] || first_section_hash=$hash
@@ -304,6 +351,18 @@ for dir in "${beta_dirs[@]}"; do
         "$(grep -cF -- "$phrase" <<<"$flat")" 1
     done < <(pointers "$skill")
   done
+done
+
+section "legacy-modernization playbooks"
+legacy=(
+  "legacy-modernization/app/prompts/developer.md	These flows work on main; to work on a branch of the app, follow the main \`outsystems\` skill's Work on a branch instead, whose Branches table names its tools."
+  "legacy-modernization/app/prompts/tester.md	They read an environment, never a branch's sandbox: a build on a branch is tested, and its fixes confirmed, at the sandbox's URL only, not with them (main \`outsystems\` skill, Branches)."
+)
+for entry in "${legacy[@]}"; do
+  file=${entry%%$'\t'*}
+  phrase=${entry#*$'\t'}
+  flat=$(tr '\n' ' ' <"$REPO_ROOT/$file" | tr -s ' ')
+  check "$file points at the main skill's branches: $phrase" "$(grep -cF -- "$phrase" <<<"$flat")" 1
 done
 
 finish
