@@ -741,9 +741,8 @@ to an app, and where the new app's key comes back, is in the Mentor tools' own
 descriptions: read them rather than assuming argument or field names, and keep the key
 for every later prompt, the publish included. If the creating run fails, times out or is cancelled, read that run's result for the new app's key before prompting again. Create again only when it names none; if it doesn't say, ask the user to check ODC Studio. A web app built without its platform
 template **can never be published**: its first publish fails with no publication key
-and no error. Don't retry the publish: close the session and create the app again with a prompt
-that names its template. The broken app was never saved, so nothing needs cleaning up, but a
-taken name fails the same way, so check the name with `app_list` first.
+and no error. Don't retry the publish: tell the user that app can't be published, close the session,
+and create the app again under a new name with a prompt that names its template.
 
 `mentor_start` edits an *existing* app, so a new build needs a target app first.
 On the run-based surface **`mcp__outsystems__app_create`** mints a fresh app (or
