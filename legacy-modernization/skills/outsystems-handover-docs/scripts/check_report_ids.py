@@ -521,20 +521,26 @@ def requirement_texts(requirements_path: Path) -> Dict[str, str]:
 BUSINESS_SPEC_TIER = "business_spec_rule"
 
 
-def row_text_columns(header: List[str], numbered: bool) -> List[int]:
-    """The cells that hold a requirement row's text, best first: the Description cell; else the Requirement cell
-    (`| ID | Tier | Requirement | Source |`); and in a table headed ID, the second cell, which is how a pin written
-    before the Requirement cell was read took a tiered row's text (the same row, so it still matches)."""
-    description = column(header, "description")
-    if description is not None:
-        return [description]
-    found = [column(header, "requirement")] + ([] if numbered else [1])
-    return list(dict.fromkeys(i for i in found if i is not None))
+#: Header cells that never hold a requirement's words, whatever else the table has.
+NOT_TEXT_COLUMNS = ("id", "req id", "tier", "type", "source", "status", "priority", "domain")
 
 
-def business_spec_row_readings(path: Path, requirements: Path) -> Dict[str, List[str]]:
-    """Each spec id a Business Spec's requirement tables number -> its row's text, as a reader sees it, read from
-    each of `row_text_columns` (best first, empty readings left out).
+def row_text_column(header: List[str]) -> Optional[int]:
+    """The cell that holds a requirement row's text: the Description cell, else the Requirement cell
+    (`| ID | Tier | Requirement | Source |`), else the Rule cell (`| ID | Rule | Source |`), else the first cell
+    after the id that is not a Tier, Type, Source, Status, Priority or Domain cell. Never a tier: a row can keep
+    its tier and change its rule, so a pin that froze the tier would verify nothing."""
+    for name in ("description", "requirement", "rule"):
+        found = column(header, name)
+        if found is not None:
+            return found
+    return next((i for i, h in enumerate(header) if i and not re.sub(r"[`*_]", "", h).strip().startswith(
+        NOT_TEXT_COLUMNS)), None)
+
+
+def business_spec_row_texts(path: Path, requirements: Path) -> Dict[str, str]:
+    """Each spec id a Business Spec's requirement tables number -> its row's text (`row_text_column`), as a reader
+    sees it. The text a pin freezes for a rule only the Business Spec numbers, and the text it is checked against.
 
     The rows `business_spec_ids` reads (section 5 and Requirements to confirm, headed ID or numbered by Req ID).
     """
@@ -546,7 +552,7 @@ def business_spec_row_readings(path: Path, requirements: Path) -> Dict[str, List
     where = path.resolve().parent
     beside = requirements if where == requirements.resolve().parent else where / "requirements.json"
     by_number = None  # type: Optional[Dict[str, str]]
-    readings = {}  # type: Dict[str, List[str]]
+    texts = {}  # type: Dict[str, str]
     for row in (section_rows(lines, "5", body_rows) or []) + to_confirm_rows(lines, body_rows):
         if row.table not in id_tables:
             continue
@@ -564,20 +570,10 @@ def business_spec_row_readings(path: Path, requirements: Path) -> Dict[str, List
                 rid = by_number.get(row.cell(column(header, "req id")), "")
         else:
             rid = visible(row.first)
-        texts = [t for t in (row.cell(i) for i in row_text_columns(header, row.table in numbered)) if t]
-        if rid and texts:
-            readings.setdefault(rid, texts)
-    return readings
-
-
-def business_spec_row_texts(path: Path, requirements: Path) -> Dict[str, str]:
-    """Each spec id a Business Spec's requirement tables number -> its row's text, as a reader sees it.
-
-    The text is the Description cell, else the Requirement cell, else, in a table headed ID, the second cell
-    (`business_spec_row_readings`' best reading). The same text a pin freezes for a rule only the Business Spec
-    numbers.
-    """
-    return {rid: texts[0] for rid, texts in business_spec_row_readings(path, requirements).items()}
+        text = row.cell(row_text_column(header))
+        if rid and text:
+            texts.setdefault(rid, text)
+    return texts
 
 
 def text_hash(text: str) -> str:
@@ -592,7 +588,8 @@ def compare_pin(business_spec: Path, requirements: Path) -> Tuple[List[str], Lis
     Business Spec from another extraction, an id reworded there would take the old test's PASS for the new text.
     Each id is compared, by hash, with the source its text was pinned from: an id from the extraction's
     `requirements.json` with that file's text (the collection's, and a domain's own), a rule only the Business Spec
-    numbers (tier `business_spec_rule`) with that row's text. A Business Spec row words a requirement differently
+    numbers (tier `business_spec_rule`) with that row's text, or, once the extraction has moved the rule out of the
+    Business Spec into its `requirements.json`, with that file's text. A Business Spec row words a requirement differently
     from `requirements.json` ("Users must be able to add ..." against "Users can add ..."), so an id pinned from the
     requirements file whose extraction has no `requirements.json` to read is not compared, and is listed as such.
     """
@@ -604,15 +601,14 @@ def compare_pin(business_spec: Path, requirements: Path) -> Tuple[List[str], Lis
         if candidate.is_file() and candidate.resolve() != requirements.resolve():
             for rid, text in requirement_texts(candidate).items():
                 from_file.setdefault(rid, text)
-    rows = business_spec_row_readings(business_spec, requirements)
+    rows = business_spec_row_texts(business_spec, requirements)
     stale, uncompared = [], []  # type: List[str], List[str]
     for entry in requirement_entries(requirements):
         rid, text = entry["id"], entry.get("text")
         if not isinstance(text, str):
             continue
-        if entry.get("tier") == BUSINESS_SPEC_TIER:
-            readings = rows.get(rid)
-            if readings and text_hash(text) not in {text_hash(t) for t in readings}:
+        if entry.get("tier") == BUSINESS_SPEC_TIER and rid in rows:
+            if text_hash(rows[rid]) != text_hash(text):
                 stale.append(rid)
         elif rid in from_file:
             if text_hash(from_file[rid]) != text_hash(text):
