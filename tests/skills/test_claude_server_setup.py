@@ -70,7 +70,7 @@ def test_claude_desktop_section_points_at_the_readme_and_sets_nothing_up():
 
     # Act
     points_at_readme = "https://github.com/OutSystems/outsystems-mcp#install---claude-desktop" in desktop
-    writes_config = re.search(r'"command"|"args"|mcpServers\.outsystems` entry', desktop)
+    writes_config = re.search(r'"command"|"args"|mcpServers[.\s]outsystems`?\s+entry', desktop)
 
     # Assert
     assert points_at_readme, "the Desktop section no longer points at the README's Claude Desktop section"
