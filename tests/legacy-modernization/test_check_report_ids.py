@@ -283,6 +283,37 @@ class CheckReportIdsTest(unittest.TestCase):
         problems = self._stale_pin_case(moved, drop_rule=True)
         self.assertTrue(any("PMODEL-ORD100-0001" in p and "re-pin" in p for p in problems), problems)
 
+    def test_a_split_spec_checked_with_its_overview_reads_a_domain_rule_from_the_domain_spec(self) -> None:
+        # The documented split check passes the overview and the domain specs together. A rule pinned from its
+        # domain spec row is absent from the overview, and requirements.json words the same id differently: that
+        # is not a rule moved out of the Business Spec, so it is compared with its row, not with the file.
+        extraction = self.dir / "extraction"
+        (extraction / "domains" / "001-orders").mkdir(parents=True)
+        rows = json.loads(self.requirements.read_text(encoding="utf-8"))["requirements"]
+        (extraction / "requirements.json").write_text(json.dumps({"requirements": rows + [
+            {"id": "PMODEL-ORD100-0001", "tier": "functional", "text": "Credit hold when the total passes the limit"}]}),
+            encoding="utf-8")
+        overview = extraction / "Northwind-Business-Spec.md"
+        overview.write_text("# Northwind\n\n## 9. Open questions\n\n### Requirements to confirm\n\n"
+                            "| ID | Domains | Requirement |\n|---|---|---|\n", encoding="utf-8")
+        domain = extraction / "domains" / "001-orders" / "Northwind-Orders-Business-Spec.md"
+        domain.write_text(BUSINESS_SPEC, encoding="utf-8")
+        workspace = self.dir / "workspace"
+        workspace.mkdir()
+        pin = workspace / "pinned_requirements.json"
+        pin.write_text(json.dumps({"requirements": rows + [
+            {"id": "PMODEL-ORD100-0001", "tier": "business_spec_rule", "text": "If Order.Total > Customer.Limit"}]}),
+            encoding="utf-8")
+        self.requirements = pin
+        report = with_rule(GOOD, "PMODEL-ORD100-0001")
+        self.assertEqual(self.run_check(report, business_specs=[domain]), [])
+        self.assertEqual(self.run_check(report, business_specs=[overview, domain]), [])
+        # Reworded in its domain spec, it is still stale with the overview passed too.
+        domain.write_text(BUSINESS_SPEC.replace("If Order.Total > Customer.Limit", "Require manager approval"),
+                          encoding="utf-8")
+        problems = self.run_check(report, business_specs=[overview, domain])
+        self.assertTrue(any("PMODEL-ORD100-0001" in p and "re-pin" in p for p in problems), problems)
+
     def test_a_business_spec_rule_moved_into_requirements_json_unchanged_passes(self) -> None:
         rows = json.loads(self.requirements.read_text(encoding="utf-8"))["requirements"]
         moved = rows + [{"id": "PMODEL-ORD100-0001", "tier": "functional", "text": "If Order.Total > Customer.Limit"}]

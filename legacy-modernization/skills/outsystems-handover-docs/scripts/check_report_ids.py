@@ -580,7 +580,8 @@ def text_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def compare_pin(business_spec: Path, requirements: Path) -> Tuple[List[str], List[str]]:
+def compare_pin(business_spec: Path, requirements: Path,
+                others: Iterable[Path] = ()) -> Tuple[List[str], List[str]]:
     """`(stale, uncompared)`: the pinned ids whose text differs from the extraction `business_spec` belongs to, and
     the ones whose text could only be compared with a differently worded source (both empty without a pin).
 
@@ -589,7 +590,9 @@ def compare_pin(business_spec: Path, requirements: Path) -> Tuple[List[str], Lis
     Each id is compared, by hash, with the source its text was pinned from: an id from the extraction's
     `requirements.json` with that file's text (the collection's, and a domain's own), a rule only the Business Spec
     numbers (tier `business_spec_rule`) with that row's text, or, once the extraction has moved the rule out of the
-    Business Spec into its `requirements.json`, with that file's text. A Business Spec row words a requirement differently
+    Business Spec into its `requirements.json`, with that file's text. A rule counts as moved out only when neither
+    `business_spec` nor any of `others` (the run's other Business Specs: a split app's overview and domain specs)
+    numbers it; one another spec numbers is compared when that spec is. A Business Spec row words a requirement differently
     from `requirements.json` ("Users must be able to add ..." against "Users can add ..."), so an id pinned from the
     requirements file whose extraction has no `requirements.json` to read is not compared, and is listed as such.
     """
@@ -602,13 +605,17 @@ def compare_pin(business_spec: Path, requirements: Path) -> Tuple[List[str], Lis
             for rid, text in requirement_texts(candidate).items():
                 from_file.setdefault(rid, text)
     rows = business_spec_row_texts(business_spec, requirements)
+    elsewhere = set()  # type: Set[str]
+    for other in others:
+        if other.resolve() != business_spec.resolve():
+            elsewhere.update(business_spec_row_texts(other, requirements))
     stale, uncompared = [], []  # type: List[str], List[str]
     for entry in requirement_entries(requirements):
         rid, text = entry["id"], entry.get("text")
         if not isinstance(text, str):
             continue
-        if entry.get("tier") == BUSINESS_SPEC_TIER and rid in rows:
-            if text_hash(rows[rid]) != text_hash(text):
+        if entry.get("tier") == BUSINESS_SPEC_TIER and (rid in rows or rid in elsewhere):
+            if rid in rows and text_hash(rows[rid]) != text_hash(text):
                 stale.append(rid)
         elif rid in from_file:
             if text_hash(from_file[rid]) != text_hash(text):
@@ -752,7 +759,7 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
         for business_spec in business_specs:
             numbered = business_spec_ids(business_spec, requirements, split)
             # Only once the file is known to be an extraction's Business Spec: its texts are then that extraction's.
-            stale, unread = compare_pin(business_spec, requirements)
+            stale, unread = compare_pin(business_spec, requirements, business_specs)
             if unread:
                 uncompared.append((business_spec.name, unread))
             if stale:
