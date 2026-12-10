@@ -82,7 +82,7 @@ function appArchitectureView(APP_DATA) {
     document.getElementById('hdr-name').textContent = `${app.name} — Architecture`;
     document.getElementById('hdr-sub').textContent  = app.description || app.type;
     document.getElementById('hdr-key').textContent  = `${(app.key || '').slice(0,8)} · ${app.name}`;
-    // Main's revision: app.revision can be a branch's (RDEV-10934).
+    // Main's revision: app.revision can be a branch's.
     const mainRev = app.mainRevision != null ? app.mainRevision : app.revision;
     document.getElementById('hdr-rev').textContent  = `r${mainRev}`;
     document.getElementById('hdr-type').textContent = app.type;

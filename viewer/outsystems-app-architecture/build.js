@@ -951,7 +951,7 @@
       date: pySlice(truthy(revisionDateTime) ? revisionDateTime : '', 10),
     };
     // `revision` is the app's latest, which can be a branch's; `mainRevision`
-    // (RDEV-10934) is main's, the one environments can run.
+    // is main's, the one environments can run.
     const mainRevision = get(appInfo, 'mainRevision');
     if (pyInt(mainRevision)) app.mainRevision = mainRevision;
 
