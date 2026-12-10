@@ -100,7 +100,7 @@ On macOS, the managed settings file is `/Library/Application Support/ClaudeCode/
 
 ### Claude Desktop through an organization gateway (admin setup)
 
-When people sign in to Claude Desktop through their organization's gateway instead of a Claude account, Claude Desktop loads only MCP servers the organization provides: entries in the gateway's `managedMcpServers` setting, and servers that plugins declare. It ignores the `claude mcp add` entry the Claude Code recipe writes, and users can't add a remote server themselves. The OutSystems plugin installs its skills but no tools, because it declares no MCP server. An admin adds the OutSystems MCP server once, and users then click **Connect**.
+When people sign in to Claude Desktop through their organization's gateway instead of a Claude account, Claude Desktop connects to remote MCP servers from only two places: entries in the gateway's `managedMcpServers` setting, and servers that plugins declare. It ignores a server registered with `claude mcp add`, as the Claude Code recipe above does, and users can't add a remote connector themselves. The OutSystems plugin installs its skills but no tools, because it declares no MCP server. An admin adds the OutSystems MCP server once, and users then click **Connect**.
 
 Each OutSystems tenant has its own MCP URL and its own sign-in, so add one entry per tenant your people use:
 
