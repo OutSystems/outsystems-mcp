@@ -350,6 +350,35 @@ test('revisions are compact, newest first', () => {
   assert.deepEqual(r.rows, [{ rev: 2, at: '', digest: '' }, { rev: 1, at: '', digest: '', tag: 'v1' }]);
 });
 
+test('revisions label a branch\'s rows from isMain and keep main\'s as they were', () => {
+  const r = B.buildRevisions({ results: [
+    { revision: 15, isMain: false, branchKey: 'b-1', branchRevision: 2 },
+    { revision: 14, isMain: true },
+    { revision: 13, isMain: false, branchKey: 'b-1' },
+    { revision: 12 },
+  ], total: 15 });
+  assert.equal(r.total, 15);
+  assert.deepEqual(r.rows, [
+    { rev: 15, at: '', digest: '', branch: { rev: 2 } },
+    { rev: 14, at: '', digest: '' },
+    { rev: 13, at: '', digest: '', branch: { rev: null } },
+    { rev: 12, at: '', digest: '' },
+  ]);
+});
+
+test('the recent-revisions table labels a branch\'s rows as not main', () => {
+  // view.js runs inside the saved report with no access to build.js, so the
+  // label is its own function: take its source from view.js and run it.
+  const src = viewerText('view.js');
+  const fn = src.match(/function branchLabel\(r\) \{[\s\S]*?\n    \}\n/);
+  assert.ok(fn, 'view.js defines branchLabel');
+  const branchLabel = new Function(`${fn[0]}; return branchLabel;`)();
+  assert.equal(branchLabel({ rev: 15, branch: { rev: 2 } }), ' · branch revision 2, not main');
+  assert.equal(branchLabel({ rev: 13, branch: { rev: null } }), ' · branch, not main');
+  assert.equal(branchLabel({ rev: 14 }), '');
+  assert.match(src, /r\.tag \? ' · ' \+ r\.tag : ''\}\$\{branchLabel\(r\)\}/, 'the revisions table appends the label');
+});
+
 // ---- harness truncation and bad input -----------------------------------------------
 
 test('Codex truncation markers are refused as bad input', () => {

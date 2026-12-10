@@ -557,13 +557,18 @@ function appArchitectureView(APP_DATA) {
         return [a.n, attrType(a) + (tags ? ` — ${tags}` : '')];
       });
     }
+    // A branch's revision runs in no environment: say so next to its date.
+    function branchLabel(r) {
+      if (!r.branch) return '';
+      return r.branch.rev !== null && r.branch.rev !== undefined ? ` · branch revision ${r.branch.rev}, not main` : ' · branch, not main';
+    }
     function renderDetail(box, m) {
       const it = m.item || {};
       if (m.cat === 'App') {
         const revs = (D.revisions && D.revisions.rows) || [];
         if (revs.length) {
           const s = section(box, `Recent revisions (${revs.length} of ${D.revisions.total})`);
-          table(s, revs.map(r => [`r${r.rev}`, `${(r.at || '').slice(0, 10)}${r.tag ? ' · ' + r.tag : ''}`]));
+          table(s, revs.map(r => [`r${r.rev}`, `${(r.at || '').slice(0, 10)}${r.tag ? ' · ' + r.tag : ''}${branchLabel(r)}`]));
         }
         return;
       }
