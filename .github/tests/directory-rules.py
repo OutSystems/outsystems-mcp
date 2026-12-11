@@ -229,7 +229,7 @@ TOOL_ENTRY = re.compile(r"[^\s,()\[\]]+(?:\([^)]*\))?")
 BLOCK_SCALAR = re.compile(r"[|>][1-9]?[+-]?[1-9]?")
 # A YAML comment: a # at the start of a value or after a space.
 YAML_COMMENT = re.compile(r"(?:^|\s)#.*")
-FRONTMATTER =re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
+FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
 # A top-level hooks key, quoted or not.
 FRONTMATTER_HOOKS = re.compile(r"""(["']?)hooks\1[ \t]*:""")
 FENCE = re.compile(r"^(```|~~~).*?^\1", re.DOTALL | re.MULTILINE)
@@ -551,7 +551,8 @@ def line_rules(rel: str, text: str, kinds: set[str]) -> list[Finding]:
             # The value goes on in the lines below the key that are indented
             # or start a "- " list item: a YAML list, a plain value carried
             # over, or a block scalar after | or >.
-            values = [] if BLOCK_SCALAR.fullmatch(value.strip()) else [value]
+            # A comment may follow the block indicator: "| # tools".
+            values = [] if BLOCK_SCALAR.fullmatch(YAML_COMMENT.sub("", value).strip()) else [value]
             for item in fm_lines[index + 1 :]:
                 if not item.strip():
                     continue

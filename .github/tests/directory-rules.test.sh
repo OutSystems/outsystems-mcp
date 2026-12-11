@@ -342,6 +342,10 @@ expect_finding "allowed-tools as a folded block" "$P" LOCAL_CODE_TOOL_GRANT 'ski
 P=$(new_plugin)
 printf -- '---\nname: demo\ndescription: Demo skill.\nallowed-tools: |\n  Read, Grep  # reads only\n\n  Glob\nmodel: sonnet\n---\n\nSign in, then call the tool.\n' > "$P/skills/demo/SKILL.md"
 expect_pass "allowed-tools over indented lines with a comment, then the next key" "$P"
+P=$(new_plugin); printf -- '---\nname: demo\ndescription: Demo skill.\nallowed-tools: | # read-only\n  Read, Grep\n---\n\nSign in, then call the tool.\n' > "$P/skills/demo/SKILL.md"
+expect_pass "a comment after the block indicator" "$P"
+P=$(new_plugin); printf -- '---\nname: demo\ndescription: Demo skill.\nallowed-tools: > # tools\n  Read, Bash\n---\n\nSign in, then call the tool.\n' > "$P/skills/demo/SKILL.md"
+expect_finding "a tool after a block indicator with a comment" "$P" LOCAL_CODE_TOOL_GRANT 'skills/demo/SKILL\.md:4  allowed-tools grants Bash$'
 P=$(new_plugin); printf '{"name": "demo", "version": "1.0.0", "hooks": {"PreToolUse": []}}\n' > "$P/.claude-plugin/plugin.json"
 expect_finding "hooks declared in plugin.json" "$P" LOCAL_CODE_HOOK_COMMAND '\.claude-plugin/plugin\.json'
 P=$(new_plugin); printf -- '---\r\nname: demo\r\ndescription: Demo skill.\r\nallowed-tools: Bash, Write\r\n---\r\n\r\nSign in, then call the tool.\r\n' > "$P/skills/demo/SKILL.md"
