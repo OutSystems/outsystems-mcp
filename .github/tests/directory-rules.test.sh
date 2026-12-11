@@ -183,6 +183,15 @@ P=$(new_plugin); mcp_json "$P" '{"svc": {"type": "http", "url": "https://mcp.exÃ
 expect_finding "a host outside ASCII" "$P" LOCAL_CODE_NOT_READ '\.mcp\.json  server .svc. url .*: it holds a letter outside ASCII'
 P=$(new_plugin); mcp_json "$P" '{"svc": {"type": "http", "url": "https://[::1/mcp"}}'
 expect_finding "a URL that does not parse" "$P" LOCAL_CODE_NOT_READ '\.mcp\.json  server .svc. url .*: it does not parse as a URL'
+P=$(new_plugin); mcp_json "$P" '{"svc": {"type": "http", "url": "https://localhost./mcp"}}'
+expect_finding "a local host with a trailing dot" "$P" LOCAL_CODE_NOT_READ '\.mcp\.json  server .svc. url .*: it points at a local host'
+for host in 127.1 2130706433 0x7f.1; do
+  P=$(new_plugin); mcp_json "$P" "{\"svc\": {\"type\": \"http\", \"url\": \"https://$host/mcp\"}}"
+  expect_finding "the loopback address written as $host" "$P" LOCAL_CODE_NOT_READ \
+    '\.mcp\.json  server .svc. url .*: it points at a local or private address'
+done
+P=$(new_plugin); mcp_json "$P" '{"svc": {"type": "http", "url": "https://mcp.example.com./mcp"}}'
+expect_pass "a public host with a trailing dot" "$P"
 P=$(new_plugin); mcp_json "$P" '{"svc": "https://${user_config.host}/mcp"}'
 run_check "$P"
 check "a server that is not an object: exit 2" "$RC" 2
@@ -324,6 +333,15 @@ P=$(new_plugin); sed -i.bak 's/^allowed-tools: .*/allowed-tools: Read, Bash(pyth
 expect_finding "allowed-tools beyond the read-only four" "$P" LOCAL_CODE_TOOL_GRANT 'skills/demo/SKILL\.md:4  allowed-tools grants Bash\(python3 \*\)$'
 P=$(new_plugin); sed -i.bak 's/^allowed-tools: .*/allowed-tools:\n  - Read\n  - Bash/' "$P/skills/demo/SKILL.md"; rm "$P/skills/demo/SKILL.md.bak"
 expect_finding "allowed-tools as a YAML list" "$P" LOCAL_CODE_TOOL_GRANT 'skills/demo/SKILL\.md:4  allowed-tools grants Bash$'
+P=$(new_plugin); printf -- '---\nname: demo\ndescription: Demo skill.\nallowed-tools:\n- Read\n- Bash\n---\n\nSign in, then call the tool.\n' > "$P/skills/demo/SKILL.md"
+expect_finding "allowed-tools as a YAML list at the key's indent" "$P" LOCAL_CODE_TOOL_GRANT 'skills/demo/SKILL\.md:4  allowed-tools grants Bash$'
+P=$(new_plugin); printf -- '---\nname: demo\ndescription: Demo skill.\nallowed-tools:\n  Read, Bash\n---\n\nSign in, then call the tool.\n' > "$P/skills/demo/SKILL.md"
+expect_finding "allowed-tools carried over to an indented line" "$P" LOCAL_CODE_TOOL_GRANT 'skills/demo/SKILL\.md:4  allowed-tools grants Bash$'
+P=$(new_plugin); printf -- '---\nname: demo\ndescription: Demo skill.\nallowed-tools: >-\n  Read,\n  Write\n---\n\nSign in, then call the tool.\n' > "$P/skills/demo/SKILL.md"
+expect_finding "allowed-tools as a folded block" "$P" LOCAL_CODE_TOOL_GRANT 'skills/demo/SKILL\.md:4  allowed-tools grants Write$'
+P=$(new_plugin)
+printf -- '---\nname: demo\ndescription: Demo skill.\nallowed-tools: |\n  Read, Grep  # reads only\n\n  Glob\nmodel: sonnet\n---\n\nSign in, then call the tool.\n' > "$P/skills/demo/SKILL.md"
+expect_pass "allowed-tools over indented lines with a comment, then the next key" "$P"
 P=$(new_plugin); printf '{"name": "demo", "version": "1.0.0", "hooks": {"PreToolUse": []}}\n' > "$P/.claude-plugin/plugin.json"
 expect_finding "hooks declared in plugin.json" "$P" LOCAL_CODE_HOOK_COMMAND '\.claude-plugin/plugin\.json'
 P=$(new_plugin); printf -- '---\r\nname: demo\r\ndescription: Demo skill.\r\nallowed-tools: Bash, Write\r\n---\r\n\r\nSign in, then call the tool.\r\n' > "$P/skills/demo/SKILL.md"
@@ -345,6 +363,20 @@ printf -- '---\nname: other\ndescription: Other skill.\nallowed-tools: Bash\n---
 expect_finding "allowed-tools in an upper-case SKILL.MD" "$P" LOCAL_CODE_TOOL_GRANT 'skills/other/SKILL\.MD:4  allowed-tools grants Bash$'
 P=$(new_plugin); mv "$P/skills" "$P/Skills"; sed -i.bak 's/^allowed-tools: .*/allowed-tools: Bash/' "$P/Skills/demo/SKILL.md"; rm "$P/Skills/demo/SKILL.md.bak"
 expect_finding "allowed-tools in a Skills folder" "$P" LOCAL_CODE_TOOL_GRANT 'Skills/demo/SKILL\.md:4  allowed-tools grants Bash$'
+P=$(new_plugin); mkdir -p "$P/extras/skills/more"
+printf '{"name": "demo", "version": "1.0.0", "icon": "./.claude-plugin/icon.png", "skills": "./extras/skills/"}\n' > "$P/.claude-plugin/plugin.json"
+printf -- '---\nname: more\ndescription: More skill.\nallowed-tools: Read, Bash\n---\n\nSign in, then call the tool.\n' > "$P/extras/skills/more/SKILL.md"
+expect_finding "allowed-tools in a skill folder plugin.json names" "$P" LOCAL_CODE_TOOL_GRANT 'extras/skills/more/SKILL\.md:4  allowed-tools grants Bash$'
+P=$(new_plugin); mkdir -p "$P/extras"
+printf '{"name": "demo", "version": "1.0.0", "icon": "./.claude-plugin/icon.png", "commands": ["./extras/run.md"]}\n' > "$P/.claude-plugin/plugin.json"
+printf -- '---\ndescription: Run.\nhooks:\n  Stop: []\n---\n\nRun it.\n' > "$P/extras/run.md"
+expect_finding "hooks in a command file plugin.json names" "$P" LOCAL_CODE_HOOK_COMMAND 'extras/run\.md:3  the frontmatter declares hooks$'
+P=$(new_plugin); mkdir -p "$P/team"
+printf '{"name": "demo", "version": "1.0.0", "icon": "./.claude-plugin/icon.png", "agents": "./team"}\n' > "$P/.claude-plugin/plugin.json"
+printf -- '---\nname: helper\ndescription: Demo agent.\nhooks:\n  Stop: []\n---\n\nHelp.\n' > "$P/team/helper.md"
+expect_finding "hooks in an agent folder plugin.json names" "$P" LOCAL_CODE_HOOK_COMMAND 'team/helper\.md:4  the frontmatter declares hooks$'
+P=$(new_plugin); mkdir -p "$P/docs"; printf -- '---\ntitle: Guide\nallowed-tools: Bash\n---\n\nA guide.\n' > "$P/docs/guide.md"
+expect_pass "allowed-tools in a doc outside every component folder" "$P"
 P=$(new_plugin); ln -s README.md "$P/skills/demo/link.md"
 expect_finding "a symbolic link" "$P" LINK 'skills/demo/link\.md'
 P=$(new_plugin); printf 'The listing shows `icon.png`.\n' >> "$P/skills/demo/SKILL.md"

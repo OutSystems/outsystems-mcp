@@ -18,7 +18,8 @@ the directory's own codes:
   directory refuses, SVG included, count toward it too.
 - LOCAL_CODE_NOT_READ: an MCP server `url` or `authServerMetadataUrl` the
   directory cannot read for certain, such as one with a `${...}` variable
-  or one that does not parse.
+  or one that does not parse; and one that points at a local host or a
+  private address, in any form a client resolves (`localhost.`, `127.1`).
 - MCP_FORWARDS_CREDENTIAL_ENV: a credential read from the user's machine
   that the plugin could send to a server: an environment variable in an
   MCP server's headers, env or arguments, a headers helper, an environment
@@ -37,7 +38,9 @@ It also checks the rules AGENTS.md ("The Claude plugin folder") records from
 earlier refusals: no hook of any type, in a hook file, plugin.json or the
 frontmatter of a skill, command or agent (LOCAL_CODE_HOOK_COMMAND), no
 `headersHelper` (LOCAL_CODE_HEADERS_HELPER), no `allowed-tools` beyond Read,
-Grep, Glob and LS in a skill or command (LOCAL_CODE_TOOL_GRANT), no home-folder
+Grep, Glob and LS in a skill or command (LOCAL_CODE_TOOL_GRANT), with skills,
+commands and agents read from their default folders and from every path
+plugin.json's `skills`, `commands` and `agents` keys give, no home-folder
 path and no credential word in a sentence with a URL or a command
 (MCP_FORWARDS_CREDENTIAL_ENV), and, under this script's own labels because the
 directory's code for them is not recorded, no `command` MCP server
@@ -69,6 +72,7 @@ import json
 import os
 import pathlib
 import re
+import socket
 import subprocess
 import sys
 import urllib.parse
@@ -221,7 +225,11 @@ GRANT_ALLOWED = {"Read", "Grep", "Glob", "LS"}
 # One tool in an allowed-tools value: a name with an optional (...) rule,
 # whose spaces and commas belong to the rule.
 TOOL_ENTRY = re.compile(r"[^\s,()\[\]]+(?:\([^)]*\))?")
-FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
+# A YAML block scalar's indicator, such as | or >-, which names no tool.
+BLOCK_SCALAR = re.compile(r"[|>][1-9]?[+-]?[1-9]?")
+# A YAML comment: a # at the start of a value or after a space.
+YAML_COMMENT = re.compile(r"(?:^|\s)#.*")
+FRONTMATTER =re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
 # A top-level hooks key, quoted or not.
 FRONTMATTER_HOOKS = re.compile(r"""(["']?)hooks\1[ \t]*:""")
 FENCE = re.compile(r"^(```|~~~).*?^\1", re.DOTALL | re.MULTILINE)
@@ -497,14 +505,30 @@ def paragraphs(text: str) -> list[tuple[int, int]]:
     return spans
 
 
-def line_rules(rel: str, text: str) -> list[Finding]:
+def component_kinds(rel: str, manifest: dict) -> set[str]:
+    """Which of skills, commands and agents hold this file: by the default
+    folder of that name, or by a path plugin.json's key of that name gives,
+    which Claude Code also loads."""
+    lower = rel.lower()
+    kinds = set()
+    for kind in ("skills", "commands", "agents"):
+        for root in [kind, *manifest_paths(manifest.get(kind))]:
+            root = root.lower()
+            if root == "." or lower == root or lower.startswith(root + "/"):
+                kinds.add(kind)
+                break
+    return kinds
+
+
+def line_rules(rel: str, text: str, kinds: set[str]) -> list[Finding]:
     """Findings for one text file from its lines and its frontmatter: a
-    registry line, an attached dot file, hooks and tool grants."""
+    registry line, an attached dot file, hooks and tool grants. kinds are
+    the components that hold the file, from component_kinds."""
     found = []
     lower = rel.lower()
     is_doc = lower.endswith((".md", ".markdown"))
-    in_skill_or_command = lower.startswith(("skills/", "commands/"))
-    in_component = lower.startswith(("skills/", "commands/", "agents/"))
+    in_skill_or_command = bool(kinds & {"skills", "commands"})
+    in_component = bool(kinds)
     for m in REGISTRY_LINE.finditer(text):
         found.append(
             Finding(FILE_TYPE, rel, "registry line", line_of(text, m.start()), "a line that changes a package registry")
@@ -524,13 +548,19 @@ def line_rules(rel: str, text: str) -> list[Finding]:
             # A quoted key is the same key to YAML.
             if not in_skill_or_command or name.strip().strip("\"'") != "allowed-tools":
                 continue
-            # A YAML list puts one tool per following "- " line.
-            values = [value]
+            # The value goes on in the lines below the key that are indented
+            # or start a "- " list item: a YAML list, a plain value carried
+            # over, or a block scalar after | or >.
+            values = [] if BLOCK_SCALAR.fullmatch(value.strip()) else [value]
             for item in fm_lines[index + 1 :]:
-                if not item.lstrip().startswith("- "):
+                if not item.strip():
+                    continue
+                if not (item.startswith((" ", "\t")) or item.startswith("- ")):
                     break
-                values.append(item.lstrip()[2:])
-            tools = {t for v in values for t in TOOL_ENTRY.findall(v.replace('"', "").replace("'", ""))}
+                item = item.strip()
+                values.append(item[2:] if item.startswith("- ") else item)
+            values = [YAML_COMMENT.sub("", v).replace('"', "").replace("'", "") for v in values]
+            tools = {t for v in values for t in TOOL_ENTRY.findall(v)}
             extra = sorted(t for t in tools if t.split("(")[0] not in GRANT_ALLOWED)
             if extra:
                 found.append(
@@ -657,7 +687,8 @@ def url_problem(value: str) -> str | None:
     try:
         parsed = urllib.parse.urlsplit(value)
         user = parsed.username is not None or parsed.password is not None
-        host = (parsed.hostname or "").lower()
+        # A trailing dot names the same host: localhost. is localhost.
+        host = (parsed.hostname or "").lower().rstrip(".")
     except ValueError:
         return "it does not parse as a URL"
     if parsed.scheme != "https":
@@ -671,7 +702,12 @@ def url_problem(value: str) -> str | None:
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
-        return None
+        # inet_aton also reads the short and numeric IPv4 forms a client
+        # resolves, such as 127.1, 2130706433 and 0x7f.1.
+        try:
+            address = ipaddress.IPv4Address(socket.inet_aton(host))
+        except OSError:
+            return None
     if not address.is_global:
         return "it points at a local or private address"
     return None
@@ -787,7 +823,7 @@ def check_plugin(root: pathlib.Path) -> list[Finding]:
         found.extend(Finding(FILE_TYPE, rel, key, 0, message) for key, message in content)
         if text is not None:
             texts[rel] = text
-            found.extend(line_rules(rel, text))
+            found.extend(line_rules(rel, text, component_kinds(rel, manifest)))
             if rel == MANIFEST:
                 found.extend(manifest_credentials(text, manifest))
             elif rel not in server_files:
