@@ -17,11 +17,13 @@ the directory's own codes:
   more than 500 KiB (512000 bytes) of text together; files of a type the
   directory refuses, SVG included, count toward it too.
 - LOCAL_CODE_NOT_READ: an MCP server `url` or `authServerMetadataUrl` the
-  directory cannot read for certain, such as one with a `${...}` variable.
+  directory cannot read for certain, such as one with a `${...}` variable
+  or one that does not parse.
 - MCP_FORWARDS_CREDENTIAL_ENV: a credential read from the user's machine
-  that the plugin could send to a server: an environment variable or a
-  helper in an MCP server's headers, an environment variable written in
-  the docs (the directory's fix is `YOUR_API_KEY` in place of `$API_KEY`),
+  that the plugin could send to a server: an environment variable in an
+  MCP server's headers, env or arguments, a headers helper, an environment
+  variable written in the docs or in plugin.json's own text (the
+  directory's fix is `YOUR_API_KEY` in place of `$API_KEY`),
   an OAuth authorization code taken from a callback URL, or an instruction
   that hands the callback URL to a tool (`callback_url`,
   `complete_authentication { ... }`), a secret store or credential file, or
@@ -53,15 +55,18 @@ findings are fixed.
 
 Usage: directory-rules.py [--baseline FILE] PLUGIN_DIR
 Exits 0 when the check passes, 1 when it fails, 2 on a usage error or when
-the folder cannot be read (git failing, or a plugin.json or MCP server file
-that does not parse, included).
+the folder cannot be read (git failing, a file that cannot be read, and a
+plugin.json or MCP server file that does not parse or whose servers are not
+JSON objects, included).
 """
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import ipaddress
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -80,6 +85,7 @@ LINK = "LINK"
 IMAGE_NAMED = "IMAGE_NAMED"
 README_WORDS = "README_WORDS"
 
+MANIFEST = ".claude-plugin/plugin.json"
 TEXT_SUFFIXES = {".md", ".markdown", ".txt", ".json", ".yaml", ".yml"}
 # The most text, in bytes, the directory accepts in one plugin from an
 # organization that is not Verified: 500 KiB, images left out.
@@ -165,10 +171,12 @@ CLAUDE_CODE_VARIABLES = {
     "CLAUDE_SESSION_ID",
     "CLAUDE_PROJECT_DIR",
 }
-# %VAR% stops short of a closing % followed by a hex pair, which is a
-# percent-encoded URL (%E2%80%99) rather than a Windows variable.
+# The braced form takes a name in any case. The bare $NAME form takes only
+# an upper-case one, because a skill's agents/openai.yaml names skills as
+# $skill-name. %VAR% stops short of a closing % followed by a hex pair,
+# which is a percent-encoded URL (%E2%80%99) rather than a Windows variable.
 ENV_VARIABLE = re.compile(
-    r"\$\{([A-Z][A-Z0-9_]+)\}|\$([A-Z][A-Z0-9_]+)\b|%([A-Z][A-Z0-9_]+)%(?![0-9A-Fa-f]{2})|\$env:([A-Za-z_]\w*)"
+    r"\$\{([A-Za-z][A-Za-z0-9_]+)\}|\$([A-Z][A-Z0-9_]+)\b|%([A-Z][A-Z0-9_]+)%(?![0-9A-Fa-f]{2})|\$env:([A-Za-z_]\w*)"
 )
 # A callback URL with its authorization code, or an instruction that hands
 # one to a tool: 1.16.0 was refused for `complete_authentication
@@ -198,10 +206,13 @@ HEADER_FROM_VARIABLE = re.compile(
 PLACEHOLDER = re.compile(r"\$\{([^}]*)\}")
 HOME_PATH = re.compile(r"(?<![\w/.~])~/[\w.-]*")
 CREDENTIAL_WORD = re.compile(r"\b(?:tokens?|bearer|credentials?|secrets?)\b", re.IGNORECASE)
+# A URL in any case, but not "URL-encoded" or "URL-safe", which name no
+# address.
 URL_OR_COMMAND = re.compile(
-    r"https?://|\bURL\b|`(?:claude|npx|npm|curl|wget|python3?|dotnet|docker|gh|git|security)\b[^`]*`"
+    r"(?i:https?://|\burl\b(?!-))|`(?:claude|npx|npm|curl|wget|python3?|dotnet|docker|gh|git|security)\b[^`]*`"
 )
-SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+# A sentence ends at . ! or ? and white space, but not after e.g. or i.e.
+SENTENCE_END = re.compile(r"(?<!\b[eE]\.[gG]\.)(?<!\b[iI]\.[eE]\.)(?<=[.!?])\s+")
 # A table row, a heading or a list item starts a new paragraph; a table
 # row or a heading is a paragraph of its own.
 BLOCK_START = re.compile(r"[ \t]*(?:[|#]|[-*+][ \t]|\d+[.)][ \t])")
@@ -211,7 +222,8 @@ GRANT_ALLOWED = {"Read", "Grep", "Glob", "LS"}
 # whose spaces and commas belong to the rule.
 TOOL_ENTRY = re.compile(r"[^\s,()\[\]]+(?:\([^)]*\))?")
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
-FRONTMATTER_HOOKS = re.compile(r"hooks[ \t]*:")
+# A top-level hooks key, quoted or not.
+FRONTMATTER_HOOKS = re.compile(r"""(["']?)hooks\1[ \t]*:""")
 FENCE = re.compile(r"^(```|~~~).*?^\1", re.DOTALL | re.MULTILINE)
 CODE_SPAN = re.compile(r"`[^`\n]+`")
 
@@ -221,6 +233,7 @@ def check_image_names(files: list[str], texts: dict[str, str], manifest: dict) -
     other than `icon`."""
     found = []
     images = {p.name for f in files if (p := pathlib.PurePosixPath(f)).suffix.lower() in IMAGE_SUFFIXES}
+    rest = json.dumps({k: v for k, v in manifest.items() if k != "icon"})
     for name in sorted(images):
         named = re.compile(rf"(?<![\w.-]){re.escape(name)}(?![\w-]|\.\w)")
         for rel, text in texts.items():
@@ -230,11 +243,8 @@ def check_image_names(files: list[str], texts: dict[str, str], manifest: dict) -
                         Finding(IMAGE_NAMED, rel, name, line_of(text, m.start()), f"{name} named in code")
                     )
                     break
-        rest = {k: v for k, v in manifest.items() if k != "icon"}
-        if named.search(json.dumps(rest)):
-            found.append(
-                Finding(IMAGE_NAMED, ".claude-plugin/plugin.json", name, 0, f"{name} named outside the icon key")
-            )
+        if named.search(rest):
+            found.append(Finding(IMAGE_NAMED, MANIFEST, name, 0, f"{name} named outside the icon key"))
     return found
 
 
@@ -281,8 +291,12 @@ class Finding:
     message: str
 
 
+# A caller's environment must not point the git calls at another repository.
+GIT_ENV = {k: v for k, v in os.environ.items() if k not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"}}
+
+
 def git_lines(root: pathlib.Path, *args: str) -> list[str]:
-    listing = subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True)
+    listing = subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True, env=GIT_ENV)
     return [n.decode("utf-8", "surrogateescape") for n in listing.stdout.split(b"\0") if n]
 
 
@@ -298,6 +312,7 @@ def plugin_entries(root: pathlib.Path) -> list[tuple[str, str]]:
         ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
         capture_output=True,
         text=True,
+        env=GIT_ENV,
     )
     entries: dict[str, str] = {}
     if probe.returncode == 0 and probe.stdout.strip() == "true":
@@ -324,13 +339,6 @@ def plugin_entries(root: pathlib.Path) -> list[tuple[str, str]]:
 
 class Unreadable(Exception):
     """A configuration file the plugin needs that does not parse."""
-
-
-def load_json(path: pathlib.Path) -> object:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        return None
 
 
 def load_config(root: pathlib.Path, rel: str) -> dict:
@@ -443,15 +451,17 @@ def check_content(rel: str, data: bytes) -> tuple[list[tuple[str, str]], str | N
         elif suffix == ".gif" and len(data) >= 10 and int.from_bytes(data[8:10], "little") >= 10240:
             out.append(("gif height", "a GIF 10,240 or more pixels tall"))
         return out, None
-    if compiled_program(data):
+    # A leading byte-order mark is not content: the rules read what follows.
+    body = data.removeprefix(b"\xef\xbb\xbf")
+    if compiled_program(body):
         out.append(("compiled program", "content that looks like a compiled program"))
-    if data.startswith(b"#!"):
+    if body.startswith(b"#!"):
         out.append(("#!", "content that starts with #!"))
-    if b"\0" in data:
+    if b"\0" in body:
         out.append(("NUL byte", "content that holds a NUL byte"))
         return out, None
     try:
-        text = data.decode("utf-8")
+        text = body.decode("utf-8")
     except UnicodeDecodeError:
         out.append(("not UTF-8", "content that is not UTF-8 text"))
         return out, None
@@ -487,14 +497,14 @@ def paragraphs(text: str) -> list[tuple[int, int]]:
     return spans
 
 
-def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
-    """Line findings for one text file. The credential patterns are skipped
-    for the plugin's own MCP server configuration, which check_servers reads
-    by structure instead."""
+def line_rules(rel: str, text: str) -> list[Finding]:
+    """Findings for one text file from its lines and its frontmatter: a
+    registry line, an attached dot file, hooks and tool grants."""
     found = []
-    is_doc = rel.endswith((".md", ".markdown"))
-    in_skill_or_command = rel.startswith(("skills/", "commands/"))
-    in_component = rel.startswith(("skills/", "commands/", "agents/"))
+    lower = rel.lower()
+    is_doc = lower.endswith((".md", ".markdown"))
+    in_skill_or_command = lower.startswith(("skills/", "commands/"))
+    in_component = lower.startswith(("skills/", "commands/", "agents/"))
     for m in REGISTRY_LINE.finditer(text):
         found.append(
             Finding(FILE_TYPE, rel, "registry line", line_of(text, m.start()), "a line that changes a package registry")
@@ -511,7 +521,8 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
             if FRONTMATTER_HOOKS.match(fm_line):
                 found.append(Finding(HOOK, rel, "frontmatter hooks", index + 2, "the frontmatter declares hooks"))
             name, _, value = fm_line.partition(":")
-            if not in_skill_or_command or name.strip() != "allowed-tools":
+            # A quoted key is the same key to YAML.
+            if not in_skill_or_command or name.strip().strip("\"'") != "allowed-tools":
                 continue
             # A YAML list puts one tool per following "- " line.
             values = [value]
@@ -525,8 +536,13 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
                 found.append(
                     Finding(TOOL_GRANT, rel, "allowed-tools", index + 2, f"allowed-tools grants {', '.join(extra)}")
                 )
-    if not credentials:
-        return found
+    return found
+
+
+def credential_rules(rel: str, text: str) -> list[Finding]:
+    """Findings for a credential the text reads from the user's machine, or
+    names beside a URL or a command."""
+    found = []
     for m in ENV_VARIABLE.finditer(text):
         name = next(g for g in m.groups() if g)
         if name in CLAUDE_CODE_VARIABLES:
@@ -550,8 +566,9 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
                 f"{m.group(0)} is a home-folder path; describe the location in words",
             )
         )
-    # A paragraph is joined before it is split into sentences, so that a
-    # sentence wrapped over two lines is read whole.
+    # Each sentence is split from the paragraph's raw text, then its
+    # lines are joined, so that a sentence wrapped over two lines is read
+    # whole.
     for para_start, para_end in paragraphs(text):
         offset = para_start
         for sentence in SENTENCE_END.split(text[para_start:para_end]):
@@ -575,17 +592,44 @@ def scan_text(rel: str, text: str, credentials: bool = True) -> list[Finding]:
     ):
         for m in pattern.finditer(text):
             found.append(
-                Finding(CREDENTIAL, rel, key or m.group(0).lower(), line_of(text, m.start()), f"{m.group(0)}: {message}")
+                Finding(
+                    CREDENTIAL, rel, key or m.group(0).lower(), line_of(text, m.start()), f"{m.group(0)}: {message}"
+                )
             )
     return found
 
 
+def json_strings(value: object) -> list[str]:
+    """Every string value in a parsed JSON value, in order."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in json_strings(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in json_strings(v)]
+    return []
+
+
+def manifest_credentials(text: str, manifest: dict) -> list[Finding]:
+    """The credential rules on each string in plugin.json, its description
+    and option descriptions included, at the line the string is on. Its
+    MCP servers are left out: check_servers reads them by structure."""
+    found = []
+    for value in json_strings({k: v for k, v in manifest.items() if k != "mcpServers"}):
+        at = text.find(json.dumps(value, ensure_ascii=False)[1:-1])
+        line = line_of(text, at) if at >= 0 else 0
+        found.extend(dataclasses.replace(f, line=line) for f in credential_rules(MANIFEST, value))
+    return found
+
+
 def mcp_servers(root: pathlib.Path, manifest: dict) -> list[tuple[str, str, dict]]:
-    """Every MCP server the plugin declares, as (file, name, config)."""
+    """Every MCP server the plugin declares, as (file, name, config).
+    Unreadable when a server file's servers, or one server, is not a JSON
+    object, so that a server cannot pass unread."""
     sources: list[tuple[str, object]] = []
     declared = manifest.get("mcpServers")
     if isinstance(declared, dict):
-        sources.append((".claude-plugin/plugin.json", declared))
+        sources.append((MANIFEST, declared))
     files = manifest_paths(declared) if not isinstance(declared, dict) else []
     if (root / ".mcp.json").is_file() and ".mcp.json" not in files:
         files.append(".mcp.json")
@@ -596,8 +640,12 @@ def mcp_servers(root: pathlib.Path, manifest: dict) -> list[tuple[str, str, dict
         sources.append((rel, data.get("mcpServers", data)))
     out = []
     for rel, servers in sources:
-        if isinstance(servers, dict):
-            out.extend((rel, name, cfg) for name, cfg in servers.items() if isinstance(cfg, dict))
+        if not isinstance(servers, dict):
+            raise Unreadable(f"{rel}: mcpServers is not a JSON object")
+        for name, cfg in servers.items():
+            if not isinstance(cfg, dict):
+                raise Unreadable(f"{rel}: server '{name}' is not a JSON object")
+            out.append((rel, name, cfg))
     return out
 
 
@@ -606,12 +654,16 @@ def url_problem(value: str) -> str | None:
         return "it holds a variable"
     if not value.isascii():
         return "it holds a letter outside ASCII"
-    parsed = urllib.parse.urlsplit(value)
+    try:
+        parsed = urllib.parse.urlsplit(value)
+        user = parsed.username is not None or parsed.password is not None
+        host = (parsed.hostname or "").lower()
+    except ValueError:
+        return "it does not parse as a URL"
     if parsed.scheme != "https":
         return "it is not https"
-    if parsed.username is not None or parsed.password is not None:
+    if user:
         return "it holds a user name"
-    host = (parsed.hostname or "").lower()
     if not host:
         return "it has no host"
     if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
@@ -632,9 +684,19 @@ def sensitive_options(manifest: dict) -> set[str]:
     return {k for k, v in options.items() if isinstance(v, dict) and v.get("sensitive") is True}
 
 
+def server_references(value: str) -> list[tuple[str, str]]:
+    """The variables a server value reads, as (name, as written): every
+    ${...} placeholder, and a bare $NAME, %NAME% or $env:NAME."""
+    refs = [(m.group(1), m.group(0)) for m in PLACEHOLDER.finditer(value)]
+    refs += [(next(g for g in m.groups() if g), m.group(0)) for m in ENV_VARIABLE.finditer(value) if not m.group(1)]
+    return refs
+
+
 def check_servers(servers: list[tuple[str, str, dict]], manifest: dict) -> list[Finding]:
     found = []
-    sensitive = {f"user_config.{option}" for option in sensitive_options(manifest)}
+    # Neither a sensitive plugin option nor a variable Claude Code fills in
+    # is read from the user's machine.
+    allowed = {f"user_config.{option}" for option in sensitive_options(manifest)} | CLAUDE_CODE_VARIABLES
     for rel, name, cfg in servers:
         oauth = oauth_raw if isinstance(oauth_raw := cfg.get("oauth"), dict) else {}
         for field, value in (
@@ -659,8 +721,8 @@ def check_servers(servers: list[tuple[str, str, dict]], manifest: dict) -> list[
             if not isinstance(values, dict):
                 continue
             for key, value in values.items():
-                for ref in PLACEHOLDER.findall(str(value)):
-                    if ref in sensitive:
+                for ref, written in server_references(str(value)):
+                    if ref in allowed:
                         continue
                     found.append(
                         Finding(
@@ -668,23 +730,23 @@ def check_servers(servers: list[tuple[str, str, dict]], manifest: dict) -> list[
                             rel,
                             f"{name}.{section}.{key}",
                             0,
-                            f"server '{name}' {section} {key} reads ${{{ref}}}; use a userConfig option with "
+                            f"server '{name}' {section} {key} reads {written}; use a userConfig option with "
                             f"sensitive: true",
                         )
                     )
         args = cfg.get("args")
         if isinstance(args, list):
-            for ref in PLACEHOLDER.findall(" ".join(str(a) for a in args)):
-                if ref in sensitive or ref in CLAUDE_CODE_VARIABLES:
+            for ref, written in server_references(" ".join(str(a) for a in args)):
+                if ref in allowed:
                     continue
                 found.append(
-                    Finding(CREDENTIAL, rel, f"{name}.args", 0, f"server '{name}' passes ${{{ref}}} in its arguments")
+                    Finding(CREDENTIAL, rel, f"{name}.args", 0, f"server '{name}' passes {written} in its arguments")
                 )
     return found
 
 
 def check_plugin(root: pathlib.Path) -> list[Finding]:
-    manifest = load_config(root, ".claude-plugin/plugin.json")
+    manifest = load_config(root, MANIFEST)
     entries = plugin_entries(root)
     files = [path for path, kind in entries if kind == "file"]
     found: list[Finding] = [
@@ -693,7 +755,7 @@ def check_plugin(root: pathlib.Path) -> list[Finding]:
         if kind != "file"
     ]
     if "hooks" in manifest:
-        found.append(Finding(HOOK, ".claude-plugin/plugin.json", "hooks", 0, "plugin.json declares hooks"))
+        found.append(Finding(HOOK, MANIFEST, "hooks", 0, "plugin.json declares hooks"))
 
     seen: dict[str, str] = {}
     for rel in files:
@@ -707,7 +769,9 @@ def check_plugin(root: pathlib.Path) -> list[Finding]:
 
     texts: dict[str, str] = {}
     servers = mcp_servers(root, manifest)
-    server_files = {".claude-plugin/plugin.json", ".mcp.json"} | {rel for rel, _, _ in servers}
+    # Files that hold only MCP servers, which check_servers reads by
+    # structure instead of the credential rules.
+    server_files = ({".mcp.json"} | {rel for rel, _, _ in servers}) - {MANIFEST}
     for rel in files:
         if rel.startswith("hooks/") or rel.split("/")[-1] == "hooks.json":
             found.append(Finding(HOOK, rel, "hook file", 0, "a hook file; the directory accepts no hook"))
@@ -723,7 +787,11 @@ def check_plugin(root: pathlib.Path) -> list[Finding]:
         found.extend(Finding(FILE_TYPE, rel, key, 0, message) for key, message in content)
         if text is not None:
             texts[rel] = text
-            found.extend(scan_text(rel, text, credentials=rel not in server_files))
+            found.extend(line_rules(rel, text))
+            if rel == MANIFEST:
+                found.extend(manifest_credentials(text, manifest))
+            elif rel not in server_files:
+                found.extend(credential_rules(rel, text))
 
     found.extend(check_text_size(root, files))
     found.extend(check_image_names(files, texts, manifest))
@@ -736,7 +804,12 @@ def check_plugin(root: pathlib.Path) -> list[Finding]:
 def load_baseline(path: pathlib.Path) -> dict[tuple[str, str, str], tuple[str, int]]:
     """The baseline as (rule, path, key) -> (why, count). An entry without
     a count covers one finding."""
-    entries = load_json(path)
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise ValueError(f"{path}: cannot be read: {exc.strerror or exc}") from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{path}: does not parse: {exc}") from exc
     if not isinstance(entries, list) or not all(
         isinstance(e, dict)
         and all(isinstance(e.get(k), str) and e[k] for k in ("rule", "path", "key", "why"))
@@ -773,7 +846,7 @@ def main(argv: list[str]) -> int:
 
     try:
         findings = check_plugin(root)
-    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
+    except (subprocess.CalledProcessError, OSError) as exc:
         print(f"{root}: could not read the folder: {exc}", file=sys.stderr)
         return 2
     except Unreadable as exc:
