@@ -5,7 +5,7 @@
 ## Patterns seen
 
 - **A behavioural sentence in fewer than five skill docs.** Run the grep `AGENTS.md` gives on a distinctive phrase of
-  each changed sentence, and compare the counts with the exceptions it allows.
+  each changed sentence, and compare the counts with the exceptions it allows, and check the PR states both counts.
 - **A disclosure that names one harness.** A privacy note about what the plugin sends that named Claude Code while
   Claude Desktop sends it too (#108).
 - **An accepted risk stated smaller than it is.** Removing a safeguard (a hook) described as costing "extra polling"
