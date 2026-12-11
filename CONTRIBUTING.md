@@ -165,7 +165,7 @@ The plugin declares no MCP server (see AGENTS.md, "The Claude plugin declares no
 
 To test the skill's own setup recipe, which is the path a Claude plugin directory install takes, leave out the `claude mcp add` line: the first OutSystems prompt should ask for the tenant, register `outsystems` at user scope, ask for a restart, and then sign in. To test the upgrade path, install 1.16.1 with its `--config tenant_hostname=<host>` first, then update: `plugin:outsystems:outsystems` should leave `claude mcp list`, and the next OutSystems prompt should register `outsystems` with the same tenant.
 
-Check the directory's rules locally with `claude plugin validate --profile directory --strict ./claude` and `bash .github/tests/claude-plugin-size.test.sh`. Do not add a server back, inline or in a `claude/.mcp.json`; `.github/tests/plugin-version-lockstep.test.sh` fails on either.
+Check the directory's rules locally with `claude plugin validate --profile directory --strict ./claude`, `python3 .github/tests/directory-rules.py --baseline .github/tests/directory-rules-baseline.json claude` and `bash .github/tests/claude-plugin-size.test.sh`, the commands the `directory-rules.yml` and `plugin-version.yml` workflows run on `claude/`. Do not add a server back, inline or in a `claude/.mcp.json`; `.github/tests/plugin-version-lockstep.test.sh` fails on either.
 
 ### Claude Desktop
 
