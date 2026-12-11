@@ -36,7 +36,8 @@ Review scopes: agent-facing
 
 Run `.github/tests/run.sh` at the PR head, and the suites `CONTRIBUTING.md` (Testing) names for the folders the PR
 touches: the pytest and Node suites in `tests/skills` and `tests/viewer`, and the offline suites in
-`tests/legacy-modernization` for the legacy-modernization skills' scripts. `skills-tests.yml` runs them only for some
+`tests/legacy-modernization` for the legacy-modernization skills' scripts (`AGENTS.md`, The legacy-modernization
+plugin, Tests). `skills-tests.yml` runs them only for some
 paths, so a PR that touches only `legacy-modernization/agents/`, `commands/` or `app/` gets none in CI, and a skipped
 suite is not a pass. For the version check, fetch `pull/<n>/merge` and run `.github/tests/plugin-version-bump.sh
 origin/main FETCH_HEAD`, as CI does on the merge checkout. GitHub refreshes that ref only when it recomputes
@@ -52,8 +53,10 @@ local run is the current one. Say in the review which suites ran and which could
 both phrases it asks for (the sentence at 5 of 5, and the setup clause at 4 of 5, with the root `SKILL.md` at 0, as the
 common case: count what the phrase really returns in each file, as `AGENTS.md` says), check the PR states both counts,
 and report any count that is not what the exceptions there allow. A difference in `## Rules`,
-`## Tools at a glance`, `### Caveats`, `## Workflows` or `## Feedback`, beyond the two wording drifts `AGENTS.md`
-lists, that changes what one harness's agent does is a **MUST**; a wording-only difference is a **SHOULD**.
+`## Tools at a glance`, `### Caveats`, `## Workflows` or `## Feedback`, beyond the drifts and exceptions `AGENTS.md`
+lists (the two wording drifts, setup recipes, host-specific affordances such as the Claude-only slash command and the
+Kiro-only pacing bullets, and per-harness Authenticating), that changes what one harness's agent does is a **MUST**; a
+wording-only difference is a **SHOULD**.
 
 ### 3. An instruction works on every harness that loads it (SHOULD)
 
@@ -111,5 +114,5 @@ what is logged) names every harness that does it.
 
 - What the suites that ran on this PR already fail on (`CONTRIBUTING.md`, Testing, lists them, and which paths run
   them).
-- Wording, tone and length of skill text, unless it is false, ambiguous between two actions, or missing what the agent
-  needs to act.
+- Wording, tone and length of skill text, unless it is false, ambiguous between two actions, missing what the agent
+  needs to act, or different between the five skill docs (rule 2).
