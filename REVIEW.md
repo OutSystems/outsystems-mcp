@@ -47,8 +47,9 @@ the current one. Say in the review which suites ran and which could not.
 ### 2. Behavioural text changes in all five skill docs (MUST if an agent acts differently; SHOULD for wording)
 
 `AGENTS.md` ("Skill docs must stay in lockstep across hosts") is the rule and gives the grep that checks it. Run it with
-both phrases it asks for (the sentence at 5 of 5, and the setup clause at 4 of 5, with the root `SKILL.md` at 0), check
-the PR states both counts, and report any count that is not what the exceptions there allow. A difference in `## Rules`,
+both phrases it asks for (the sentence at 5 of 5, and the setup clause at 4 of 5, with the root `SKILL.md` at 0, as the
+common case: count what the phrase really returns in each file, as `AGENTS.md` says), check the PR states both counts,
+and report any count that is not what the exceptions there allow. A difference in `## Rules`,
 `## Tools at a glance`, `### Caveats`, `## Workflows` or `## Feedback`, beyond the two wording drifts `AGENTS.md`
 lists, that changes what one harness's agent does is a **MUST**; a wording-only difference is a **SHOULD**.
 
