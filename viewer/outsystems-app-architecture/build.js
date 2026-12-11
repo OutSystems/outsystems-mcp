@@ -17,7 +17,8 @@
  *
  *   {
  *     schema: 3,
- *     app: { key, name, type, revision, description, date },
+ *     app: { key, name, type, revision, mainRevision?, description, date },
+ *                     // mainRevision: app_info's, when an integer; revision can be a branch's
  *     uiFlows: [{ key, name }],
  *     screens: [{ k, n, flow, desc, pub, date, title?, inputs: [{ n, t, req? }] }],
  *     actions: [{ k, n, kind: "action"|"client"|"service", desc, pub,
@@ -36,7 +37,8 @@
  *     deployments: { fetchedAt, latestRevision,
  *                    envs: [{ k, n, purpose, status: "deployed"|"not-deployed"|"unknown"|"n/a",
  *                             rev?, at?, behind?, reason? }] }|null,
- *     revisions: { rows: [{ rev, at, digest, tag? }], total }|null,   // newest first, at most 10
+ *     revisions: { rows: [{ rev, at, digest, tag?, branch? }], total }|null,   // newest first, at most 10;
+ *                     // branch: { rev|null } on a row app_revisions marks isMain: false
  *     inheritedCount: number,         // every inherited entity row, platform modules included
  *     inheritedBuiltinCount: number   // inherited rows from platform modules: counted, not listed
  *   }
@@ -875,7 +877,13 @@
     return { fetchedAt, latestRevision: latest, envs: out };
   }
 
-  /** Newest-first compact rows from an app_revisions page: {rev, at, digest, tag?}. */
+  /**
+   * Newest-first compact rows from an app_revisions page: {rev, at, digest, tag?, branch?}.
+   * A row the server marks `isMain: false` is a branch's revision, which no
+   * environment runs: it keeps its place and gets `branch: { rev }`, the
+   * branch's own number (`branchRevision`) or null. A row without `isMain`
+   * (an older server, or branch information it could not read) is left as is.
+   */
   function buildRevisions(raw) {
     if (raw === null || raw === undefined) return null;
     const rows = [];
@@ -884,6 +892,10 @@
       const at = get(r, 'revisionDateTime'), digest = get(r, 'modelDigest');
       const item = { rev: r.revision, at: truthy(at) ? at : '', digest: truthy(digest) ? digest : '' };
       if (truthy(get(r, 'tag'))) item.tag = r.tag;
+      if (get(r, 'isMain') === false) {
+        const branchRev = get(r, 'branchRevision');
+        item.branch = { rev: pyInt(branchRev) ? branchRev : null };
+      }
       rows.push(item);
     }
     rows.sort((a, b) => num(b.rev) - num(a.rev));
@@ -938,6 +950,10 @@
       description: truthy(description) ? description : '',
       date: pySlice(truthy(revisionDateTime) ? revisionDateTime : '', 10),
     };
+    // `revision` is the app's latest, which can be a branch's; `mainRevision`
+    // is main's, the one environments can run.
+    const mainRevision = get(appInfo, 'mainRevision');
+    if (pyInt(mainRevision)) app.mainRevision = mainRevision;
 
     // UI flows (derived from the screens) and screens.
     const uiFlows = new Map();
@@ -1057,7 +1073,7 @@
       // The env_apps files were saved as the calls returned: the oldest one
       // dates the snapshot, shown "as of" because deployments change without
       // the app's revision changing.
-      deployments = buildDeployments(envList, envApps, appKey, app.revision,
+      deployments = buildDeployments(envList, envApps, appKey, mainRevisionOf(app),
         isoUtc(appsMtimes.length ? Math.min(...appsMtimes) : now), app.type);
     }
     const revisions = buildRevisions(readOptional(input.revisions || null, 'revisions', log));
@@ -1441,6 +1457,11 @@
     ].join('\n');
   }
 
+  /** Main's latest revision: `mainRevision` when the server sent it, else `revision`. */
+  function mainRevisionOf(app) {
+    return app && pyInt(app.mainRevision) ? app.mainRevision : app && app.revision;
+  }
+
   /** A download name for the saved report. */
   function reportFileName(bundle) {
     const name = String((bundle.app && bundle.app.name) || 'app').normalize('NFKD').replace(/[^\w.-]+/g, '-')
@@ -1453,7 +1474,7 @@
     BuildError, BadInput, BadPage, TruncatedSection, MissingFile, KeyErr, ShapeError, ManifestError, StaleBundle,
     unwrapToolResult, readJson, isErrorResult, readOptional, loadSection, isOwned, actionKind, parseTs, isoUtc,
     parseRecords, signature, cleanTitle, screenInputs, refsDeps, refsCoverage, refsCacheVerdict, connectionDeps,
-    mergeDeps, buildDeployments, buildRevisions, buildBundle, bundleSchema, readSavedBundle, summaryLines,
+    mergeDeps, buildDeployments, buildRevisions, mainRevisionOf, buildBundle, bundleSchema, readSavedBundle, summaryLines,
     parseManifest, manifestFiles, locateFiles, isAbsolutePath, baseName, buildFromManifest, describeError,
     savedReportScript, savedReportHtml, reportFileName, sha256Base64,
   };

@@ -325,6 +325,28 @@ test('env_apps keeps only the exact app key', () => {
   assert.equal(dep.latestRevision, 13);
 });
 
+test('deployments count behind from mainRevision, not a branch\'s latest revision', () => {
+  const info = Object.assign(fixtureJson('app-info.json'), { revision: 15, mainRevision: 14 });
+  const b = bundleOf({
+    appInfo: ref('app-info.json', info),
+    envList: ref('env-list.json', { results: [{ key: 'd', name: 'dev', purpose: 'Development', order: 0 }] }),
+    envApps: [['d', ref('env-apps-d.json', envApps([{ applicationKey: info.assetKey, name: 'App', revision: 14 }]))]],
+  });
+  assert.equal(b.app.revision, 15);
+  assert.equal(b.app.mainRevision, 14);
+  assert.equal(b.deployments.latestRevision, 14);
+  const dev = b.deployments.envs[0];
+  assert.equal(dev.rev, 14);
+  assert.ok(!dev.behind, 'Development runs main\'s latest: nothing behind');
+  assert.equal(B.mainRevisionOf({ revision: 15 }), 15);
+  assert.equal(B.mainRevisionOf({ revision: 15, mainRevision: 14 }), 14);
+  assert.equal(bundleOf({ appInfo: ref('app-info.json', Object.assign(info, { mainRevision: null })) }).app.mainRevision, undefined);
+  const view = viewerText('view.js');
+  assert.match(view, /const mainRev = app\.mainRevision != null \? app\.mainRevision : app\.revision;/);
+  assert.match(view, /'hdr-rev'\)\.textContent  = `r\$\{mainRev\}`/);
+  assert.match(view, /'ctx-rev'\)\.textContent  = `r\$\{mainRev\}`/);
+});
+
 test('a truncated env_apps without a match is unknown, not undeployed', () => {
   let dep = B.buildDeployments(ENVS, {
     d: envApps(Array(3).fill({ applicationKey: 'x', name: 'App2' }), true),
@@ -348,6 +370,35 @@ test('revisions are compact, newest first', () => {
   assert.deepEqual(r.rows[0], { rev: 13, at: '2026-09-01T03:07:35.990488Z', digest: 'a0000070-0000-4000-8000-000000000070' });
   r = B.buildRevisions({ results: [{ revision: 1, tag: 'v1' }, { revision: 2 }], total: 2 });
   assert.deepEqual(r.rows, [{ rev: 2, at: '', digest: '' }, { rev: 1, at: '', digest: '', tag: 'v1' }]);
+});
+
+test('revisions label a branch\'s rows from isMain and keep main\'s as they were', () => {
+  const r = B.buildRevisions({ results: [
+    { revision: 15, isMain: false, branchKey: 'b-1', branchRevision: 2 },
+    { revision: 14, isMain: true },
+    { revision: 13, isMain: false, branchKey: 'b-1' },
+    { revision: 12 },
+  ], total: 15 });
+  assert.equal(r.total, 15);
+  assert.deepEqual(r.rows, [
+    { rev: 15, at: '', digest: '', branch: { rev: 2 } },
+    { rev: 14, at: '', digest: '' },
+    { rev: 13, at: '', digest: '', branch: { rev: null } },
+    { rev: 12, at: '', digest: '' },
+  ]);
+});
+
+test('the recent-revisions table labels a branch\'s rows as not main', () => {
+  // view.js runs inside the saved report with no access to build.js, so the
+  // label is its own function: take its source from view.js and run it.
+  const src = viewerText('view.js');
+  const fn = src.match(/function branchLabel\(r\) \{[\s\S]*?\n    \}\n/);
+  assert.ok(fn, 'view.js defines branchLabel');
+  const branchLabel = new Function(`${fn[0]}; return branchLabel;`)();
+  assert.equal(branchLabel({ rev: 15, branch: { rev: 2 } }), ' · branch revision 2, not main');
+  assert.equal(branchLabel({ rev: 13, branch: { rev: null } }), ' · branch, not main');
+  assert.equal(branchLabel({ rev: 14 }), '');
+  assert.match(src, /r\.tag \? ' · ' \+ r\.tag : ''\}\$\{branchLabel\(r\)\}/, 'the revisions table appends the label');
 });
 
 // ---- harness truncation and bad input -----------------------------------------------

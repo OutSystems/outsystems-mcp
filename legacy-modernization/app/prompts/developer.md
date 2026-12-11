@@ -839,7 +839,7 @@ which tool does which step.
 | Prompt | same call | `mentor_prompt`; reference only the app you are building, and name any other app the prompt refers to in the message text |
 | Poll | `mentor_get_run` | `mentor_get_run` |
 | Cancel | `mentor_cancel` | `mentor_cancel_prompt` |
-| Publish | `publish_start` | a `mentor_prompt` whose message is `Publish`, referencing the app (`mentor_publish` is retired); poll `mentor_get_run` until its events carry the publish acceptance, then `publish_status` with the publication key it carries |
+| Publish | `publish_start` (the remote server withholds it: it takes an OML file) | a `mentor_prompt` whose message is `Publish`, referencing the app (`mentor_publish` is retired); poll `mentor_get_run` until its events carry the publish acceptance, then `publish_status` with the publication key it carries |
 | Session handle | a session id + a refreshed session token from each terminal result | the session id only — **there is no token**, and publishing takes **no environment** (it can only reach the connected dev environment) |
 | Close | — | `mentor_close_session` |
 
@@ -848,7 +848,9 @@ whole handle: keep it for the life of the build, reuse it for every chunk, and
 return it in your `BuildReport` in place of the id/token pair. **Say which
 surface you found** in your first progress line and in the handoff — a caller
 told to expect a token that cannot exist will send you hunting for it. Resolve
-the running URL with `env_app` on either surface. Everything
+the running URL with `env_app` on either surface. These flows work on main;
+to work on a branch of the app, follow the main `outsystems` skill's Work on
+a branch instead, whose Branches table names its tools. Everything
 below that is not a tool name — the chunk cadence, the ~5-change ceiling, the
 verification discipline — applies identically to both.
 
@@ -861,7 +863,8 @@ surface, substitute per the table above:
    keep the session id and token from the terminal result. Starting from the app is
    for the FIRST edit on an app only — every later edit **resumes the same session**
    with a fresh context (session policy below).
-3. `mcp__outsystems__publish_start` with that session → poll `publish_status` until
+3. `mcp__outsystems__publish_start` with that session, where the server offers it
+   (the remote server doesn't: use the session-based Publish row) → poll `publish_status` until
    terminal (`publish_logs` on failure).
    **A deploy-stage failure needs a different tool.** `OS-DPL-50205` "Model features
    validation failed" is a deploy-time check mentor cannot see (it reports

@@ -3,7 +3,8 @@
 # it: run it locally before pushing a change to `ai-review.yml`, whose
 # shell steps only ever execute on a privileged runner otherwise, to any
 # skill doc, whose deployment-impact recipe two suites here check and whose
-# withheld-graph caveat and root-list caveat one suite each checks.
+# withheld-graph caveat, root-list caveat and branch workflow one suite
+# each checks.
 # `skills-tests.yml` runs one suite on its own: skill-platform-check.test.sh.
 # `plugin-version.yml` runs plugin-version-lockstep.test.sh and
 # claude-plugin-size.test.sh on every pull request and on every push to

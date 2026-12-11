@@ -82,11 +82,13 @@ function appArchitectureView(APP_DATA) {
     document.getElementById('hdr-name').textContent = `${app.name} — Architecture`;
     document.getElementById('hdr-sub').textContent  = app.description || app.type;
     document.getElementById('hdr-key').textContent  = `${(app.key || '').slice(0,8)} · ${app.name}`;
-    document.getElementById('hdr-rev').textContent  = `r${app.revision}`;
+    // Main's revision: app.revision can be a branch's.
+    const mainRev = app.mainRevision != null ? app.mainRevision : app.revision;
+    document.getElementById('hdr-rev').textContent  = `r${mainRev}`;
     document.getElementById('hdr-type').textContent = app.type;
     document.getElementById('ctx-key').textContent  = `${(app.key||'').slice(0,8)}…${(app.key||'').slice(-5)}`;
     document.getElementById('ctx-type').textContent = app.type;
-    document.getElementById('ctx-rev').textContent  = `r${app.revision}`;
+    document.getElementById('ctx-rev').textContent  = `r${mainRev}`;
     document.getElementById('ctx-date').textContent = app.date || '—';
     document.getElementById('ctx-inherited').textContent = (D.inheritedBuiltinCount ? `${D.inheritedCount || 0} (${D.inheritedBuiltinCount} platform, hidden)` : String(D.inheritedCount || 0));
 
@@ -244,7 +246,7 @@ function appArchitectureView(APP_DATA) {
       font: { color: '#0A0A0F', size: 18, face: FACE },
       shape: 'dot', size: 38, borderWidth: 3,
       meta: { cat: 'App', type: app.type, name: app.name,
-              desc: app.description || `${app.type} · rev ${app.revision}` }
+              desc: app.description || `${app.type} · rev ${app.mainRevision != null ? app.mainRevision : app.revision}` }
     });
 
     // Layer hubs
@@ -557,13 +559,18 @@ function appArchitectureView(APP_DATA) {
         return [a.n, attrType(a) + (tags ? ` — ${tags}` : '')];
       });
     }
+    // A branch's revision runs in no environment: say so next to its date.
+    function branchLabel(r) {
+      if (!r.branch) return '';
+      return r.branch.rev !== null && r.branch.rev !== undefined ? ` · branch revision ${r.branch.rev}, not main` : ' · branch, not main';
+    }
     function renderDetail(box, m) {
       const it = m.item || {};
       if (m.cat === 'App') {
         const revs = (D.revisions && D.revisions.rows) || [];
         if (revs.length) {
           const s = section(box, `Recent revisions (${revs.length} of ${D.revisions.total})`);
-          table(s, revs.map(r => [`r${r.rev}`, `${(r.at || '').slice(0, 10)}${r.tag ? ' · ' + r.tag : ''}`]));
+          table(s, revs.map(r => [`r${r.rev}`, `${(r.at || '').slice(0, 10)}${r.tag ? ' · ' + r.tag : ''}${branchLabel(r)}`]));
         }
         return;
       }
