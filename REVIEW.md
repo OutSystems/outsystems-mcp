@@ -55,7 +55,7 @@ common case: count what the phrase really returns in each file, as `AGENTS.md` s
 and report any count that is not what the exceptions there allow. A difference in `## Rules`,
 `## Tools at a glance`, `### Caveats`, `## Workflows` or `## Feedback`, beyond the drifts and exceptions `AGENTS.md`
 lists (the two wording drifts, setup recipes, host-specific affordances such as the Claude-only slash command and the
-Kiro-only pacing bullets, and per-harness Authenticating), that changes what one harness's agent does is a **MUST**; a
+Kiro-only pacing bullets, and per-harness Authenticating, except the `tenant_not_allowed` sentence in its Reactive paragraph, which stays byte-identical across all five), that changes what one harness's agent does is a **MUST**; a
 wording-only difference is a **SHOULD**.
 
 ### 3. An instruction works on every harness that loads it (SHOULD)
