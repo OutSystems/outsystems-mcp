@@ -9,8 +9,8 @@ the CI review's contracts (`.github/workflows/ai-review.yml`); they comment and 
 skip a check because they cover it.
 
 Severities (a rule's own heading severity wins over these definitions): **MUST** names a harness, an input or a
-user that gets a wrong result; **SHOULD** is right today and
-wrong after a plausible change; **COULD** changes nothing a user or an agent can observe.
+user that gets a wrong result; **SHOULD** is right today and wrong after a plausible change; **COULD** changes nothing
+a user or an agent can observe.
 
 The line below is read by review agents that support review scopes; nothing in this repository reads it. It turns on
 their checks for text a model acts on (`agent-facing`). The other scopes (`service`, `governance`, `counterparts`) do
@@ -25,9 +25,8 @@ Review scopes: agent-facing
   like code: "the agent is told X, so it does Y, and the server or the harness does Z".
 - **Every harness in `AGENTS.md`'s table loads it differently.** A sentence that works in Claude Code can be wrong in
   Claude Desktop, Kiro, Copilot or Cursor.
-- **The MCP server ships separately.** It is hosted separately, on its own schedule.
-  A skill doc that a user installs today talks to whatever server their tenant runs, which may be older than the
-  server change the PR relies on.
+- **The MCP server ships separately.** It is hosted separately, on its own schedule. A skill doc that a user installs
+  today talks to whatever server their tenant runs, which may be older than the server change the PR relies on.
 - **Not every check runs in CI.** `CONTRIBUTING.md` (Testing) says which suites CI runs (the version check and the
   directory edition suite among them) and that no CI runs `.github/tests/run.sh` itself.
 
@@ -35,14 +34,17 @@ Review scopes: agent-facing
 
 ### 1. Run the local suites against the current `main` (MUST when one fails)
 
-Run `.github/tests/run.sh` at the PR head, and the pytest and Node suites `CONTRIBUTING.md` (Testing) names for the
-folders the PR touches: `skills-tests.yml` runs them only for some paths, so a PR that touches only
-`legacy-modernization/agents/`, `commands/` or `app/` gets none in CI, and a skipped suite is not a pass. For the
-version check, fetch `pull/<n>/merge` and run `.github/tests/plugin-version-bump.sh origin/main FETCH_HEAD`, as CI
-does on the merge checkout: a branch that is behind `main` is not failed for `main`'s own bump, and a version that was
-above `main` when the branch was cut and equals it now is caught. CI runs the bump check on each push to a pull
-request, but its result is for the base as of that run and nothing re-runs it when `main` moves, so the local run is
-the current one. Say in the review which suites ran and which could not.
+Run `.github/tests/run.sh` at the PR head, and the suites `CONTRIBUTING.md` (Testing) names for the folders the PR
+touches: the pytest and Node suites in `tests/skills` and `tests/viewer`, and the offline suites in
+`tests/legacy-modernization` for the legacy-modernization skills' scripts. `skills-tests.yml` runs them only for some
+paths, so a PR that touches only `legacy-modernization/agents/`, `commands/` or `app/` gets none in CI, and a skipped
+suite is not a pass. For the version check, fetch `pull/<n>/merge` and run `.github/tests/plugin-version-bump.sh
+origin/main FETCH_HEAD`, as CI does on the merge checkout. GitHub refreshes that ref only when it recomputes
+mergeability, and leaves it as it was when the PR has conflicts, so check that its first parent is the current
+`origin/main` before trusting the result. A branch that is behind `main` is not failed for `main`'s own bump, and a
+version that was above `main` when the branch was cut and equals it now is caught. CI runs the bump check on each push
+to a pull request, but its result is for the base as of that run and nothing re-runs it when `main` moves, so the
+local run is the current one. Say in the review which suites ran and which could not.
 
 ### 2. Behavioural text changes in all five skill docs (MUST if an agent acts differently; SHOULD for wording)
 
@@ -78,25 +80,26 @@ when the plugin's text is older.
 ### 6. Shipped scripts are run, not read (MUST when a check reports a pass it did not earn)
 
 The plugins ship checkers and builders (`check_report_ids.py`, `check_pack.py`, `scaffold_pack.py`, the test evidence
-pack's Node scripts). The viewers under `viewer/` have their own suites in `tests/viewer`. Run them against crafted
-inputs; the shapes that fooled them before are in `.claude/review-patterns/test-quality/checks-that-cannot-fail.md`. A
-check that reports a failure as a pass is a **MUST**. One bad row that stops the whole check and hides every other
-mismatch is a **SHOULD**.
+pack's Node scripts). Run them against crafted inputs; the shapes that fooled them before are in
+`.claude/review-patterns/test-quality/checks-that-cannot-fail.md`. A check that reports a failure as a pass is a
+**MUST**. One bad row that stops the whole check and hides every other mismatch is a **SHOULD**. The viewers under
+`viewer/` have their own suites in `tests/viewer`.
 
 ### 7. A pin test can fail (SHOULD)
 
-The `.github/tests/*.test.sh` pins on skill and lockstep text, and the pytest suites, exist to fail on drift. For each
-check a PR adds, name the edit to the pinned file that it would miss. The other shell suites test a script or a
-workflow step (`CONTRIBUTING.md`, Testing, separates them): for those, name an input that must make the script or step
-fail, and check the test feeds it (`.claude/review-patterns/test-quality/checks-that-cannot-fail.md` lists the shapes
-seen).
+The `.github/tests/skill-*.test.sh` and `spec_*.test.sh` pins on skill and lockstep text, and the pytest suites, exist
+to fail on drift. For each check a PR adds, name the edit to the pinned file that it would miss. The other shell
+suites test a script or a workflow step (`CONTRIBUTING.md`, Testing, separates them): for those, name an input that
+must make the script or step fail, and check the test feeds it
+(`.claude/review-patterns/test-quality/checks-that-cannot-fail.md` lists the shapes seen).
 
 ### 8. Frontmatter describes this plugin (SHOULD)
 
 A skill's `description` and `compatibility` describe what this repository's plugin does on the harnesses it supports,
 not the upstream project the content came from. The Beta skills declare no `allowed-tools` at all; the main skill docs
 declare no MCP tools there and nothing beyond `Read`, `Grep`, `Glob` and `LS`. The agent files (`claude/agents/`,
-`legacy-modernization/`) list their MCP tools, each in both forms `AGENTS.md` gives.
+`legacy-modernization/`) and the legacy-modernization skills (for example `legacy-requirements-extraction`) list their
+MCP tools, each in both forms `AGENTS.md` gives.
 
 ### 9. Public content (MUST)
 

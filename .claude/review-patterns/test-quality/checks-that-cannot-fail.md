@@ -1,9 +1,9 @@
 # Checks that cannot fail, and checks that pass what they should fail
 
-Most of this repository's tests are pins on text (`.github/tests/skill-*.test.sh` and the lockstep suites), tests of a
-script or a workflow step (the other `.test.sh` files) and the checkers the plugins ship. CI runs only
-part of them (`CONTRIBUTING.md`, Testing), so run `.github/tests/run.sh` and the shipped script under review against
-crafted inputs, and name the edit a new check would miss.
+Most of this repository's tests are pins on text (`.github/tests/skill-*.test.sh`, `spec_*.test.sh` and the lockstep
+suites), tests of a script or a workflow step (the other `.test.sh` files) and the checkers the plugins ship. CI runs
+only part of them (`CONTRIBUTING.md`, Testing), so run `.github/tests/run.sh` and the shipped script under review
+against crafted inputs, and name the edit a new check would miss.
 
 ## Patterns seen
 
