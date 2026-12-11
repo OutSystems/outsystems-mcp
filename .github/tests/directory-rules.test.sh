@@ -375,10 +375,25 @@ P=$(new_plugin); mkdir -p "$P/extras"
 printf '{"name": "demo", "version": "1.0.0", "icon": "./.claude-plugin/icon.png", "commands": ["./extras/run.md"]}\n' > "$P/.claude-plugin/plugin.json"
 printf -- '---\ndescription: Run.\nhooks:\n  Stop: []\n---\n\nRun it.\n' > "$P/extras/run.md"
 expect_finding "hooks in a command file plugin.json names" "$P" LOCAL_CODE_HOOK_COMMAND 'extras/run\.md:3  the frontmatter declares hooks$'
+P=$(new_plugin); mkdir -p "$P/extras"
+printf '{"name": "demo", "version": "1.0.0", "icon": "./.claude-plugin/icon.png", "commands": {"run": {"source": "./extras/run.md"}}}\n' > "$P/.claude-plugin/plugin.json"
+printf -- '---\ndescription: Run.\nhooks:\n  Stop: []\n---\n\nRun it.\n' > "$P/extras/run.md"
+expect_finding "hooks in a command file a named command's source gives" "$P" LOCAL_CODE_HOOK_COMMAND 'extras/run\.md:3  the frontmatter declares hooks$'
+P=$(new_plugin)
+printf '%s\n' '{"name": "demo", "version": "1.0.0", "icon": "./.claude-plugin/icon.png", "commands": {"hi": {"content": "---\nallowed-tools: Read, Bash\nhooks:\n  Stop: []\n---\nSay hi."}}}' > "$P/.claude-plugin/plugin.json"
+expect_finding "allowed-tools in a command's inline content" "$P" LOCAL_CODE_TOOL_GRANT '\.claude-plugin/plugin\.json  command .hi.: allowed-tools grants Bash$'
+check_match "hooks in a command's inline content: reported" "$OUT" \
+  "^FAIL  LOCAL_CODE_HOOK_COMMAND  \.claude-plugin/plugin\.json  command .hi.: the frontmatter declares hooks$"
+P=$(new_plugin)
+printf '{"name": "demo", "version": "1.0.0", "icon": "./.claude-plugin/icon.png", "commands": {"run": {"content": "Run it.", "allowedTools": ["Read", "Bash(git *)"]}}}\n' > "$P/.claude-plugin/plugin.json"
+expect_finding "a named command's allowedTools" "$P" LOCAL_CODE_TOOL_GRANT '\.claude-plugin/plugin\.json  command .run. allowedTools grants Bash\(git \*\)$'
+P=$(new_plugin)
+printf '{"name": "demo", "version": "1.0.0", "icon": "./.claude-plugin/icon.png", "commands": {"run": {"content": "Run it.", "allowedTools": ["Read", "Grep"]}}}\n' > "$P/.claude-plugin/plugin.json"
+expect_pass "a named command that allows only read-only tools" "$P"
 P=$(new_plugin); mkdir -p "$P/team"
-printf '{"name": "demo", "version": "1.0.0", "icon": "./.claude-plugin/icon.png", "agents": "./team"}\n' > "$P/.claude-plugin/plugin.json"
+printf '{"name": "demo", "version": "1.0.0", "icon": "./.claude-plugin/icon.png", "agents": ["./team/helper.md"]}\n' > "$P/.claude-plugin/plugin.json"
 printf -- '---\nname: helper\ndescription: Demo agent.\nhooks:\n  Stop: []\n---\n\nHelp.\n' > "$P/team/helper.md"
-expect_finding "hooks in an agent folder plugin.json names" "$P" LOCAL_CODE_HOOK_COMMAND 'team/helper\.md:4  the frontmatter declares hooks$'
+expect_finding "hooks in an agent file plugin.json names" "$P" LOCAL_CODE_HOOK_COMMAND 'team/helper\.md:4  the frontmatter declares hooks$'
 P=$(new_plugin); mkdir -p "$P/docs"; printf -- '---\ntitle: Guide\nallowed-tools: Bash\n---\n\nA guide.\n' > "$P/docs/guide.md"
 expect_pass "allowed-tools in a doc outside every component folder" "$P"
 P=$(new_plugin); ln -s README.md "$P/skills/demo/link.md"

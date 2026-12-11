@@ -40,8 +40,9 @@ frontmatter of a skill, command or agent (LOCAL_CODE_HOOK_COMMAND), no
 `headersHelper` (LOCAL_CODE_HEADERS_HELPER), no `allowed-tools` beyond Read,
 Grep, Glob and LS in a skill or command (LOCAL_CODE_TOOL_GRANT), with skills,
 commands and agents read from their default folders and from every path
-plugin.json's `skills`, `commands` and `agents` keys give, no home-folder
-path and no credential word in a sentence with a URL or a command
+plugin.json's `skills`, `commands` and `agents` keys give, and a command
+plugin.json writes out itself read for its `content` and `allowedTools`, no
+home-folder path and no credential word in a sentence with a URL or a command
 (MCP_FORWARDS_CREDENTIAL_ENV), and, under this script's own labels because the
 directory's code for them is not recorded, no `command` MCP server
 (COMMAND_SERVER), no symbolic link or Git submodule (LINK), no image named
@@ -505,6 +506,15 @@ def paragraphs(text: str) -> list[tuple[int, int]]:
     return spans
 
 
+def component_paths(value: object) -> list[str]:
+    """The paths a plugin.json skills, commands or agents key gives: a path,
+    a list of paths, or, for commands, an object of named commands, each
+    with its file in source."""
+    if isinstance(value, dict):
+        return manifest_paths([v.get("source") for v in value.values() if isinstance(v, dict)])
+    return manifest_paths(value)
+
+
 def component_kinds(rel: str, manifest: dict) -> set[str]:
     """Which of skills, commands and agents hold this file: by the default
     folder of that name, or by a path plugin.json's key of that name gives,
@@ -512,7 +522,7 @@ def component_kinds(rel: str, manifest: dict) -> set[str]:
     lower = rel.lower()
     kinds = set()
     for kind in ("skills", "commands", "agents"):
-        for root in [kind, *manifest_paths(manifest.get(kind))]:
+        for root in [kind, *component_paths(manifest.get(kind))]:
             root = root.lower()
             if root == "." or lower == root or lower.startswith(root + "/"):
                 kinds.add(kind)
@@ -639,6 +649,33 @@ def json_strings(value: object) -> list[str]:
     if isinstance(value, list):
         return [s for v in value for s in json_strings(v)]
     return []
+
+
+def manifest_commands(manifest: dict) -> list[Finding]:
+    """Findings for the commands plugin.json writes out itself, as an object
+    of named commands: a command's inline content, read the way a command
+    file is, and its allowedTools."""
+    commands = manifest.get("commands")
+    if not isinstance(commands, dict):
+        return []
+    found = []
+    for name, command in commands.items():
+        if not isinstance(command, dict):
+            continue
+        where = f"commands.{name}"
+        listed = command.get("allowedTools")
+        listed = listed if isinstance(listed, list) else [listed]
+        tools = {t for v in listed if isinstance(v, str) for t in TOOL_ENTRY.findall(v)}
+        extra = sorted(t for t in tools if t.split("(")[0] not in GRANT_ALLOWED)
+        if extra:
+            message = f"command '{name}' allowedTools grants {', '.join(extra)}"
+            found.append(Finding(TOOL_GRANT, MANIFEST, f"{where}.allowedTools", 0, message))
+        content = command.get("content")
+        if isinstance(content, str):
+            for f in line_rules(f"{where}.md", content, {"commands"}):
+                key, message = f"{where}.content {f.key}", f"command '{name}': {f.message}"
+                found.append(dataclasses.replace(f, path=MANIFEST, key=key, line=0, message=message))
+    return found
 
 
 def manifest_credentials(text: str, manifest: dict) -> list[Finding]:
@@ -793,6 +830,7 @@ def check_plugin(root: pathlib.Path) -> list[Finding]:
     ]
     if "hooks" in manifest:
         found.append(Finding(HOOK, MANIFEST, "hooks", 0, "plugin.json declares hooks"))
+    found.extend(manifest_commands(manifest))
 
     seen: dict[str, str] = {}
     for rel in files:
