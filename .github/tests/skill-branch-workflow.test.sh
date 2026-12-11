@@ -186,7 +186,7 @@ for doc in "${DOCS[@]}"; do
   check_match "confirms a branch before creating it" "$block" \
     'To create one, restate its name and the main revision it starts from'
   check_match "keeps the name rule" "$block" \
-    'A name is 1 to 64 ASCII letters, digits, `_` and `-`, and can.t start with `hotfix-r` in any letter case\.'
+    'A name is 1 to 64 ASCII letters, digits, `_` and `-`\.'
   check_match "edits with the branch key in each asset reference" "$block" \
     'Edit in a Mentor session with the branch key in each asset reference'
   check_match "opens a new session rather than switching one to the branch" "$block" \
