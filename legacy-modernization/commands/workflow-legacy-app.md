@@ -204,7 +204,7 @@ someone else made. A run with nobody to ask stops at the first creation and says
    (`<requirements.json>` is `pinned_requirements.json` when one is pinned, the same
    inventory the Test Evidence Pack is built from; else the extraction's) with the same `--business-spec` / `--spec` arguments the reporter guide gives it, until
    it prints `OK`; its `REQS IMPLEMENTED AND TESTED X of N (P%)` line is the report's
-   "REQs implemented and tested" card: the spec ids whose appendix-Z row answers
+   "REQs validated" card: the spec ids whose appendix-Z row answers
    Implemented Yes AND Tested Yes, over every expected spec id (NOT OBSERVABLE, FAIL,
    PARTIAL, NOT TESTED and unbuilt rows stay in it as not passing). Without a `requirements.json` there is no figure, and the gate
    keeps your `pass_rate_pct`. Render it and surface it the way the substitution table
