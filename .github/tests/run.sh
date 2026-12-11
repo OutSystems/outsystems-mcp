@@ -9,6 +9,10 @@
 # claude-plugin-size.test.sh on every pull request and on every push to
 # `main`, and plugin-version-bump.test.sh on
 # every pull request.
+# `directory-rules.yml` runs directory-rules.test.sh, then directory-rules.py
+# on claude/ with its baseline, and Claude Code's plugin validate
+# --profile directory --strict, on every pull request and on every push to
+# `main`.
 #
 # Needs: bash, git, jq, python3 with PyYAML.
 
