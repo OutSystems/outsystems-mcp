@@ -2108,3 +2108,15 @@ class ClientTextReviewTest(unittest.TestCase):
     def test_a_short_reason_is_still_a_reason(self) -> None:
         report = re.sub(r"(?m)^(- \*\*Page speed \(1, NFR-03\):\*\*).*$", r"\1 SMTP unavailable.", GOOD)
         self.assertEqual(self.run_check(report), [])
+
+    def test_a_revision_label_prefix_fails_even_with_the_reports_own(self) -> None:
+        for line, label in (("Revision 107: the approval screen was fixed.", "Revision 107"),
+                            ("- Rev 107: the approval screen was fixed.", "Rev 107"),
+                            ("- **r107** — re-driven the export.", "r107"),
+                            ("| Approvals | Revision 107: fixed |", "Revision 107")):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), "{!r} labels a line with a revision".format(label))
+
+    def test_current_state_wording_with_the_revision_mid_sentence_passes(self) -> None:
+        report = _at_107("Tested on revision 107: 97 of 97 pass.\n\n- 30 passing on revision 107.")
+        self.assertEqual(self.named(report), [])

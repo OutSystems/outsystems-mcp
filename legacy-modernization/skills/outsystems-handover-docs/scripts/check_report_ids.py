@@ -121,7 +121,8 @@ since neither changes the figure):
   (`<AppName>-r<revision>-report.md`; without one, the first revision the report states), plus, with `--matrix`, the
   revision the Test Evidence Pack's run tested. Any other revision number (`since revision 97`, `Revisions 98 to
   107: ...`, `(rev 22)`, `(recheck r52)`), a range of revisions, and changelog wording (`loop 2`, `since the last
-  report`, a `Changed in rev` column) fail. In a multi-app report, another app's current revision passes when the
+  report`, a `Changed in rev` column) fail, and so does a revision used as a label at the start of a paragraph,
+  list item, heading or table cell (`Revision 107: the approval screen was fixed.`), even the report's own. In a multi-app report, another app's current revision passes when the
   app's name comes right before it (`OrdersData revision 12`) and a front-matter or section-0 table row for that app
   states it (`| OrdersData | OrdersData, revision 12 |`); an earlier revision of any app fails. Paragraphs are read
   whole, so a soft-wrapped `(rev` / `22)` is still read. A revision right after an acronym is a business term's own
@@ -1591,6 +1592,14 @@ def blank_comments(lines: List[str]) -> List[str]:
     return text.split("\n")
 
 
+# A revision used as a label (`Revision 107: the approval screen was fixed.`, `- r52 — re-driven`) is an evidence
+# prefix from a changelog, even with the report's own number: it opens a paragraph, a list item, a heading or a
+# table cell. Mid-sentence current-state wording (`Tested on revision 107: 97 of 97 pass`) is not a label.
+REVISION_LABEL = re.compile(
+    r"^\s*(?:#{1,6}\s+)?(?:(?:[-*+]|[0-9]+[.)])\s+)?(?:\*\*|__|\*|_)?\s*"
+    r"((?:revisions?|rev\b\.?|r(?=[0-9]))\s*#?\s*[0-9]{1,5}(?:\s*(?:to|-|–|—)\s*[0-9]{1,5})?)"
+    r"\s*(?:\*\*|__|\*|_)?\s*(?::|\s[–—-]\s|[–—]\s)", re.I)
+
 # `revision #97` and `rev. #97` name revision 97: the `#` would otherwise read as an in-page anchor and vanish.
 REVISION_HASH = re.compile(r"\b(revisions?|rev)\b(\.?\s*)#(?=[0-9])", re.I)
 
@@ -1725,6 +1734,14 @@ def revision_history(name: str, report_name: str, lines: List[str], raw: str,
                     line_no = numbers_of[k]
             return line_no
 
+        starts_of = [REVISION_HASH.sub(r"\1\2", lines[numbers_of[0] - 1])]
+        if not h and PIPE.search(starts_of[0]):
+            starts_of = [REVISION_HASH.sub(r"\1\2", c) for c in cells(starts_of[0])]
+        for start in starts_of:
+            label = REVISION_LABEL.match(re.sub(r"<!--.*?-->", " ", start))
+            if label:
+                problems.append("{}:{}: {!r} labels a line with a revision, as a changelog does; say what is true of "
+                                "the app now".format(name, numbers_of[0], label.group(1)))
         for m in HISTORY_PHRASES.finditer(text):
             problems.append("{}:{}: {!r} is revision history; describe the app as it stands at this revision".format(
                 name, at(m.start()), m.group(0)))
