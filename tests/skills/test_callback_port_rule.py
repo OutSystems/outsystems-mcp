@@ -1,14 +1,4 @@
-"""The "Never pin the OAuth callback port" Rules bullet, in all five skill docs.
-
-The bullet is under the lockstep rule (AGENTS.md, "Skill docs must stay in
-lockstep across hosts"), so it stays byte-identical in the five docs. It tells
-the agent to remove a pinned port only from an entry with a direct `url`, where
-the host owns the callback listener, and, for any other entry, to leave the
-entry alone and point the user at the README's Reset steps. It names no local
-proxy and no edit to an entry's arguments: the Claude plugin directory refuses
-plugin text that sets up or describes a server running on the user's machine
-(AGENTS.md, "The Claude plugin folder").
-"""
+"""The "Never pin the OAuth callback port" Rules bullet: identical in five docs, `REQUIRED` in, `FORBIDDEN` out."""
 
 import pathlib
 import re
@@ -32,9 +22,12 @@ REQUIRED = [
     "before the direct-`url` edit, restate it and wait for explicit confirmation",
     "never edit a project-scoped or checked-in config yourself",
     "Never delete a sign-in cache folder",
+    "expect one extra sign-in after those steps",
 ]
-# A local proxy, or an edit to the arguments of an entry that runs one.
-FORBIDDEN = re.compile(r"mcp-remote|\bnpx\b|\bproxy\b|\bargs\b|\bappend a\b", re.IGNORECASE)
+# A local proxy, or an edit to the arguments of an entry that runs one. For
+# claude/ this overlaps test_claude_server_setup.py's patterns on purpose:
+# that test scans claude/ only, so this is the one check on the other four docs.
+FORBIDDEN = re.compile(r"mcp-remote|\bnpx\b|\bproxy\b|\bargs\b|\barguments?\b|\bappend a\b", re.IGNORECASE)
 
 
 def rel(path: pathlib.Path) -> str:
@@ -45,6 +38,22 @@ def bullet(path: pathlib.Path) -> str:
     found = BULLET.findall(path.read_text(encoding="utf-8"))
     assert len(found) == 1, f"{rel(path)}: expected one callback-port bullet, found {len(found)}"
     return found[0]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "pass the port to mcp-remote",
+        "start it with npx",
+        "an entry that runs a local proxy",
+        "edit the entry's args",
+        "add a different free port as an extra argument",
+        "append a *different* free port there",
+    ],
+)
+def test_forbidden_catches_each_removed_wording(line):
+    # Assert
+    assert FORBIDDEN.search(line), line
 
 
 def test_bullet_is_byte_identical_in_all_five_docs():

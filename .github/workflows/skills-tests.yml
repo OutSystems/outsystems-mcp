@@ -8,10 +8,11 @@ name: skills-tests
 # legacy-modernization plugin's script suites (tests/legacy-modernization),
 # and the platform-check suite from .github/tests (the O11 exclusions in the
 # skill docs and the README troubleshooting row). tests/skills also checks
-# every SKILL.md frontmatter against the limits claude.ai enforces, in every
-# folder a plugin installs from (the <folder>/**/SKILL.md paths below), and
-# scans every text file under claude/ (claude/** below) for a local server
-# recipe or a pointer to one. Needs no tenant and no secrets.
+# every SKILL.md frontmatter against the limits claude.ai enforces, and fails
+# on a SKILL.md in a folder it does not list, so **/SKILL.md below starts it
+# for a skill doc anywhere, a new plugin folder's included. It also scans every
+# .md, .txt, .json, .yaml or .yml file under claude/ (claude/** below) for a
+# local server recipe or a pointer to one. Needs no tenant and no secrets.
 
 on:
   pull_request:
@@ -26,15 +27,11 @@ on:
       - "legacy-modernization/skills/**"
       - "tests/legacy-modernization/**"
       - ".github/workflows/skills-tests.yml"
-      - "SKILL.md"
       - "copilot/skill.md"
       - "README.md"
       - ".github/tests/lib.sh"
       - ".github/tests/skill-platform-check.test.sh"
-      - "design-to-app/**/SKILL.md"
-      - "cursor/**/SKILL.md"
-      - "kiro/**/SKILL.md"
-      - "legacy-modernization/**/SKILL.md"
+      - "**/SKILL.md"
   push:
     branches: [main]
     paths:
@@ -48,15 +45,11 @@ on:
       - "legacy-modernization/skills/**"
       - "tests/legacy-modernization/**"
       - ".github/workflows/skills-tests.yml"
-      - "SKILL.md"
       - "copilot/skill.md"
       - "README.md"
       - ".github/tests/lib.sh"
       - ".github/tests/skill-platform-check.test.sh"
-      - "design-to-app/**/SKILL.md"
-      - "cursor/**/SKILL.md"
-      - "kiro/**/SKILL.md"
-      - "legacy-modernization/**/SKILL.md"
+      - "**/SKILL.md"
 
 permissions:
   contents: read

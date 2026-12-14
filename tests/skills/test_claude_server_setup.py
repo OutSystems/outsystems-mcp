@@ -1,16 +1,7 @@
 """How the Claude plugin's text sets up the MCP server it does not declare.
 
-The Claude plugin directory refuses, from an organization that is not
-Verified, plugin text that tells Claude or the user to add an MCP server the
-plugin does not declare, unless the user types the server's whole address and
-the README lists the server's tools. A server that runs on the user's machine
-it refuses outright, and with it any text that points at a recipe for one or
-describes one. These checks keep `claude/` that way: no recipe for a local
-proxy, no pointer to one and no proxy wording, a Claude Code recipe that has
-the user type the whole address, and a tool list in `claude/README.md` that
-covers every tool the plugin names with a server prefix (`mcp__outsystems__`
-or `mcp__plugin_outsystems_outsystems__`). AGENTS.md, "The Claude plugin
-folder", has the refusals behind each check.
+AGENTS.md, "The Claude plugin folder", has the rules these checks hold and the
+directory refusals behind each.
 
 Tools a skill names bare are not checked, and nothing checks that a listed
 tool still exists on the server: keeping the list current is a manual step.
@@ -28,8 +19,9 @@ CLAUDE = ROOT / "claude"
 SKILL = CLAUDE / "skills" / "outsystems" / "SKILL.md"
 README = CLAUDE / "README.md"
 TEXT = {".md", ".txt", ".json", ".yaml", ".yml"}
-# A local server recipe, or the "command"/"args" keys of a config entry that runs one.
-LOCAL_SERVER_RECIPE = re.compile(r'\bnpx\b|\bmcp-remote\b|\bnpm install\b|"command"|"args"')
+# A local server recipe, or the command/args keys of a config entry that runs
+# one, as JSON or as a YAML line.
+LOCAL_SERVER_RECIPE = re.compile(r'\bnpx\b|\bmcp-remote\b|\bnpm install\b|"command"|"args"|^\s*(?:command|args)\s*:')
 # A pointer to the README's Desktop recipe or Desktop's config file, or any
 # mention of a proxy, hyphenated forms included. "blocked by a proxy" is a
 # network proxy between the user and the tenant, so it stays allowed.
@@ -94,6 +86,8 @@ def test_no_file_points_at_a_local_server_or_describes_one():
         "the README's Desktop recipe adds a Proxy",
         "both proxies",
         "the README's Claude Desktop section",
+        "the Claude Desktop section of the README",
+        "the Claude Desktop section in the repository README",
         "edit claude_desktop_config.json",
         "https://github.com/OutSystems/outsystems-mcp#install---claude-desktop",
         "listen EADDRINUSE",
@@ -108,6 +102,31 @@ def test_pointer_check_catches_proxy_and_desktop_recipe_wording(line):
 def test_pointer_check_allows_a_network_proxy(line):
     # Assert
     assert LOCAL_SERVER_POINTER.search(line) is None, line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "start it with npx",
+        "run mcp-remote from a terminal",
+        "npm install -g some-proxy",
+        '{"command": "node"}',
+        '{"args": ["/c", "start"]}',
+        "  command: node",
+        "args: [-y, some-package]",
+    ],
+)
+def test_recipe_check_catches_each_recipe_form(line):
+    # Assert
+    assert LOCAL_SERVER_RECIPE.search(line), line
+
+
+@pytest.mark.parametrize(
+    "line", ["Before constructing the tool call, scan direct-mode args", "Run the command `claude mcp list`"]
+)
+def test_recipe_check_allows_args_and_command_in_prose(line):
+    # Assert
+    assert LOCAL_SERVER_RECIPE.search(line) is None, line
 
 
 def test_claude_code_recipe_has_the_user_type_the_whole_address():
