@@ -4,8 +4,11 @@ The Claude plugin directory refuses, from an organization that is not
 Verified, plugin text that tells Claude or the user to add an MCP server the
 plugin does not declare, unless the user types the server's whole address and
 the README lists the server's tools; a server that runs on the user's machine
-it refuses outright. These checks keep `claude/` that way: no recipe for a
-local proxy, a Claude Code recipe that has the user type the whole address,
+it refuses outright, and it refused 2.2.0, whose text no longer held that
+recipe but still pointed at the README section that sets it up and described
+the proxy. These checks keep `claude/` that way: no recipe for a local proxy,
+no pointer to one and no description of one, a Claude Code recipe that has the
+user type the whole address,
 and a tool list in `claude/README.md` that covers every tool the plugin names
 with a server prefix (`mcp__outsystems__` or `mcp__plugin_outsystems_outsystems__`).
 Tools a skill names bare are not checked, and nothing checks that a listed
@@ -24,9 +27,14 @@ README = CLAUDE / "README.md"
 TEXT = {".md", ".txt", ".json", ".yaml", ".yml"}
 LOCAL_SERVER_RECIPE = re.compile(r"\bnpx\b|\bmcp-remote\b|\bnpm install\b")
 CONFIG_ENTRY = re.compile(r'"command"|"args"')
-# The 5/5 lockstep Rules bullet names the proxy to say where a pinned port
-# lives; it sets nothing up. Allowed by its exact opening, not its line number.
-ALLOWED_LINES = ("- **Never pin the OAuth callback port.** When registering this server,",)
+# A pointer to the README's Desktop recipe, Desktop's config file, or the proxy
+# that recipe adds. "blocked by a proxy" (a network proxy) stays allowed.
+LOCAL_SERVER_POINTER = re.compile(
+    r"install---claude-desktop|claude_desktop_config|\bEADDRINUSE\b"
+    r"|\b(?:local|Desktop|the) proxy\b|\bproxy's\b|Claude Desktop section(?: of the| in the)? (?:repository )?README"
+    r"|README's Claude Desktop",
+    re.IGNORECASE,
+)
 NAMED_TOOL = re.compile(r"mcp__(?:plugin_outsystems_)?outsystems__([a-z_]+)")
 ADDRESS_SHAPE = "`^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?/mcp$`"
 
@@ -51,13 +59,30 @@ def test_no_file_carries_a_local_server_recipe():
         f"{p.relative_to(ROOT)}:{n}"
         for p in files
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-        if (LOCAL_SERVER_RECIPE.search(line) or CONFIG_ENTRY.search(line))
-        and not line.startswith(ALLOWED_LINES)
+        if LOCAL_SERVER_RECIPE.search(line) or CONFIG_ENTRY.search(line)
     ]
 
     # Assert
     assert files, "no text file found under claude/"
     assert hits == [], "a local server recipe is back in claude/: " + ", ".join(hits)
+
+
+def test_no_file_points_at_a_local_server_or_describes_one():
+    # Arrange
+    files = text_files()
+
+    # Act
+    hits = [
+        f"{p.relative_to(ROOT)}:{n}: {m.group(0)!r}"
+        for p in files
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        for m in [LOCAL_SERVER_POINTER.search(line)]
+        if m
+    ]
+
+    # Assert
+    assert files, "no text file found under claude/"
+    assert hits == [], "claude/ points at or describes a local server again: " + ", ".join(hits)
 
 
 def test_claude_code_recipe_has_the_user_type_the_whole_address():
@@ -79,16 +104,18 @@ def test_claude_code_recipe_has_the_user_type_the_whole_address():
     assert "do not complete it yourself" in check.group(0), "step 2 no longer forbids completing the address"
 
 
-def test_claude_desktop_section_points_at_the_readme_and_sets_nothing_up():
+def test_claude_desktop_section_sets_nothing_up_and_points_at_no_setup():
     # Arrange
     desktop = section(SKILL.read_text(encoding="utf-8"), "### For Claude Desktop Users")
 
     # Act
-    points_at_readme = "https://github.com/OutSystems/outsystems-mcp#install---claude-desktop" in desktop
-    writes_config = re.search(r'mcpServers[.\s]outsystems`?\s+entry', desktop)
+    says_claude_code_only = "This plugin connects the server only in Claude Code." in desktop
+    links = re.findall(r"https://github\.com/OutSystems/outsystems-mcp(#[a-z0-9-]+)?", desktop)
+    writes_config = re.search(r"mcpServers[.\s]outsystems`?\s+entry", desktop)
 
     # Assert
-    assert points_at_readme, "the Desktop section no longer points at the README's Claude Desktop section"
+    assert says_claude_code_only, "the Desktop section no longer says the plugin connects the server only in Claude Code"
+    assert links == ["#troubleshooting"], f"the Desktop section links somewhere other than troubleshooting: {links}"
     assert writes_config is None, f"the Desktop section writes a server entry again: {writes_config.group(0)!r}"
 
 
