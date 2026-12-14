@@ -51,7 +51,7 @@ path whenever the user names a target.
 - The OutSystems MCP server is connected and signed in. This skill reads
   the tools named below; tool names here are the server's own, and your
   harness may show them with a prefix (in Claude Code,
-  `mcp__plugin_outsystems_outsystems__deploy_impact` for `deploy_impact`).
+  `mcp__outsystems__deploy_impact` for `deploy_impact`).
 - A file-write tool that writes into the user's workspace (the folder you
   work in), and a file-search tool that lists the files containing a text
   (Claude Code, Cursor and Kiro have both). No shell and no Python: the

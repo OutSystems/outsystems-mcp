@@ -25,11 +25,11 @@ police style.
   exist**
 - **`.github/workflows/README.md` accuracy** — when the AI-review workflow, its config, or the
   vendored `.claude/agents/*.md` critics change, check that doc against the actual behavior.
-- **Manifest required fields** — missing `name`, `version`, or `description` in the five manifests
-  this repo ships: `claude/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`,
+- **Manifest required fields** — missing `name`, `version`, or `description` in the six manifests
+  this repo ships for the `outsystems` plugin: `claude/.claude-plugin/plugin.json`, `design-to-app/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`,
   `cursor/.cursor-plugin/plugin.json`, `.cursor-plugin/marketplace.json`, `kiro/outsystems/plugin.json`
-  (which additionally needs `$schema`, `author.name`, `keywords`, and `license` for the Kiro catalog); and, for the server under `mcpServers` in `claude/.claude-plugin/plugin.json`,
-  a `${user_config.<key>}` placeholder whose key is not declared under `userConfig` in the same file.
+  (which additionally needs `$schema`, `author.name`, `keywords`, and `license` for the Kiro catalog); and an `mcpServers` or `userConfig` key in either Claude plugin manifest,
+  which the Claude plugin directory refuses.
 - **Version format** — version fields that clearly do not match the project's scheme (e.g., not
   semver where semver is used)
 - **Plugin-level documentation** — new plugins added without the supporting documentation that
@@ -108,18 +108,17 @@ Do not propose creating these files if they do not exist.
 ### Step 4: Validate Manifest Content
 
 For every manifest file changed in the diff - in this repo that means `claude/.claude-plugin/plugin.json`,
-`.claude-plugin/marketplace.json`, `cursor/.cursor-plugin/plugin.json`, `.cursor-plugin/marketplace.json`,
+`design-to-app/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `cursor/.cursor-plugin/plugin.json`, `.cursor-plugin/marketplace.json`,
 `kiro/outsystems/plugin.json`:
 
 1. **Required fields**: `name`, `version`, `description` (and `source` for the marketplace entry).
    For `plugin.json`, also confirm `skills` and `commands` point at directories that actually exist.
-   For the `mcpServers` block of `claude/.claude-plugin/plugin.json`, confirm every
-   `${user_config.<key>}` placeholder names a key declared under its `userConfig`, and that each `userConfig` entry carries `type`,
-   `title`, and `description`.
+   Confirm that `claude/.claude-plugin/plugin.json` and `design-to-app/.claude-plugin/plugin.json`
+   declare no `mcpServers` and no `userConfig`.
 2. **Version format**: Verify the version follows `MAJOR.MINOR.PATCH`. Check for obvious format
    errors.
 3. **Cross-file version consistency**: per CONTRIBUTING.md's "Versioning and Releases", every
-   listed file (the five manifests and the `X-OutSystems-Plugin-Version` header values) tracks
+   listed file (the six manifests and the `X-OutSystems-Plugin-Version` header values) tracks
    the same version and must be bumped together in the same diff. Read them all and flag any
    divergence.
 

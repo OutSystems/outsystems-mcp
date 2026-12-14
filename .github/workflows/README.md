@@ -191,7 +191,7 @@ Node.js 20 and 24), and the legacy-modernization plugin's script suites.
 `viewer-pages.yml` publishes `viewer/` to GitHub Pages on every push to
 `main` that changes it; it runs no test.
 `plugin-version.yml` runs `plugin-version-lockstep.test.sh` and
-`directory-edition.test.sh` on their own on every pull request and on every
+`claude-plugin-size.test.sh` on their own on every pull request and on every
 push to `main`. On every pull request, it
 also runs `plugin-version-bump.test.sh` and then `plugin-version-bump.sh`.
 
@@ -254,19 +254,19 @@ the suites pin down:
 - `spec_deploy_impact_recipe.test.sh` - the same recipe checked against
   its requirements rather than its wording.
 - `plugin-version-lockstep.test.sh` - every file that carries the plugin
-  version agrees with `claude/.claude-plugin/plugin.json`: the five
+  version agrees with `claude/.claude-plugin/plugin.json`: the six
   manifests and the `X-OutSystems-Plugin-Version` header value in each
   Cursor and Kiro setup recipe and config. The source value is SemVer 2.0
   and at most 64 bytes, no file outside the list sets the header, the Claude
-  plugin's manifest declares its server inline with no header at all, and
+  plugin's manifest declares no MCP server and no plugin option, and
   the plugin ships no `claude/.mcp.json`. The `legacy-modernization`
   plugin's version, in its two manifests, its marketplace entries and its
   extraction skill's "Plugin version of this copy" line, agrees with
   `legacy-modernization/.claude-plugin/plugin.json`. A self-test proves that
   each check fails on a mutated copy.
 - `plugin-version-bump.test.sh` - `plugin-version-bump.sh` fails a pull
-  request that changes a file under `claude/`, `cursor/` or
-  `kiro/outsystems/` and does not raise the version by SemVer precedence,
+  request that changes a file under `claude/`, `design-to-app/`, `cursor/`
+  or `kiro/outsystems/` and does not raise the version by SemVer precedence,
   pre-release and build metadata included, and one that changes a file
   under `legacy-modernization/` without raising that plugin's own
   version. A new plugin needs only a SemVer version. A change elsewhere,

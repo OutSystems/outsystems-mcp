@@ -39,7 +39,7 @@ instead of the graph.
 - The OutSystems MCP server is connected and signed in. This skill reads
   the tools named below; tool names here are the server's own, and your
   harness may show them with a prefix (in Claude Code,
-  `mcp__plugin_outsystems_outsystems__app_info` for `app_info`).
+  `mcp__outsystems__app_info` for `app_info`).
 - File tools: one that writes a file (Write in Claude Code), one that
   reads a small file, and one that searches a file's content for a
   pattern and can answer with a count or file names only (Grep in Claude

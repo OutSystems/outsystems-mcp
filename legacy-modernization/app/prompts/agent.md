@@ -233,6 +233,12 @@ Files tab, then stop.
   a real fork with materially different outcomes, information you cannot obtain
   or infer, or a destructive / irreversible action. Never stop to ask
   permission to continue work already agreed.
+- **When the design step runs.** The design step is skipped only when a design is
+  provided. A supplied design (Figma or files) is built as given: no options, no
+  pick. With no design, the design step runs (the designer guide's option table
+  says how many options and whether there is a pick). The design-fidelity check
+  after the build (`design_qa`) still scores a supplied design's screens against
+  it.
 - **Never build a look-and-feel the user has not seen — and on a multi-option
   flow, that means a sanctioned pause.** Self-sufficiency covers the *build*, not
   the *design direction*. Which form it takes is the designer guide's option
