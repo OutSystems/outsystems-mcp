@@ -101,7 +101,7 @@ scoring's `TestReport` and the `BuildReport`. Only three things differ:
   (they come later). Say so in one line in section 0.
 
 The gate reads this file: its pass rate is capped by the report's
-"REQs implemented and tested" figure, the spec ids whose appendix-Z row answers
+"REQs validated" figure (implemented and tested), the spec ids whose appendix-Z row answers
 Implemented Yes AND Tested Yes (built, and PASS), over every expected spec id
 (NOT OBSERVABLE, FAIL, PARTIAL, NOT TESTED, Deferred and Not built rows stay in
 the denominator as not passing; report-local `IN-nn` / `CAP-nn` rows don't
@@ -271,16 +271,35 @@ lives in a data app or a screen in another delivered app is not lost.
      list that the renderer draws as the family's **card grid** (not a table —
      see "The PDF look"). They are **mandatory**, sit immediately below the
      header, and MUST render on **page 1** of the PDF:
-     the **first card** is % requirements implemented AND tested, written
-     `- **P% REQs implemented and tested** X of N expected spec ids`: X is the
-     spec ids (every id `requirements.json` and the Business Spec number) that
-     are built (Implemented, tested or Changed) AND whose tested verdict is
-     PASS, N is every expected spec id. NOT OBSERVABLE, FAIL, PARTIAL, NOT
-     TESTED, Deferred and Not built all stay in N as not passing. It is the
-     `check_report_ids.py --figure` line, which the checker holds this card to,
-     and the number the validator gate decides on. Then exactly five more
-     cards, in this order:
-     - the **Gaps** card, which splits the shortfall N − X by kind:
+     the **first two cards** are the requirements, side by side, both over N,
+     every expected spec id (every id `requirements.json` and the Business
+     Spec number), and both counted from the same section-5 spec-id rows (and
+     appendix Z), so validated is never more than implemented:
+     1. **implemented**, the first card:
+        `- **P% REQs implemented** X of N expected spec ids`, X the spec ids
+        that are built (Implemented, tested; Implemented, not tested; or
+        Changed), tested or not;
+     2. **validated**, the second card, directly to its right:
+        `- **P% REQs validated** X of N expected spec ids`, X the built spec ids
+        whose tested verdict is PASS: a passing check in the running app, which
+        the Test Evidence Pack run backs (a PASS is never asserted). NOT
+        OBSERVABLE, FAIL, PARTIAL, NOT TESTED, Deferred and Not built all stay
+        in N as not validated. It is the `check_report_ids.py --figure` line,
+        which the checker holds this card to, and the number the validator
+        gate decides on.
+
+     Show each with its count, e.g. `- **92% REQs implemented** 46 of 50
+     expected spec ids` and `- **80% REQs validated** 40 of 50 expected spec
+     ids`; the checker holds both to the rows, and a percentage rounds down.
+     When the two differ, the first line after the card list (it renders right
+     under the cards on page 1) is this note, word for word:
+
+     **Why implemented and validated can differ:** some requirements can only be checked once roles are created and assigned to users, or after a step in the ODC Portal (for example, connecting an external identity provider). A build can't take those steps, so those requirements count as implemented but not validated. Failing and untested requirements are listed in the Gaps card.
+
+     The checker fails a report whose two counts differ without it. Then
+     exactly five more cards, in this order:
+     - the **Gaps** card, which splits the shortfall N − X (X the validated
+       count) by kind:
        `- **690 Open** 12 not built · 3 failing · 675 not observable · 2
        untested`, counted from the same section-5 spec-id rows: *not built* =
        Not built and Deferred rows; of the built rest, by the tested verdict,
@@ -320,9 +339,9 @@ lives in a data app or a screen in another delivered app is not lost.
      section-3 inventories plus the `BuildReport`'s `ao_inventory`), and the
      test and Design QA counts from the runs named above.
      **When two or more apps are built or planned**, add
-     one card per app (its requirements implemented AND tested as
-     `done/total (%)`, the same rule as the first card over that app's spec
-     ids, so the per-app numbers add up to the first card); the
+     one card per app (its requirements validated as
+     `done/total (%)`, the same rule as the validated card over that app's spec
+     ids, so the per-app numbers add up to the validated card); the
      **app landscape** diagram goes in the *Implemented architecture* part below
      (see "App landscape — built vs recommended"). The landscape may run onto
      page 2, the cards may not.
@@ -473,8 +492,8 @@ lives in a data app or a screen in another delivered app is not lost.
    the status word in the same cell (`PARTIAL: region filter not driven`; the
    status or verdict always comes first) — a blank "why" is the same
    unforgivable bug as a missing Not built row. The spec-id rows, all of them,
-   are the denominator for the requirements % in the KPI cards (built and PASS
-   over every expected id), the rule and story rows included like every other
+   are the denominator for the two requirements % in the KPI cards (built,
+   and built and PASS, over every expected id), the rule and story rows included like every other
    spec id; the story rows mirror the 4.3 journeys table
    one-to-one (same verdicts — a story can't PASS there and be Not built here).
    Never a "wired" status; keep the driven-vs-present nuance in the evidence
@@ -988,7 +1007,7 @@ draws the family look; you write plain markdown and never style it yourself:
 - **KPI cards**: a bullet list where EVERY item is
   `- **<number> <label>** <caption>` becomes the card grid, four to a row. The
   number may read `66%`, `~78` or `34 / 34`, e.g.
-  `- **66% REQs implemented and tested** 53 of 80 expected spec ids`.
+  `- **66% REQs validated** 53 of 80 expected spec ids`.
   Keep the label short; the caption carries the denominator.
 - **Section numbers**: write the skeleton's number into the heading
   (`## 3. Data model before and after`, `## A. ...`); `render_pdf` draws it as
