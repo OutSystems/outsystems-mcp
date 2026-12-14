@@ -44,6 +44,7 @@ def text_files():
 
 
 def section(text, heading):
+    assert heading in text, f"heading not found: {heading!r}"
     start = text.index(heading)
     rest = text[start + len(heading):]
     end = re.search(r"^#{1,3} ", rest, re.MULTILINE)
@@ -76,8 +77,7 @@ def test_no_file_points_at_a_local_server_or_describes_one():
         f"{p.relative_to(ROOT)}:{n}: {m.group(0)!r}"
         for p in files
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-        for m in [LOCAL_SERVER_POINTER.search(line)]
-        if m
+        if (m := LOCAL_SERVER_POINTER.search(line))
     ]
 
     # Assert
@@ -115,7 +115,8 @@ def test_claude_desktop_section_sets_nothing_up_and_points_at_no_setup():
 
     # Assert
     assert says_claude_code_only, "the Desktop section no longer says the plugin connects the server only in Claude Code"
-    assert links == ["#troubleshooting"], f"the Desktop section links somewhere other than troubleshooting: {links}"
+    assert "#troubleshooting" in links, "the Desktop section no longer links to troubleshooting"
+    assert set(links) == {"#troubleshooting"}, f"the Desktop section links somewhere other than troubleshooting: {links}"
     assert writes_config is None, f"the Desktop section writes a server entry again: {writes_config.group(0)!r}"
 
 
