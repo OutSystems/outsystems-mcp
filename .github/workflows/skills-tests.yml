@@ -8,11 +8,12 @@ name: skills-tests
 # legacy-modernization plugin's script suites (tests/legacy-modernization),
 # and the platform-check suite from .github/tests (the O11 exclusions in the
 # skill docs and the README troubleshooting row). tests/skills also checks
-# every SKILL.md frontmatter against the limits claude.ai enforces, and fails
-# on a SKILL.md in a folder it does not list, so **/SKILL.md below starts it
-# for a skill doc anywhere, a new plugin folder's included. It also scans every
-# .md, .txt, .json, .yaml or .yml file under claude/ (claude/** below) for a
-# local server recipe or a pointer to one. Needs no tenant and no secrets.
+# every SKILL.md frontmatter against the Agent Skills limits (claude.ai
+# refused 2.2.0 over one), and fails on a SKILL.md in a folder it does not
+# list, so **/SKILL.md below starts it for a skill doc anywhere, a new plugin
+# folder's included. It also scans every .md, .txt, .json, .yaml or .yml file
+# under claude/ (claude/** below) for a local server recipe or a pointer to
+# one. Needs no tenant and no secrets.
 
 on:
   pull_request:

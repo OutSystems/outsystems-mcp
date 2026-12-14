@@ -1,14 +1,15 @@
-"""Every SKILL.md frontmatter stays within the limits claude.ai enforces.
+"""Every SKILL.md frontmatter stays within the Agent Skills limits.
 
 claude.ai's "Upload plugin" refuses a whole plugin when one skill's frontmatter
-breaks a limit. `LIMITS` and `NAME` hold those limits, and these checks hold
-every SKILL.md under a folder a plugin installs from (`PLUGIN_FOLDERS`) to them,
-on the value YAML parses to, counted in characters. `compatibility` is
-optional; `name` and `description` are required. A value is also never empty:
-the Agent Skills specification (https://agentskills.io/specification) gives each
-field at least 1 character, and Anthropic's Agent Skills overview says the
-description must be non-empty. AGENTS.md, "SKILL.md frontmatter, in every plugin
-folder", says which release this broke.
+breaks a limit: it refused 2.2.0 for a 561-character `compatibility`. `LIMITS`
+and `NAME` hold the limits of the Agent Skills specification
+(https://agentskills.io/specification), whose `name` and `description` limits
+Anthropic's Agent Skills overview repeats. These checks hold every SKILL.md
+under a folder a plugin installs from (`PLUGIN_FOLDERS`) to them, on the value
+YAML parses to, counted in characters. `compatibility` is optional; `name` and
+`description` are required; no value is empty or blank. The specification also
+wants `name` to match the skill's folder, which is not checked. AGENTS.md,
+"SKILL.md frontmatter, in every plugin folder", has the rest.
 """
 
 import os
@@ -22,7 +23,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 PLUGIN_FOLDERS = ["claude", "design-to-app", "cursor", "kiro", "legacy-modernization"]
 # Top-level folders that hold no plugin, and so no SKILL.md a plugin installs.
 NOT_PLUGIN_FOLDERS = {"tests", "viewer"}
-SKILL_DOCS = sorted(p for folder in PLUGIN_FOLDERS for p in (ROOT / folder).rglob("SKILL.md"))
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 LIMITS = {"name": 64, "description": 1024, "compatibility": 500}
@@ -55,12 +55,12 @@ def violations(data) -> list[str]:
         value = data[field]
         if not isinstance(value, str):
             found.append(f"{field} is not a string")
-        elif not value:
+        elif not value.strip():
             found.append(f"{field} is empty")
         elif len(value) > LIMITS[field]:
             found.append(f"{field} is {len(value)} characters, the limit is {LIMITS[field]}")
     name = data.get("name")
-    if isinstance(name, str) and name and not NAME.fullmatch(name):
+    if isinstance(name, str) and name.strip() and not NAME.fullmatch(name):
         found.append(f"name {name!r} is not lowercase letters and digits in words joined by single hyphens")
     return found
 
@@ -72,6 +72,9 @@ def skill_docs_in_the_repository(root: pathlib.Path = ROOT):
         subfolders[:] = [name for name in subfolders if not name.startswith(".") and name != "node_modules"]
         if "SKILL.md" in files:
             yield pathlib.Path(folder) / "SKILL.md"
+
+
+SKILL_DOCS = sorted(p for p in skill_docs_in_the_repository() if p.relative_to(ROOT).parts[0] in PLUGIN_FOLDERS)
 
 
 def unlisted_skill_docs(root: pathlib.Path = ROOT) -> list[str]:
@@ -88,12 +91,21 @@ def bad_name(name: str) -> str:
     return f"name {name!r} is not lowercase letters and digits in words joined by single hyphens"
 
 
-@pytest.mark.parametrize("field, limit", [("name", 64), ("description", 1024), ("compatibility", 500)])
-def test_a_value_at_its_limit_passes_and_one_character_more_fails(field, limit):
+@pytest.mark.parametrize(
+    "field, limit, char",
+    [
+        ("name", 64, "a"),
+        ("description", 1024, "a"),
+        ("compatibility", 500, "a"),
+        ("description", 1024, "é"),  # characters, not bytes
+        ("compatibility", 500, "é"),
+    ],
+)
+def test_a_value_at_its_limit_passes_and_one_character_more_fails(field, limit, char):
     # Arrange
     valid = {"name": "a", "description": "d"}
-    at_limit = {**valid, field: "a" * limit}
-    past_limit = {**valid, field: "a" * (limit + 1)}
+    at_limit = {**valid, field: char * limit}
+    past_limit = {**valid, field: char * (limit + 1)}
 
     # Act
     at_limit_found = violations(at_limit)
@@ -114,6 +126,8 @@ def test_a_value_at_its_limit_passes_and_one_character_more_fails(field, limit):
         ({"name": "", "description": "d"}, ["name is empty"]),
         ({"name": "a", "description": ""}, ["description is empty"]),
         ({"name": "a", "description": "d", "compatibility": ""}, ["compatibility is empty"]),
+        ({"name": " ", "description": "d"}, ["name is empty"]),
+        ({"name": "a", "description": " \n"}, ["description is empty"]),
         ({"name": "a", "description": ["d"]}, ["description is not a string"]),
         ({"name": "a", "description": "d", "compatibility": 5}, ["compatibility is not a string"]),
         ({"name": "Outsystems_Report", "description": "d"}, [bad_name("Outsystems_Report")]),
@@ -144,6 +158,7 @@ def test_unlisted_skill_docs_reports_only_a_skill_doc_in_an_unlisted_folder(tmp_
         "claude/skills/a/SKILL.md",
         "newplugin/skills/x/SKILL.md",
         "tests/skills/fixture/SKILL.md",
+        "viewer/x/SKILL.md",
         ".hidden/skills/y/SKILL.md",
         "newplugin/node_modules/pkg/SKILL.md",
         "lowercase/skill.md",
@@ -160,11 +175,9 @@ def test_unlisted_skill_docs_reports_only_a_skill_doc_in_an_unlisted_folder(tmp_
 
 def test_every_skill_doc_is_in_a_listed_plugin_folder():
     # Act
-    walked = set(skill_docs_in_the_repository())
     unlisted = unlisted_skill_docs()
 
     # Assert
-    assert set(SKILL_DOCS) <= walked, "the repository walk misses skill docs the plugin folders hold"
     assert unlisted == [], (
         "a SKILL.md outside PLUGIN_FOLDERS escapes these checks: add its folder to PLUGIN_FOLDERS: " + ", ".join(unlisted)
     )

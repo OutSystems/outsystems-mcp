@@ -19,35 +19,45 @@ CLAUDE = ROOT / "claude"
 SKILL = CLAUDE / "skills" / "outsystems" / "SKILL.md"
 README = CLAUDE / "README.md"
 TEXT = {".md", ".txt", ".json", ".yaml", ".yml"}
+# Both patterns run on a whole file, so a phrase a line break splits still
+# matches: words are joined by \s+.
 # A local server recipe, or the command/args keys of a config entry that runs
-# one, as JSON or as a YAML line.
-LOCAL_SERVER_RECIPE = re.compile(r'\bnpx\b|\bmcp-remote\b|\bnpm install\b|"command"|"args"|^\s*(?:command|args)\s*:')
+# one, as JSON or as a YAML line (a list item's included).
+LOCAL_SERVER_RECIPE = re.compile(
+    r'\bnpx\b|\bmcp-remote\b|\bnpm\s+install\b|"command"|"args"|^[ \t]*(?:-[ \t]+)?(?:command|args)[ \t]*:',
+    re.MULTILINE,
+)
 # A pointer to the README's Desktop recipe or Desktop's config file, or any
 # mention of a proxy, hyphenated forms included. "blocked by a proxy" is a
 # network proxy between the user and the tenant, so it stays allowed.
 LOCAL_SERVER_POINTER = re.compile(
     r"install---claude-desktop|claude_desktop_config|\bEADDRINUSE\b"
-    r"|(?<!blocked by a )\bprox(?:y|ies)\b|Claude Desktop section(?: of the| in the)? (?:repository )?README"
-    r"|README's Claude Desktop",
+    r"|(?<!blocked by a )\bprox(?:y|ies)\b"
+    r"|Claude\s+Desktop\s+section(?:\s+(?:of|in)\s+the)?\s+(?:repository\s+)?README"
+    r"|README's\s+Claude\s+Desktop",
     re.IGNORECASE,
 )
 NAMED_TOOL = re.compile(r"mcp__(?:plugin_outsystems_)?outsystems__([a-z_]+)")
 ADDRESS_SHAPE = "`^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?/mcp$`"
 
 
-def text_files():
-    return sorted(p for p in CLAUDE.rglob("*") if p.is_file() and p.suffix.lower() in TEXT)
+def text_files(folder=CLAUDE):
+    return sorted(p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in TEXT)
 
 
-def matching_lines(pattern):
-    """Each line of a text file under claude/ that the pattern matches, as path:line: 'match'."""
-    files = text_files()
-    assert files, "no text file found under claude/"
+def matches(pattern, text):
+    """Each match of the pattern in a whole text, as (line it starts on, matched text)."""
+    return [(text.count("\n", 0, m.start()) + 1, m.group(0)) for m in pattern.finditer(text)]
+
+
+def matching_lines(pattern, folder=CLAUDE):
+    """Each match in a text file under the folder, as path:line: 'match'."""
+    files = text_files(folder)
+    assert files, f"no text file found under {folder.name}/"
     return [
-        f"{p.relative_to(ROOT)}:{n}: {m.group(0)!r}"
+        f"{p.relative_to(folder.parent).as_posix()}:{n}: {found!r}"
         for p in files
-        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-        if (m := pattern.search(line))
+        for n, found in matches(pattern, p.read_text(encoding="utf-8"))
     ]
 
 
@@ -88,6 +98,8 @@ def test_no_file_points_at_a_local_server_or_describes_one():
         "the README's Claude Desktop section",
         "the Claude Desktop section of the README",
         "the Claude Desktop section in the repository README",
+        "the Claude Desktop section\nof the README",
+        "the README's\n  Claude Desktop section",
         "edit claude_desktop_config.json",
         "https://github.com/OutSystems/outsystems-mcp#install---claude-desktop",
         "listen EADDRINUSE",
@@ -98,8 +110,8 @@ def test_pointer_check_catches_proxy_and_desktop_recipe_wording(line):
     assert LOCAL_SERVER_POINTER.search(line), line
 
 
-@pytest.mark.parametrize("line", ["unreachable (offline, or blocked by a proxy) it says so", "approximately"])
-def test_pointer_check_allows_a_network_proxy(line):
+@pytest.mark.parametrize("line", ["unreachable (offline, or blocked by a proxy) it says so", "reproxy"])
+def test_pointer_check_allows_a_network_proxy_and_proxy_inside_a_word(line):
     # Assert
     assert LOCAL_SERVER_POINTER.search(line) is None, line
 
@@ -112,8 +124,11 @@ def test_pointer_check_allows_a_network_proxy(line):
         "npm install -g some-proxy",
         '{"command": "node"}',
         '{"args": ["/c", "start"]}',
+        "npm\ninstall -g some-proxy",
         "  command: node",
         "args: [-y, some-package]",
+        "- command: uvx",
+        "servers:\n  - args: [x]",
     ],
 )
 def test_recipe_check_catches_each_recipe_form(line):
@@ -122,11 +137,29 @@ def test_recipe_check_catches_each_recipe_form(line):
 
 
 @pytest.mark.parametrize(
-    "line", ["Before constructing the tool call, scan direct-mode args", "Run the command `claude mcp list`"]
+    "line",
+    [
+        "Before constructing the tool call, scan direct-mode args",
+        "Run it with the command: claude mcp list",
+        "The note says command: run it",
+    ],
 )
 def test_recipe_check_allows_args_and_command_in_prose(line):
     # Assert
     assert LOCAL_SERVER_RECIPE.search(line) is None, line
+
+
+def test_scan_reads_whole_files_and_reports_the_line_a_wrapped_match_starts_on(tmp_path):
+    # Arrange
+    folder = tmp_path / "claude"
+    folder.mkdir()
+    (folder / "a.md").write_text("first line\nsee the Claude Desktop section\nof the README\n", encoding="utf-8")
+
+    # Act
+    found = matching_lines(LOCAL_SERVER_POINTER, folder)
+
+    # Assert
+    assert found == ["claude/a.md:2: 'Claude Desktop section\\nof the README'"]
 
 
 def test_claude_code_recipe_has_the_user_type_the_whole_address():
