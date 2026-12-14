@@ -3,14 +3,15 @@
 The Claude plugin directory refuses, from an organization that is not
 Verified, plugin text that tells Claude or the user to add an MCP server the
 plugin does not declare, unless the user types the server's whole address and
-the README lists the server's tools; a server that runs on the user's machine
-it refuses outright, and it refused 2.2.0, whose text no longer held that
-recipe but still pointed at the README section that sets it up and described
-the proxy. These checks keep `claude/` that way: no recipe for a local proxy,
-no pointer to one and no description of one, a Claude Code recipe that has the
-user type the whole address,
-and a tool list in `claude/README.md` that covers every tool the plugin names
-with a server prefix (`mcp__outsystems__` or `mcp__plugin_outsystems_outsystems__`).
+the README lists the server's tools. A server that runs on the user's machine
+it refuses outright, and with it any text that points at a recipe for one or
+describes one. These checks keep `claude/` that way: no recipe for a local
+proxy, no pointer to one and no proxy wording, a Claude Code recipe that has
+the user type the whole address, and a tool list in `claude/README.md` that
+covers every tool the plugin names with a server prefix (`mcp__outsystems__`
+or `mcp__plugin_outsystems_outsystems__`). AGENTS.md, "The Claude plugin
+folder", has the refusals behind each check.
+
 Tools a skill names bare are not checked, and nothing checks that a listed
 tool still exists on the server: keeping the list current is a manual step.
 A text test also cannot rule out an address builder written next to the
@@ -20,18 +21,21 @@ recipe's rejection of a host name; it only pins the rejection itself.
 import pathlib
 import re
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLAUDE = ROOT / "claude"
 SKILL = CLAUDE / "skills" / "outsystems" / "SKILL.md"
 README = CLAUDE / "README.md"
 TEXT = {".md", ".txt", ".json", ".yaml", ".yml"}
-LOCAL_SERVER_RECIPE = re.compile(r"\bnpx\b|\bmcp-remote\b|\bnpm install\b")
-CONFIG_ENTRY = re.compile(r'"command"|"args"')
-# A pointer to the README's Desktop recipe, Desktop's config file, or the proxy
-# that recipe adds. "blocked by a proxy" (a network proxy) stays allowed.
+# A local server recipe, or the "command"/"args" keys of a config entry that runs one.
+LOCAL_SERVER_RECIPE = re.compile(r'\bnpx\b|\bmcp-remote\b|\bnpm install\b|"command"|"args"')
+# A pointer to the README's Desktop recipe or Desktop's config file, or any
+# mention of a proxy, hyphenated forms included. "blocked by a proxy" is a
+# network proxy between the user and the tenant, so it stays allowed.
 LOCAL_SERVER_POINTER = re.compile(
     r"install---claude-desktop|claude_desktop_config|\bEADDRINUSE\b"
-    r"|\b(?:local|Desktop|the) proxy\b|\bproxy's\b|Claude Desktop section(?: of the| in the)? (?:repository )?README"
+    r"|(?<!blocked by a )\bprox(?:y|ies)\b|Claude Desktop section(?: of the| in the)? (?:repository )?README"
     r"|README's Claude Desktop",
     re.IGNORECASE,
 )
@@ -43,6 +47,18 @@ def text_files():
     return sorted(p for p in CLAUDE.rglob("*") if p.is_file() and p.suffix.lower() in TEXT)
 
 
+def matching_lines(pattern):
+    """Each line of a text file under claude/ that the pattern matches, as path:line: 'match'."""
+    files = text_files()
+    assert files, "no text file found under claude/"
+    return [
+        f"{p.relative_to(ROOT)}:{n}: {m.group(0)!r}"
+        for p in files
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if (m := pattern.search(line))
+    ]
+
+
 def section(text, heading):
     assert heading in text, f"heading not found: {heading!r}"
     start = text.index(heading)
@@ -52,37 +68,46 @@ def section(text, heading):
 
 
 def test_no_file_carries_a_local_server_recipe():
-    # Arrange
-    files = text_files()
-
     # Act
-    hits = [
-        f"{p.relative_to(ROOT)}:{n}"
-        for p in files
-        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-        if LOCAL_SERVER_RECIPE.search(line) or CONFIG_ENTRY.search(line)
-    ]
+    hits = matching_lines(LOCAL_SERVER_RECIPE)
 
     # Assert
-    assert files, "no text file found under claude/"
     assert hits == [], "a local server recipe is back in claude/: " + ", ".join(hits)
 
 
 def test_no_file_points_at_a_local_server_or_describes_one():
-    # Arrange
-    files = text_files()
-
     # Act
-    hits = [
-        f"{p.relative_to(ROOT)}:{n}: {m.group(0)!r}"
-        for p in files
-        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-        if (m := LOCAL_SERVER_POINTER.search(line))
-    ]
+    hits = matching_lines(LOCAL_SERVER_POINTER)
 
     # Assert
-    assert files, "no text file found under claude/"
     assert hits == [], "claude/ points at or describes a local server again: " + ", ".join(hits)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "see the saved-proxy-registration clear under the Reset steps",
+        "the local-proxy entry",
+        "a proxy entry",
+        "the stdio proxy",
+        "Desktop's proxy runs the sign-in",
+        "the README's Desktop recipe adds a Proxy",
+        "both proxies",
+        "the README's Claude Desktop section",
+        "edit claude_desktop_config.json",
+        "https://github.com/OutSystems/outsystems-mcp#install---claude-desktop",
+        "listen EADDRINUSE",
+    ],
+)
+def test_pointer_check_catches_proxy_and_desktop_recipe_wording(line):
+    # Assert
+    assert LOCAL_SERVER_POINTER.search(line), line
+
+
+@pytest.mark.parametrize("line", ["unreachable (offline, or blocked by a proxy) it says so", "approximately"])
+def test_pointer_check_allows_a_network_proxy(line):
+    # Assert
+    assert LOCAL_SERVER_POINTER.search(line) is None, line
 
 
 def test_claude_code_recipe_has_the_user_type_the_whole_address():
@@ -110,13 +135,16 @@ def test_claude_desktop_section_sets_nothing_up_and_points_at_no_setup():
 
     # Act
     says_claude_code_only = "This plugin connects the server only in Claude Code." in desktop
+    sends_to_claude_code = "they can use the OutSystems tools from Claude Code" in desktop
+    changes_nothing = "rather than changing anything yourself" in desktop
     links = re.findall(r"https://github\.com/OutSystems/outsystems-mcp(#[a-z0-9-]+)?", desktop)
     writes_config = re.search(r"mcpServers[.\s]outsystems`?\s+entry", desktop)
 
     # Assert
     assert says_claude_code_only, "the Desktop section no longer says the plugin connects the server only in Claude Code"
-    assert "#troubleshooting" in links, "the Desktop section no longer links to troubleshooting"
-    assert set(links) == {"#troubleshooting"}, f"the Desktop section links somewhere other than troubleshooting: {links}"
+    assert sends_to_claude_code, "the Desktop section no longer sends the user to Claude Code for the tools"
+    assert changes_nothing, "the Desktop section no longer tells the agent to change nothing itself"
+    assert set(links) == {"#troubleshooting"}, f"the Desktop section must link only to troubleshooting, it links: {links}"
     assert writes_config is None, f"the Desktop section writes a server entry again: {writes_config.group(0)!r}"
 
 

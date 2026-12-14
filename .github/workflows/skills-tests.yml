@@ -9,13 +9,14 @@ name: skills-tests
 # and the platform-check suite from .github/tests (the O11 exclusions in the
 # skill docs and the README troubleshooting row). tests/skills also checks
 # every SKILL.md frontmatter against the limits claude.ai enforces, in every
-# folder a plugin installs from (the <folder>/**/SKILL.md paths below). Needs
-# no tenant and no secrets.
+# folder a plugin installs from (the <folder>/**/SKILL.md paths below), and
+# scans every text file under claude/ (claude/** below) for a local server
+# recipe or a pointer to one. Needs no tenant and no secrets.
 
 on:
   pull_request:
     paths:
-      - "claude/skills/outsystems-*/**"
+      - "claude/**"
       - "cursor/skills/outsystems-*/**"
       - "kiro/outsystems/skills/outsystems-*/**"
       - "design-to-app/skills/**"
@@ -26,16 +27,10 @@ on:
       - "tests/legacy-modernization/**"
       - ".github/workflows/skills-tests.yml"
       - "SKILL.md"
-      - "claude/skills/outsystems/SKILL.md"
-      - "claude/README.md"
-      - "claude/agents/**"
-      - "cursor/skills/outsystems/SKILL.md"
-      - "kiro/outsystems/skills/outsystems/SKILL.md"
       - "copilot/skill.md"
       - "README.md"
       - ".github/tests/lib.sh"
       - ".github/tests/skill-platform-check.test.sh"
-      - "claude/**/SKILL.md"
       - "design-to-app/**/SKILL.md"
       - "cursor/**/SKILL.md"
       - "kiro/**/SKILL.md"
@@ -43,7 +38,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "claude/skills/outsystems-*/**"
+      - "claude/**"
       - "cursor/skills/outsystems-*/**"
       - "kiro/outsystems/skills/outsystems-*/**"
       - "design-to-app/skills/**"
@@ -54,16 +49,10 @@ on:
       - "tests/legacy-modernization/**"
       - ".github/workflows/skills-tests.yml"
       - "SKILL.md"
-      - "claude/skills/outsystems/SKILL.md"
-      - "claude/README.md"
-      - "claude/agents/**"
-      - "cursor/skills/outsystems/SKILL.md"
-      - "kiro/outsystems/skills/outsystems/SKILL.md"
       - "copilot/skill.md"
       - "README.md"
       - ".github/tests/lib.sh"
       - ".github/tests/skill-platform-check.test.sh"
-      - "claude/**/SKILL.md"
       - "design-to-app/**/SKILL.md"
       - "cursor/**/SKILL.md"
       - "kiro/**/SKILL.md"
