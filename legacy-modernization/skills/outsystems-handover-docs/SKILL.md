@@ -66,7 +66,10 @@ word: *"Legacy modernization is in limited availability and isn't enabled for yo
    Business Specification says what the system is *expected to do*: no
    implementation/build/delivery language, no design-tool or design-option names
    (no "Figma", no "Option C"), no test verdicts. The Implementation Report says
-   what was *built and drive-tested* at one revision. Prove the scrub with a
+   what was *built and drive-tested* at one revision, names no other revision
+   unless the user asked for the history, and explains every requirement that is
+   not implemented and validated, grouped by reason, under
+   `### What is missing and why`. Prove the scrub with a
    `grep -ci` that returns 0 — don't assert it. Both walk the **same numbered
    skeleton** as the extractor's Business Spec (sections 0–9 plus appendix A,
    defined once in `app/prompts/reporter.md`), so "section 3" is the data model

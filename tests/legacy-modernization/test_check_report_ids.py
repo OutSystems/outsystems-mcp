@@ -28,6 +28,11 @@ GOOD = """# Northwind Orders — Implementation Report
 
 REQ-001 and REQ-002 are built; RULE-012 is Changed.
 
+### What is missing and why
+
+- **Approvals by region (1, REQ-002):** approvers see their pending orders, but only one region was driven, because the test data has a single region.
+- **Page speed (1, NFR-03):** pages are built, but load time can't be measured here, because this environment has no load-testing tool.
+
 ## 5. Requirements list
 
 | Req ID | Type | Source id | Description | Status | Tested | Built as | Evidence |
@@ -1870,3 +1875,128 @@ class PinnedInventoryTest(unittest.TestCase):
                     with self.subTest(file=name, at=m.group(0)):
                         self.assertIn("pinned_requirements.json", flat)
         self.assertGreaterEqual(found, 5)  # positive control: the matcher still finds the invocations
+
+
+# The report states only its own revision, and explains every open id by reason.
+# Each failing case below fails on the checker before these two rules existed.
+_MISSING_BLOCK = GOOD[GOOD.index("### What is missing and why"):GOOD.index("## 5. Requirements list")]
+_NO_BLOCK = GOOD.replace(_MISSING_BLOCK, "")
+_META = "| Item | Value |\n|---|---|\n| Environment | Development, revision 107 |\n\n"
+
+
+def _at_107(text: str) -> str:
+    """GOOD with the revision-107 meta row and one more line of section-0 prose."""
+    return GOOD.replace("## 0. Cover and summary\n\n", "## 0. Cover and summary\n\n" + _META).replace(
+        "RULE-012 is Changed.\n", "RULE-012 is Changed.\n\n" + text + "\n")
+
+
+class ClientTextTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.requirements = self.dir / "requirements.json"
+        rows = [{"id": i, "tier": "functional", "text": i, "source_slug": "06"} for i in SPEC_IDS]
+        self.requirements.write_text(json.dumps({"schema": "spec_projection.v1", "requirements": rows}),
+                                     encoding="utf-8")
+
+    def run_check(self, report: str, name: str = "report.md"):
+        path = self.dir / name
+        path.write_text(report, encoding="utf-8")
+        return check_report_ids.check(self.requirements, path)[0]
+
+    def named(self, report: str, name: str = "Orders-r107-report.md"):
+        return self.run_check(report, name)
+
+    def assertHas(self, problems, needle: str) -> None:
+        self.assertTrue(any(needle in p for p in problems), "{!r} not in {}".format(needle, problems))
+
+    def test_the_current_revision_may_be_stated(self) -> None:
+        report = _at_107("The Test Evidence Pack has 31 tests, 30 passing on revision 107 (rev 107, r107).")
+        self.assertEqual(self.named(report), [])
+
+    def test_another_revision_or_a_changelog_line_fails(self) -> None:
+        for line, needle in (
+            ("Why the tested figure rose since revision 97: three journeys were re-driven.", "revision 97"),
+            ("Revisions 98 to 107: the approval screen was fixed.", "Revisions 98 to 107"),
+            ("Assumption (rev 97): approvers see one region.", "rev 97"),
+            ("Approval route (rev 22) passed.", "rev 22"),
+            ("REQ-002 stays PARTIAL (recheck r52).", "r52"),
+            ("Revision 105: the export was re-driven.", "Revision 105"),
+            ("The gate passed on loop 2.", "loop 2"),
+            ("Nothing changed since the last report.", "since the last report"),
+        ):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), needle)
+
+    def test_a_changed_in_rev_column_fails(self) -> None:
+        report = _at_107("| Screen | Changed in rev |\n|---|---|\n| Approvals | 104 |")
+        self.assertHas(self.named(report), "'Changed in rev'")
+
+    def test_a_business_term_with_revision_in_it_passes(self) -> None:
+        report = _at_107("Each claim keeps its CAE revision 2 form and the CAE revision history the spec asks for; "
+                         "the revision of a claim is set by the clerk.")
+        self.assertEqual(self.named(report), [])
+
+    def test_appendix_a_quotes_the_spec_verbatim_whatever_revision_it_names(self) -> None:
+        report = _at_107("").replace("| NFR-03 | none | spec 09 |", "| NFR-03 | none | spec 09, revision 3 |")
+        self.assertEqual(self.named(report), [])
+
+    def test_revision_history_needs_the_users_request(self) -> None:
+        history = "### Revision history\n\n- Revision 98: the approval screen was fixed."
+        self.assertHas(self.named(_at_107(history)), "a `Revision history` section")
+        marked = _at_107("<!-- revision-history: requested by the user -->\n\n" + history)
+        self.assertEqual(self.named(marked), [])
+
+    def test_a_requested_history_section_still_keeps_history_out_of_the_rest(self) -> None:
+        report = _at_107("<!-- revision-history: requested by the user -->\n\nThe figure rose since revision 97.\n\n"
+                         "### Revision history\n\n- Revision 98: the approval screen was fixed.")
+        self.assertHas(self.named(report), "revision 97")
+
+    def test_the_intermediate_title_names_its_validator_loop(self) -> None:
+        report = _at_107("").replace("# Northwind Orders — Implementation Report",
+                                     "# Northwind Orders — Implementation Report (intermediate, validator loop 2)")
+        self.assertEqual(self.named(report, "Orders-r107-intermediate-report.md"), [])
+
+    def test_without_a_revision_in_the_name_the_first_one_stated_is_the_reports_own(self) -> None:
+        self.assertHas(self.run_check(_at_107("The figure rose after revision 97.")), "revision 97")
+        self.assertEqual(self.run_check(_at_107("")), [])
+
+    def test_open_ids_without_a_reason_list_fail(self) -> None:
+        problems = self.run_check(_NO_BLOCK)
+        self.assertHas(problems, "2 spec ids are not implemented and validated (REQ-002, NFR-03)")
+        self.assertHas(problems, "### What is missing and why")
+
+    def test_an_open_id_in_no_group_fails(self) -> None:
+        report = GOOD.replace("- **Page speed (1, NFR-03):** pages are built, but load time can't be measured here, "
+                              "because this environment has no load-testing tool.\n", "")
+        self.assertHas(self.run_check(report), "1 open spec id is in no reason group: NFR-03")
+
+    def test_an_open_id_in_two_groups_fails(self) -> None:
+        report = GOOD.replace("- **Page speed (1, NFR-03):**", "- **Page speed (2, NFR-03, REQ-002):**")
+        self.assertHas(self.run_check(report), "REQ-002 is already explained at line")
+
+    def test_a_passing_id_listed_as_open_fails(self) -> None:
+        report = GOOD.replace("- **Page speed (1, NFR-03):**", "- **Page speed (2, NFR-03, REQ-001):**")
+        self.assertHas(self.run_check(report), "REQ-001 is implemented and validated; list only the open ids")
+
+    def test_a_group_without_a_reason_fails(self) -> None:
+        report = re.sub(r"(?m)^(- \*\*Page speed \(1, NFR-03\):\*\*).*$", r"\1", GOOD)
+        self.assertHas(self.run_check(report), "the group has no reason")
+
+    def test_a_group_whose_count_is_wrong_fails(self) -> None:
+        report = GOOD.replace("- **Page speed (1, NFR-03):**", "- **Page speed (3, NFR-03):**")
+        self.assertHas(self.run_check(report), "the group says 3 but lists 1 id")
+
+    def test_a_group_without_a_count_fails(self) -> None:
+        report = GOOD.replace("- **Page speed (1, NFR-03):**", "- **Page speed, NFR-03:**")
+        self.assertHas(self.run_check(report), "has no `(<n>, ...)` count")
+
+    def test_a_group_may_list_its_ids_on_continuation_lines(self) -> None:
+        report = GOOD.replace("- **Page speed (1, NFR-03):** pages", "- **Page speed (1):**\n  NFR-03: pages")
+        self.assertEqual(self.run_check(report), [])
+
+    def test_the_gate_figure_doesnt_wait_on_the_client_text(self) -> None:
+        path = self.dir / "Orders-r107-intermediate-report.md"
+        path.write_text(_NO_BLOCK.replace("RULE-012 is Changed.", "RULE-012 is Changed since revision 97."),
+                        encoding="utf-8")
+        self.assertEqual(check_report_ids.implemented_and_tested_figure(self.requirements, path), ((3, 5), []))

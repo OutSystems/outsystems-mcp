@@ -317,12 +317,12 @@ lives in a data app or a screen in another delivered app is not lost.
        `tests.total`, the passing count from `tests.passed` and the revision
        from `revision`;
      - the **Design QA** score
-       (`- **97% Design QA** 33 of 34 screens match their design (loop 2 of 5)`):
+       (`- **97% Design QA** 33 of 34 screens match their design`):
        the `pass_rate_pct` the workflow's `design_qa` gate recorded on its
        last crossing (the % of built screens that PASS Skill
        `outsystems-ui-exactness` claim-file scoring), with the screens passing over
-       the screens scored from that pass's claim files, and its `reruns_used`
-       as the loop count.
+       the screens scored from that pass's claim files. No loop count: how
+       many rounds it took is build history, not the app's state.
 
      The browser-test and Design QA cards are counted by their runs, never
      estimated: with no pack run the card reads `- **0 Browser tests** Test
@@ -345,6 +345,24 @@ lives in a data app or a screen in another delivered app is not lost.
      **app landscape** diagram goes in the *Implemented architecture* part below
      (see "App landscape — built vs recommended"). The landscape may run onto
      page 2, the cards may not.
+   - *What is missing and why* — under its own `### What is missing and why`
+     heading, every spec id that is not implemented and validated (the Gaps
+     card's N − X: not built, failing, not observable, untested), explained to
+     the client in plain words and **grouped by reason**, one list item per
+     reason: `- **<what> (<n>, <ids>):** <why>`. Examples:
+     `- **E-mail sending (1, REQ-710):** e-mails are composed and shown in
+     Outgoing e-mails, but not sent, because no mail server (SMTP) is
+     configured on this environment.` ·
+     `- **Checked in the browser, no saved screen test (27, REQ-101, …):** they
+     pass in the Test Evidence Pack but have no saved screen test, because they
+     upload files, write data or wait for the session timer.` Every open id
+     sits in exactly one group, with its id written out; a group lists only
+     open ids, its count matches them, and its why names the cause (a scope
+     decision and who took it, a missing environment piece, a step only an
+     administrator can take, a check a browser can't make) and, where one
+     exists, what would close it. Never a bare count without a reason, and no
+     group without ids. With every id implemented and validated, leave the
+     heading out. `check_report_ids.py` holds this list to appendix Z.
    - *Overview* — what the source application is, what was built, and how the
      build re-frames or extends it. Honest framing if the product shape changed.
    - *Implemented architecture* — the last part of section 0, under its own
@@ -983,8 +1001,20 @@ keeps the markdown authorable).
    added in this round…", "changes from v2"), and do not carry forward
    per-revision history sections. When updating an existing report file,
    rewrite it as the new snapshot rather than appending change notes.
+   **The only revision the report names is its own**: in the header's meta
+   row ("Development, revision 107") and in statements of the current run
+   ("30 passing on revision 107"). No other revision number anywhere: no
+   "why the figure rose since revision 97", no per-revision fix lists
+   ("revisions 98 to 107: …"), no "(rev 22)" or "(recheck r52)" tags, no
+   "Assumption (rev 97)", no "Revision N:" evidence prefixes, no validator or
+   design-QA loop numbers ("loop 2"), no "Changed in rev" column. Say what
+   is true now: "REQ-002 is PARTIAL: one region driven", not when it changed.
    Version-to-version comparison appears only when the user explicitly asks
-   for a changelog. (The source-vs-built comparisons — requirements, data
+   for a changelog: then add `<!-- revision-history: requested by the user -->`
+   and put the history under its own `Revision history` heading, nowhere
+   else. `check_report_ids.py` fails a report that names another revision
+   outside that section (a revision right after an acronym, such as a spec's
+   "CAE revision 2", is a business term and passes). (The source-vs-built comparisons — requirements, data
    model, journeys — are scope reconciliation against the SOURCE, not version
    history; they stay.)
 

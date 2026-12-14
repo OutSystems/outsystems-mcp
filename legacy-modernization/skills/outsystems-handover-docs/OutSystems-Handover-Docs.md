@@ -159,6 +159,15 @@ revision nobody can read: name it `<AppName>-r<last verified revision>-at-expiry
   number unless asked.
 - **Implementation Report** = *what was built and drive-tested*, at one specific
   revision: screens, coverage tables, drive verdicts, live screenshots, diagrams.
+  It names **only that revision** (the meta row, and "30 passing on revision 107"
+  style statements of the current run): no other revision number, no per-revision
+  fix lists, no "(rev 22)" / "loop 2" tags, no "Changed in rev" column. History goes
+  in only when the user asks for it, under a `Revision history` heading with
+  `<!-- revision-history: requested by the user -->` in the report. And it explains
+  every spec id that is not implemented and validated in section 0's
+  `### What is missing and why`: one item per reason,
+  `- **<what> (<n>, <ids>):** <why, in plain words>`, each open id in exactly one
+  item. `scripts/check_report_ids.py` fails a report that breaks either rule.
 
 ### One skeleton, two sides
 
@@ -257,5 +266,6 @@ its own homework.
 A pure CSS/cosmetic publish still bumps the revision, so a rev-stamped Report goes
 stale on a change that altered nothing it describes. Write the new `-r<revision>-`
 file anyway (a new revision means a new file — never rewrite the previous one in
-place) and say in its meta table that the content is unchanged from `r<previous>`.
+place), as a full snapshot of this revision: don't name the previous revision or
+say what changed since it.
 The Business Brief is normally revision-agnostic and does not re-stamp.

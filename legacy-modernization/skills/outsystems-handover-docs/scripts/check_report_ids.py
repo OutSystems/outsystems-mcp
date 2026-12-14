@@ -114,6 +114,23 @@ Z needs exactly one of each there; a card line anywhere else is flagged (the PDF
 shows it as body text). The Gaps caption is nothing but its `N <kind>` parts, each
 kind once, and both requirements cards carry their `X of N` count.
 
+Two rules hold what the client reads (the gate's figure read, `implemented_and_tested_figure`, leaves them out,
+since neither changes the figure):
+
+* **The report states only its own revision.** The report's revision is the one in its file name
+  (`<AppName>-r<revision>-report.md`; without one, the first revision the report states), plus, with `--matrix`, the
+  revision the Test Evidence Pack's run tested. Any other revision number (`since revision 97`, `Revisions 98 to
+  107: ...`, `(rev 22)`, `(recheck r52)`), a range of revisions, and changelog wording (`loop 2`, `since the last
+  report`, a `Changed in rev` column) fail. A revision right after an acronym is a business term's own
+  (`CAE revision 2`) and passes, and appendix A, which quotes the spec verbatim, isn't read. Revision history goes
+  in only when the user asked for it: the report then carries `<!-- revision-history: requested by the user -->`
+  and the history sits under a heading that says `Revision history`; anywhere else it still fails. The
+  intermediate report's title suffix, `(intermediate, validator loop <n>)`, is its name, not history.
+* **Every open spec id is explained.** When any spec id is not implemented and validated (its appendix-Z row isn't
+  Implemented Yes and Tested Yes), section 0 has a `### What is missing and why` list with one item per reason,
+  `- **<what> (<n>, <ids>):** <why, in plain words>`: every open id sits in exactly one item, an item lists only
+  open ids, its count matches the ids it lists, and it says why.
+
 A section-5 row's status agrees with its Tested verdict, an Additions row's too:
 `Implemented, tested` takes PASS; `Implemented, not tested` takes PARTIAL, NOT
 TESTED or NOT OBSERVABLE; `Changed` takes anything but FAIL; `Partial`, `Deferred`
@@ -770,8 +787,12 @@ def check(requirements: Path, report: Path, specs: Iterable[Path] = (),
 
 
 def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), business_specs: Iterable[Path] = (),
-           matrix: Optional[Path] = None) -> Tuple[List[str], str, Optional[Tuple[int, int]]]:
-    """`check`, plus the requirements figure `(X, N)` over the spec ids (None without an appendix Z)."""
+           matrix: Optional[Path] = None, client_text: bool = True) -> Tuple[List[str], str, Optional[Tuple[int, int]]]:
+    """`check`, plus the requirements figure `(X, N)` over the spec ids (None without an appendix Z).
+
+    `client_text` adds the two rules on what the client reads (no other revision, every open id explained);
+    the gate's figure read leaves them out, since neither changes the figure.
+    """
     problems = []  # type: List[str]
     figure = None  # type: Optional[Tuple[int, int]]
     try:
@@ -937,6 +958,8 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
     if "Z" in spec_rows:
         found, figure = checklist(name, lines, headers, spec_rows.get("5", {}), spec_rows["Z"], expected_set)
         problems += found
+        if client_text:
+            problems += missing_and_why(name, lines, open_ids(headers, spec_rows["Z"], expected), spelled, parent_of)
     if matrix is not None:
         try:
             problems += matrix_check(matrix, expected, packed, parent_of, spec_rows.get("5", {}), headers, name, lines)
@@ -955,11 +978,20 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
             if twin and token not in known_set:
                 problems.append("{}:{}: respells spec id {} as {}".format(name, no, twin, token))
 
+    try:
+        pack_revision = [] if matrix is None or not client_text else [
+            int(r) for r in [json.loads(read(matrix)).get("revision")] if str(r).isdigit()]
+    except (ValueError, AttributeError):
+        pack_revision = []  # an unreadable pack is already reported
+    if client_text:
+        problems += revision_history(name, report.name, lines, read(report), pack_revision)
+
     summary = ("{} spec ids{}, each with one described section-5 row, an appendix-A row and a matching appendix-Z "
                "checklist row, spelled as the spec spells them{}").format(
         len(expected), " (plus {} folded into them)".format(len(parent_of)) if parent_of else "",
         "; each links its Test Evidence Pack matrix row, cites the test ids that prove it and agrees with its "
         "result" if matrix is not None else "")
+    summary += "; the report states only its own revision and explains every open spec id by reason"
     if skipped:
         summary += ("; skipped {}: an overview from before the extractor numbered requirements in it, so only "
                     "the domain specs were read").format(", ".join(skipped))
@@ -1410,7 +1442,7 @@ def implemented_and_tested_figure(requirements: Path, report: Path, specs: Itera
     `check`, which proves every spec id has exactly one appendix-Z row agreeing with section 5.
     A report that fails returns `(None, problems)`.
     """
-    problems, _, figure = _check(requirements, report, list(specs), list(business_specs))
+    problems, _, figure = _check(requirements, report, list(specs), list(business_specs), client_text=False)
     if problems:
         return None, problems
     return figure, []
@@ -1513,6 +1545,185 @@ def matrix_check(path: Path, expected: List[str], packed: List[str], parent_of: 
                 else:
                     problems.append("{}:{}: cites {}, which is not a test id (TEST- and three or more digits) "
                                     "and isn't in the Test Evidence Pack's run".format(name, no, token))
+    return problems
+
+
+# --- The report states only the current revision ---------------------------------------------------------------
+# The report describes the app at ONE revision, so another revision's number is history the client didn't ask for:
+# `since revision 97`, `revisions 98 to 107: ...`, `(rev 22)`, `(recheck r52)`, `Assumption (rev 97)`.
+REVISION_NUMBER = re.compile(
+    r"\b(?:revisions?|rev)\b\.?\s*#?\s*([0-9]{1,5})"
+    r"(?:\s*(?:to|through|-|–|—|and|&)\s*(?:(?:revisions?|rev)\b\.?\s*#?\s*)?([0-9]{1,5}))?", re.I)
+# A bare `r52` tag. A file name (`App-r107-report.md`) is an address and is blanked before this runs.
+REVISION_TAG = re.compile(r"(?<![\w])r([0-9]{1,5})(?![\w])")
+# Wording that is revision history whatever the number: a validator re-run (`loop 2`), a delta (`since revision`,
+# `since the last report`) or a per-revision column (`Changed in rev`).
+HISTORY_PHRASES = re.compile(
+    r"\bloop\s+[0-9]+\b"
+    r"|\bsince\s+(?:the\s+)?(?:last\s+|previous\s+|earlier\s+)?(?:revision|rev\b|report|publish)"
+    r"|\bchanged\s+in\s+rev", re.I)
+# The report's own revision, from its name (`<AppName>-r<revision>-report.md`, `-r<revision>-at-expiry-report.md`).
+OWN_REVISION = re.compile(r"-r([0-9]{1,5})(?=[-.])")
+# A business term may carry a revision of its own (`CAE revision 2`): an acronym right before it says so.
+ACRONYM_BEFORE = re.compile(r"\b[A-Z]{2,}[\s-]*$")
+# Revision history goes in only when the user asked for it: this marker, and then only under a heading that says
+# `Revision history`.
+HISTORY_MARKER = re.compile(r"<!--\s*revision-history\s*:\s*requested[^>]*-->", re.I)
+HISTORY_HEADING = re.compile(r"\brevision\s+history\b", re.I)
+HISTORY_MARKER_TEXT = "<!-- revision-history: requested by the user -->"
+# The intermediate report's title names the validator loop it was written for (reporter.md); the final drops it.
+INTERMEDIATE_TITLE = re.compile(r"\(\s*intermediate\s*,\s*validator\s+loop\s+[0-9]+\s*\)", re.I)
+
+
+def revision_history(name: str, report_name: str, lines: List[str], raw: str,
+                     allowed: Iterable[int] = ()) -> List[str]:
+    """Lines that cite a revision other than the report's own, or word the report as a changelog.
+
+    The report's own revision is the one in its file name (else the first one it states), plus any in `allowed`
+    (the revision the Test Evidence Pack's run tested). Appendix A quotes the spec verbatim and isn't read.
+    With the opt-in marker, a section headed `Revision history` may cite any revision; without it, that section
+    is flagged too.
+    """
+    opted_in = bool(HISTORY_MARKER.search(raw))
+    own = set(int(r) for r in allowed)
+    named = OWN_REVISION.search(report_name)
+    if named:
+        own.add(int(named.group(1)))
+    problems = []  # type: List[str]
+    history_level = 0  # the level of an open `Revision history` heading, 0 when none is open
+    in_appendix_a = False
+    for no, line in enumerate(lines, 1):
+        h = HEADING.match(line)
+        if h:
+            level, title = len(h.group(1)), h.group(2)
+            if history_level and level <= history_level:
+                history_level = 0
+            if level <= 2:
+                in_appendix_a = bool(re.match(r"^(?:appendix\s+)?A(?:[.):]|\s|$)", title, re.I))
+            if HISTORY_HEADING.search(title):
+                if opted_in:
+                    history_level = level
+                    continue
+                problems.append("{}:{}: a `Revision history` section; the report describes only its own revision, "
+                                "so leave history out unless the user asked for it (then add `{}`)".format(
+                                    name, no, HISTORY_MARKER_TEXT))
+                continue
+        if history_level or in_appendix_a:
+            continue
+        text = re.sub(r"<!--.*?-->", " ", visible(INTERMEDIATE_TITLE.sub(" ", line) if h and len(h.group(1)) == 1
+                                                 else line))
+        for m in HISTORY_PHRASES.finditer(text):
+            problems.append("{}:{}: {!r} is revision history; describe the app as it stands at this revision".format(
+                name, no, m.group(0)))
+        for m in REVISION_NUMBER.finditer(text):
+            if ACRONYM_BEFORE.search(text[:m.start()]):
+                continue  # a business term's own revision (`CAE revision 2`), not the app's
+            numbers = [int(g) for g in m.groups() if g]
+            if not own and not named:
+                own.add(numbers[0])  # no revision in the name: the first one the report states is its own
+            if any(n not in own for n in numbers) or len(numbers) > 1:
+                problems.append("{}:{}: {!r} cites a revision other than the report's own ({}); the report states "
+                                "only its current revision".format(name, no, m.group(0).strip(),
+                                                                   ", ".join(map(str, sorted(own))) or "none"))
+        for m in REVISION_TAG.finditer(text):
+            if int(m.group(1)) not in own:
+                problems.append("{}:{}: {!r} tags another revision; the report states only its current revision"
+                                .format(name, no, m.group(0)))
+    return problems
+
+
+# --- Every open requirement is explained -----------------------------------------------------------------------
+# Section 0's `### What is missing and why`: one item per reason, `- **<what> (<n>, <ids>):** <why>`, listing every
+# spec id that is not implemented and validated exactly once.
+MISSING_HEADING = re.compile(r"^what(?:\s+is|'s|’s)\s+missing\s+and\s+why\b", re.I)
+MISSING_HEADING_TEXT = "### What is missing and why"
+GROUP_LEAD = re.compile(r"^\s*[-*+]\s+\*\*(.+?)\*\*\s*:?\s*(.*)$")
+GROUP_COUNT = re.compile(r"\(\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\b")
+
+
+def open_ids(headers: Dict[int, List[str]], ticked: Dict[str, Row], spec: Iterable[str]) -> List[str]:
+    """The spec ids whose appendix-Z row doesn't answer Implemented Yes and Tested Yes, in spec order."""
+    out = []  # type: List[str]
+    for rid in spec:
+        row = ticked.get(rid)
+        if row is None:
+            continue
+        header = headers.get(row.table, [])
+        answers = [row.cell(column(header, key)).lower() for key in ("implemented", "tested")]
+        if answers != ["yes", "yes"]:
+            out.append(rid)
+    return out
+
+
+def missing_groups(lines: List[str]) -> Tuple[Optional[int], List[Tuple[int, str]]]:
+    """The `What is missing and why` heading's line, and its top-level list items with their continuation lines."""
+    start, level = None, 0
+    groups = []  # type: List[Tuple[int, str]]
+    for no, line in enumerate(lines, 1):
+        h = HEADING.match(line)
+        if h:
+            if start is not None and len(h.group(1)) <= level:
+                break
+            title = re.sub(r"^[\d.\s*_`]+", "", h.group(2))
+            if start is None and MISSING_HEADING.match(title):
+                start, level = no, len(h.group(1))
+            continue
+        if start is None or not line.strip():
+            continue
+        if ANY_ITEM.match(line) and len(line) - len(line.lstrip()) < 2:
+            groups.append((no, line.strip()))
+        elif groups and (line[:1] in (" ", "\t") or not ANY_ITEM.match(line)):
+            groups[-1] = (groups[-1][0], groups[-1][1] + " " + line.strip())
+    return start, groups
+
+
+def missing_and_why(name: str, lines: List[str], unexplained: List[str], spelled, parent_of: Dict[str, str]) -> List[str]:
+    """Each open spec id sits in exactly one reason group under `What is missing and why`, and each group says why."""
+    start, groups = missing_groups(lines)
+    if not unexplained and start is None:
+        return []
+    if start is None:
+        shown = ", ".join(unexplained[:20]) + (" and {} more".format(len(unexplained) - 20)
+                                               if len(unexplained) > 20 else "")
+        return ["{}: {} spec ids are not implemented and validated ({}), but section 0 has no `{}` list; group them "
+                "by reason, `- **<what> (<n>, <ids>):** <why, in plain words>`".format(
+                    name, len(unexplained), shown, MISSING_HEADING_TEXT)]
+    problems = []  # type: List[str]
+    open_set = set(unexplained)
+    placed = {}  # type: Dict[str, int]
+    for no, item in groups:
+        where = "{}:{} (what is missing and why)".format(name, no)
+        m = GROUP_LEAD.match(item)
+        if not m:
+            problems.append("{}: write each group as `- **<what> (<n>, <ids>):** <why>`".format(where))
+            continue
+        lead, why = m.group(1), m.group(2)
+        text = ADDRESS.sub(" ", plain(item))
+        ids = list(dict.fromkeys(parent_of.get(t, t) for t in spelled.findall(text)))
+        if not ids:
+            problems.append("{}: the group names no spec id; list the ids it explains".format(where))
+        for rid in ids:
+            if rid not in open_set:
+                problems.append("{}: {} is implemented and validated; list only the open ids".format(where, rid))
+            elif rid in placed:
+                problems.append("{}: {} is already explained at line {}; each open id sits in one group".format(
+                    where, rid, placed[rid]))
+            else:
+                placed[rid] = no
+        count = GROUP_COUNT.search(plain(lead))
+        if count is None:
+            problems.append("{}: the group's bold lead has no `(<n>, ...)` count".format(where))
+        elif int(count.group(1).replace(",", "")) != len(ids):
+            problems.append("{}: the group says {} but lists {} id{}".format(
+                where, count.group(1), len(ids), "" if len(ids) == 1 else "s"))
+        reason = re.sub(spelled, " ", plain(why))
+        if len(re.findall(r"[A-Za-z]{2,}", reason)) < 3:
+            problems.append("{}: the group has no reason; say in plain words why these ids are open".format(where))
+    left = [rid for rid in unexplained if rid not in placed]
+    if left:
+        shown = ", ".join(left[:20]) + (" and {} more".format(len(left) - 20) if len(left) > 20 else "")
+        problems.append("{}:{}: {} open spec id{} in no reason group: {}".format(
+            name, start, len(left), " is" if len(left) == 1 else "s are", shown))
     return problems
 
 
