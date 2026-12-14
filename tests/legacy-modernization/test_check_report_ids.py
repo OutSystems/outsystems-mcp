@@ -2072,3 +2072,39 @@ class ClientTextReviewTest(unittest.TestCase):
     def test_an_encoding_or_standard_in_a_reason_is_not_an_id(self) -> None:
         report = GOOD.replace("no load-testing tool.", "no load-testing tool; logs are UTF-8 with ISO-8601 dates.")
         self.assertEqual(self.run_check(report), [])
+
+    def test_a_hash_before_the_number_still_names_a_revision(self) -> None:
+        for line in ("Fixed in revision #97.", "Fixed in rev. #97."):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), "97")
+
+    def test_a_stale_revision_in_the_meta_table_fails(self) -> None:
+        report = _at_107("").replace("| Environment | Development, revision 107 |",
+                                     "| Environment | Development |\n| Build revision | 97 (published 2026-10-18) |")
+        self.assertHas(self.named(report), "'revision 97'")
+
+    def test_the_current_revision_in_the_meta_table_passes(self) -> None:
+        report = _at_107("").replace("| Environment | Development, revision 107 |",
+                                     "| Environment | Development |\n| Build revision | 107 (published 2026-10-18) |")
+        self.assertEqual(self.named(report), [])
+
+    def test_an_unversioned_report_infers_its_revision_beside_the_packs(self) -> None:
+        text = _at_107("")
+        problems = check_report_ids.revision_history("report.md", "report.md",
+                                                     check_report_ids.strip_fences(text.splitlines()), text, [106])
+        self.assertEqual(problems, [])
+
+    def test_an_unversioned_reports_first_revision_may_be_a_tag(self) -> None:
+        report = GOOD.replace("REQ-001 and REQ-002 are built", "At r107, REQ-001 and REQ-002 are built")
+        problems = self.run_check(report.replace("RULE-012 is Changed.", "RULE-012 is Changed on revision 108."))
+        self.assertHas(problems, "'revision 108'")
+        self.assertFalse(any("'r107'" in p for p in problems), problems)
+
+    def test_a_reason_list_in_an_html_comment_doesnt_count(self) -> None:
+        report = _NO_BLOCK.replace("## 5. Requirements list",
+                                   "<!--\n" + _MISSING_BLOCK + "-->\n\n## 5. Requirements list")
+        self.assertHas(self.run_check(report), "section 0 has no `### What is missing and why` list")
+
+    def test_a_short_reason_is_still_a_reason(self) -> None:
+        report = re.sub(r"(?m)^(- \*\*Page speed \(1, NFR-03\):\*\*).*$", r"\1 SMTP unavailable.", GOOD)
+        self.assertEqual(self.run_check(report), [])

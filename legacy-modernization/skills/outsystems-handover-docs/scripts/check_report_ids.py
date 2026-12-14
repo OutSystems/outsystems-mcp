@@ -964,7 +964,7 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
         found, figure = checklist(name, lines, headers, spec_rows.get("5", {}), spec_rows["Z"], expected_set)
         problems += found
         if client_text:
-            problems += missing_and_why(name, lines, open_ids(headers, spec_rows["Z"], expected), spelled, parent_of,
+            problems += missing_and_why(name, blank_comments(lines), open_ids(headers, spec_rows["Z"], expected), spelled, parent_of,
                                         known_set)
     if matrix is not None:
         try:
@@ -990,7 +990,7 @@ def _check(requirements: Path, report: Path, specs: Iterable[Path] = (), busines
     except (ValueError, AttributeError):
         pack_revision = []  # an unreadable pack is already reported
     if client_text:
-        problems += revision_history(name, report.name, lines, raw_report, pack_revision)
+        problems += revision_history(name, report.name, blank_comments(lines), raw_report, pack_revision)
 
     summary = ("{} spec ids{}, each with one described section-5 row, an appendix-A row and a matching appendix-Z "
                "checklist row, spelled as the spec spells them{}").format(
@@ -1584,6 +1584,17 @@ HISTORY_MARKER_TEXT = "<!-- revision-history: requested by the user -->"
 INTERMEDIATE_TITLE = re.compile(r"\(\s*intermediate\s*,\s*validator\s+loop\s+[0-9]+\s*\)", re.I)
 
 
+def blank_comments(lines: List[str]) -> List[str]:
+    """The lines with every HTML comment blanked, line breaks kept: a comment renders as nothing, so it can
+    neither explain an open id nor carry a revision the reader would see."""
+    text = re.sub(r"<!--.*?-->", lambda m: re.sub(r"[^\n]", " ", m.group(0)), "\n".join(lines), flags=re.S)
+    return text.split("\n")
+
+
+# `revision #97` and `rev. #97` name revision 97: the `#` would otherwise read as an in-page anchor and vanish.
+REVISION_HASH = re.compile(r"\b(revisions?|rev)\b(\.?\s*)#(?=[0-9])", re.I)
+
+
 def revision_numbers(m) -> List[int]:
     """The revisions a REVISION_NUMBER match names: its first number, and the second only when it is a revision."""
     label, first, joint, label2, second = m.groups()
@@ -1643,7 +1654,8 @@ def current_revisions(lines: List[str]) -> Dict[str, int]:
     for no in body_rows:
         row = cells(lines[no - 1])
         app = visible(row[0]).strip() if row else ""
-        numbers = {n for c in row[1:] for m in REVISION_NUMBER.finditer(visible(c)) for n in revision_numbers(m)}
+        numbers = {n for c in row[1:] for m in REVISION_NUMBER.finditer(visible(REVISION_HASH.sub(r"\1\2", c)))
+                   for n in revision_numbers(m)}
         if app and len(numbers) == 1 and re.match(r"^[A-Za-z][\w .-]*$", app):
             found.setdefault(app.lower(), numbers.pop())
     return found
@@ -1669,6 +1681,7 @@ def revision_history(name: str, report_name: str, lines: List[str], raw: str,
     app_before = re.compile(r"(?:^|[^\w])(" + "|".join(re.escape(a) for a in sorted(apps, key=len, reverse=True))
                             + r")(?:'s|’s)?[\s,:(|]*(?:(?:is\s+)?(?:at|on)\s+)?$", re.I) if apps else None
     problems = []  # type: List[str]
+    inferred = None  # type: Optional[int]
     history_level = 0  # the level of an open `Revision history` heading, 0 when none is open
     in_appendix_a = False
     for numbers_of, block in paragraphs(lines):
@@ -1691,9 +1704,14 @@ def revision_history(name: str, report_name: str, lines: List[str], raw: str,
         if history_level or in_appendix_a:
             continue
         # Each line keeps its place in the joined text, so a match maps back to the line it starts on.
-        pieces = [re.sub(r"<!--.*?-->", " ", visible(INTERMEDIATE_TITLE.sub(" ", lines[n - 1]) if h and
-                                                     len(h.group(1)) == 1 else lines[n - 1].strip()))
-                  for n in numbers_of]
+        pieces = []  # type: List[str]
+        for n in numbers_of:
+            line = REVISION_HASH.sub(r"\1\2", lines[n - 1])
+            if h and len(h.group(1)) == 1:
+                line = INTERMEDIATE_TITLE.sub(" ", line)
+            # A table row reads cell by cell, so a label and its value (`| Build revision | 97 |`) read as one.
+            pieces.append(" ".join(visible(c) for c in cells(line)) if not h and PIPE.search(line)
+                          else visible(line.strip()))
         starts, offset = [], 0  # type: List[int], int
         for piece in pieces:
             starts.append(offset)
@@ -1710,26 +1728,31 @@ def revision_history(name: str, report_name: str, lines: List[str], raw: str,
         for m in HISTORY_PHRASES.finditer(text):
             problems.append("{}:{}: {!r} is revision history; describe the app as it stands at this revision".format(
                 name, at(m.start()), m.group(0)))
-        for m in REVISION_NUMBER.finditer(text):
-            before = text[:m.start()]
-            if ACRONYM_BEFORE.search(before):
-                continue  # a business term's own revision (`CAE revision 2`), not the app's
-            numbers = revision_numbers(m)
-            qualified = app_before.search(before) if app_before else None
-            if qualified and len(numbers) == 1 and apps[qualified.group(1).lower()] == numbers[0]:
-                continue  # another built app's current revision, as the cover states it
-            if not own and not named:
-                own.add(numbers[0])  # no revision in the name: the first one the report states is its own
-            if any(n not in own for n in numbers) or len(numbers) > 1:
+        found = sorted([(m.start(), "number", m) for m in REVISION_NUMBER.finditer(text)] +
+                       [(m.start(), "tag", m) for m in REVISION_TAG.finditer(text)], key=lambda f: f[0])
+        for pos, kind, m in found:
+            if kind == "tag":
+                numbers = [int(m.group(1))]
+            else:
+                before = text[:pos]
+                if ACRONYM_BEFORE.search(before):
+                    continue  # a business term's own revision (`CAE revision 2`), not the app's
+                numbers = revision_numbers(m)
+                qualified = app_before.search(before) if app_before else None
+                if qualified and len(numbers) == 1 and apps[qualified.group(1).lower()] == numbers[0]:
+                    continue  # another built app's current revision, as the cover states it
+            if inferred is None and not named:
+                inferred = numbers[0]  # no revision in the name: the first one the report states is its own
+                own.add(inferred)
+            if kind == "tag":
+                if numbers[0] not in own:
+                    problems.append("{}:{}: {!r} tags another revision; the report states only its current "
+                                    "revision".format(name, at(pos), m.group(0)))
+            elif any(n not in own for n in numbers) or len(numbers) > 1:
                 problems.append("{}:{}: {!r} cites a revision other than the report's own ({}); the report states "
                                 "only its current revision{}".format(
-                                    name, at(m.start()), revision_text(m),
-                                    ", ".join(map(str, sorted(own))) or "none",
+                                    name, at(pos), revision_text(m), ", ".join(map(str, sorted(own))) or "none",
                                     "" if not apps else " and each app's current one, named after the app"))
-        for m in REVISION_TAG.finditer(text):
-            if int(m.group(1)) not in own:
-                problems.append("{}:{}: {!r} tags another revision; the report states only its current revision"
-                                .format(name, at(m.start()), m.group(0)))
     return problems
 
 
@@ -1839,7 +1862,7 @@ def missing_and_why(name: str, lines: List[str], unexplained: List[str], spelled
             problems.append("{}: the group says {} but lists {} id{}".format(
                 where, count.group(1), len(ids), "" if len(ids) == 1 else "s"))
         reason = re.sub(spelled, " ", plain(why))
-        if len(re.findall(r"[A-Za-z]{2,}", reason)) < 3:
+        if not re.search(r"[A-Za-z]{2,}", reason):
             problems.append("{}: the group has no reason; say in plain words why these ids are open".format(where))
     left = [rid for rid in unexplained if rid not in placed]
     if left:
