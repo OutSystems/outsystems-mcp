@@ -1003,7 +1003,11 @@ keeps the markdown authorable).
    rewrite it as the new snapshot rather than appending change notes.
    **The only revision the report names is its own**: in the header's meta
    row ("Development, revision 107") and in statements of the current run
-   ("30 passing on revision 107"). No other revision number anywhere: no
+   ("30 passing on revision 107"). A report covering several apps also names
+   each built app's **current** revision: in section 0's apps table (`|
+   OrdersData | OrdersData, revision 12 | …`) and, elsewhere, right after the
+   app's name ("OrdersData revision 12"). No other revision number anywhere,
+   an earlier revision of any app included: no
    "why the figure rose since revision 97", no per-revision fix lists
    ("revisions 98 to 107: …"), no "(rev 22)" or "(recheck r52)" tags, no
    "Assumption (rev 97)", no "Revision N:" evidence prefixes, no validator or

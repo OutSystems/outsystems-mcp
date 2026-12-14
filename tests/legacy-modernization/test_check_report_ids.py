@@ -2000,3 +2000,75 @@ class ClientTextTest(unittest.TestCase):
         path.write_text(_NO_BLOCK.replace("RULE-012 is Changed.", "RULE-012 is Changed since revision 97."),
                         encoding="utf-8")
         self.assertEqual(check_report_ids.implemented_and_tested_figure(self.requirements, path), ((3, 5), []))
+
+
+# Copilot review on the first round: each failing case fails on that round's checker.
+_APPS = ("| App | Built as |\n|---|---|\n| Orders | Orders, revision 107 |\n| OrdersData | OrdersData, revision 12 |\n\n")
+
+
+class ClientTextReviewTest(unittest.TestCase):
+    setUp = ClientTextTest.setUp
+    run_check = ClientTextTest.run_check
+    named = ClientTextTest.named
+    assertHas = ClientTextTest.assertHas
+
+    def test_the_report_is_read_once_inside_the_guard(self) -> None:
+        path = self.dir / "Orders-r107-report.md"
+        path.write_text(GOOD, encoding="utf-8")
+        real, reads = check_report_ids.read, []
+
+        def read_once(p: Path) -> str:
+            if p == path:
+                reads.append(p)
+                if len(reads) > 1:
+                    raise ValueError("report.md: can't be read (gone)")
+            return real(p)
+
+        check_report_ids.read = read_once
+        self.addCleanup(setattr, check_report_ids, "read", real)
+        self.assertEqual(check_report_ids.check(self.requirements, path)[0], [])
+
+    def test_another_apps_current_revision_named_after_it_passes(self) -> None:
+        report = _at_107(_APPS + "OrdersData revision 12 holds the customer records; OrdersData is at revision 12.")
+        self.assertEqual(self.named(report), [])
+
+    def test_an_earlier_revision_of_another_app_still_fails(self) -> None:
+        self.assertHas(self.named(_at_107(_APPS + "OrdersData revision 11 had no customer records.")),
+                       "'revision 11'")
+
+    def test_a_number_after_the_revision_is_not_a_second_revision(self) -> None:
+        self.assertEqual(self.named(_at_107("The run covers revision 107 and 31 browser tests.")), [])
+
+    def test_a_list_of_revisions_still_fails(self) -> None:
+        for line in ("Revision 98 and revision 99 fixed the export.", "Revisions 98 and 107 fixed it.",
+                     "Revision 98 to 107 fixed it."):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), "cites a revision other than the report's own")
+
+    def test_a_soft_wrapped_revision_is_still_read(self) -> None:
+        report = _at_107("Approval route (rev\n22) passed.")
+        line = report.splitlines().index("Approval route (rev") + 1
+        self.assertHas(self.named(report), "Orders-r107-report.md:{}: 'rev 22'".format(line))
+
+    def test_a_soft_wrapped_revision_in_appendix_a_is_still_the_spec_text(self) -> None:
+        report = _at_107("").replace("| NFR-03 | none | spec 09 |",
+                                     "| NFR-03 | none | spec 09 |\n\nThe spec text is from\nrevision 3 of the form.")
+        self.assertEqual(self.named(report), [])
+
+    def test_the_reason_list_outside_section_0_fails(self) -> None:
+        report = _NO_BLOCK.replace("## A. Traceability", _MISSING_BLOCK + "## A. Traceability")
+        self.assertHas(self.run_check(report), "belongs under section 0 as a `###` heading")
+
+    def test_the_reason_list_at_another_level_fails(self) -> None:
+        report = GOOD.replace("### What is missing and why", "#### What is missing and why")
+        self.assertHas(self.run_check(report), "belongs under section 0 as a `###` heading")
+
+    def test_an_id_the_spec_doesnt_have_in_a_reason_group_fails(self) -> None:
+        problems = self.run_check(GOOD.replace("- **Page speed (1, NFR-03):**",
+                                               "- **Page speed (1, NFR-03, REQ-999):**"))
+        self.assertHas(problems, "REQ-999 is not an open spec id")
+        self.assertHas(problems, "the group says 1 but lists 2 ids")
+
+    def test_an_encoding_or_standard_in_a_reason_is_not_an_id(self) -> None:
+        report = GOOD.replace("no load-testing tool.", "no load-testing tool; logs are UTF-8 with ISO-8601 dates.")
+        self.assertEqual(self.run_check(report), [])
