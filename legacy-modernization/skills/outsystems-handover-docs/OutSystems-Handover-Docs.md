@@ -43,7 +43,13 @@ capability. Re-frame each one, and keep the trace back to its source:
   extractions already number their own capabilities (`CAP-001`, ...): then reuse
   those ids and mint no `CAP-nn` of your own, so one capability never carries two
   ids. Before rendering the Report, run `scripts/check_report_ids.py` from this
-  skill's folder on `requirements.json` and the Report (add `--business-spec`
+  skill's folder on `requirements.json` (`pinned_requirements.json` when one is
+  pinned, the same inventory the Test Evidence Pack is built from, so the
+  `--matrix` below must cover every pinned id; the pin may sit outside the spec
+  collection, and each `--business-spec` is read against its own; the check fails,
+  naming the ids to re-pin, when that extraction words a pinned id differently from
+  the pin; an id it could compare only with a differently worded Business Spec row
+  is named in the OK line as not compared, which is not a failure) and the Report (add `--business-spec`
   with the extractor's Business Spec, and `--spec` with the
   Business Brief whenever there is one) and fix every `FAIL` line
   in the Report, never in `requirements.json` or the Brief.

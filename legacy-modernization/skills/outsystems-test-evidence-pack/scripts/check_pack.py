@@ -6,6 +6,9 @@ Checks, mechanically, before the pack is run for the report or handed over:
 * `requirements/requirements.json` lists each requirement once, by id, with its text;
   with `--requirements`, its ids and texts are exactly the extractor's, so the pack
   can't renumber, respell, drop or reword one;
+* a requirement whose text changed since its tests were written (its `text_sha256` is
+  the old text's, after `scaffold_pack.py --update`) fails while a test is tagged with it,
+  and those tests don't count for it, until `--reviewed` records the new text;
 * every screen a requirement names is in the `screens` map, and every `untestable`
   reason is a sentence, not a flag;
 * every test carries exactly one test id of its own (`testId('TEST-007')`, a `TEST-`
@@ -55,7 +58,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scaffold_pack import TODO, extractor_requirements  # noqa: E402
+from scaffold_pack import TODO, extractor_requirements, text_hash  # noqa: E402
 
 DASHES = "-‐‑‒–—―−"
 # A test declaration: test('title', ...), test.only / fixme / fail / slow / skip('title', ...).
@@ -333,6 +336,14 @@ def check(pack: Path, extractor: Path = None, required_tiers: Iterable[str] = RE
                 if TODO in text:
                     fails.append("{}:{}: still says {}".format(doc, n, TODO))
 
+    # A test proves the text it was written for: a reworded requirement's old tests don't count for it.
+    reworded = {row["id"] for row in rows if isinstance(row, dict) and isinstance(row.get("text"), str)
+                and row.get("text_sha256") and row["text_sha256"] != text_hash(row["text"])}
+    for row in rows:
+        if isinstance(row, dict) and row.get("id") in reworded and {row["id"], *row.get("merged", [])} & tagged:
+            fails.append("{0}: its text changed since its tests were written; review and update the tests tagged "
+                         "{0} for the new text, then run scaffold_pack.py <requirements> <pack> --update "
+                         "--reviewed {0}".format(row["id"]))
     required = set(required_tiers)
     tiers = OrderedDict()  # type: Dict[str, Dict[str, int]]
     missing = []  # type: List[str]
@@ -342,7 +353,7 @@ def check(pack: Path, extractor: Path = None, required_tiers: Iterable[str] = RE
         tier = row.get("tier") or "untiered"
         t = tiers.setdefault(tier, {"total": 0, "covered": 0, "untestable": 0, "not_covered": 0})
         t["total"] += 1
-        if {row["id"], *row.get("merged", [])} & tagged:
+        if row["id"] not in reworded and {row["id"], *row.get("merged", [])} & tagged:
             t["covered"] += 1
         elif row.get("untestable"):
             t["untestable"] += 1

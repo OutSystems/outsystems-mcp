@@ -2,7 +2,7 @@
   "name": "outsystems-design-to-app",
   "displayName": "OutSystems - Design to App (Beta)",
   "description": "[Beta] Build a draft OutSystems app through your ODC tenant's Mentor from a design: a Figma URL, a screenshot, an HTML mockup, or front-end code. Needs the outsystems plugin, which carries the main OutSystems skill and sets up your tenant's MCP server.",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "author": {
     "name": "OutSystems AI Platform",
     "url": "https://www.outsystems.com"

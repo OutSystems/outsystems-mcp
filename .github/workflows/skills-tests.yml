@@ -3,7 +3,8 @@ name: skills-tests
 # Offline checks of the bundled Beta skills' folders and shipped text
 # (tests/skills), the hosted viewer pages that replaced the architecture
 # skills' scripts (viewer/, tested by tests/viewer), plus the check that the
-# Cursor and Kiro copies match the Claude source, the
+# Cursor and Kiro copies match the Claude source, how claude/ sets up the
+# MCP server it does not declare (tests/skills/test_claude_server_setup.py), the
 # legacy-modernization plugin's script suites (tests/legacy-modernization),
 # and the platform-check suite from .github/tests (the O11 exclusions in the
 # skill docs and the README troubleshooting row). Needs no tenant and no
@@ -24,6 +25,8 @@ on:
       - ".github/workflows/skills-tests.yml"
       - "SKILL.md"
       - "claude/skills/outsystems/SKILL.md"
+      - "claude/README.md"
+      - "claude/agents/**"
       - "cursor/skills/outsystems/SKILL.md"
       - "kiro/outsystems/skills/outsystems/SKILL.md"
       - "copilot/skill.md"
@@ -45,6 +48,8 @@ on:
       - ".github/workflows/skills-tests.yml"
       - "SKILL.md"
       - "claude/skills/outsystems/SKILL.md"
+      - "claude/README.md"
+      - "claude/agents/**"
       - "cursor/skills/outsystems/SKILL.md"
       - "kiro/outsystems/skills/outsystems/SKILL.md"
       - "copilot/skill.md"

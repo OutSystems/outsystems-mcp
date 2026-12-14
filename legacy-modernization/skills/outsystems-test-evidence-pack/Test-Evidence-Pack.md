@@ -25,11 +25,27 @@ python3 <skill>/scripts/scaffold_pack.py <spec>/requirements.json <pack-dir> \
 ```
 
 This writes the template and `<pack>/requirements/requirements.json`: every extractor
-requirement with its id and text unchanged, plus an empty `screens` list each.
+requirement with its id and text unchanged, plus an empty `screens` list each and the
+hash of its text (`text_sha256`, the text its tests are written for).
 Pass `--sample` once for each record a test needs (section 4). Re-run it with
 `--update` after a new extraction. That refreshes the requirements, keeps the
-`screens` and `untestable` entries already added, never touches `tests/`, and lists
-any id the extraction dropped.
+`screens` and `untestable` entries already added, never touches `tests/`, lists
+any id the extraction dropped, and brings the pack's matrix builder
+(`build-matrix.mjs`, in its scripts folder) up to date with the skill's, so an older pack scores by
+the current rules.
+
+**A reworded requirement loses its tests until they're reviewed.** A test proves the
+text it was written for, so when `--update` brings a new text for an id, the row keeps
+the old text's hash and the id is listed as reworded. Until then `check_pack.py` fails
+on it while a test is tagged with it, its tests don't count for it, and the matrix shows it Not covered, whatever they
+return. Review each test tagged with it against the new text, update it (or drop the
+tag), then run the same `--update` with `--reviewed <id>` for each id you reviewed.
+
+**When a pinned requirements file exists, use it instead.** A pin
+(`pinned_requirements.json`) is the inventory the validator judged, Business Spec
+rules included, so pass it in place of `<spec>/requirements.json` here, to every
+`--update` and to `check_pack.py --requirements` (section 6), never the extractor's
+file when a pin exists. Without a pin, use the extraction's `requirements.json`.
 
 Then, in the pack:
 
@@ -40,7 +56,7 @@ npm run setup      # downloads the pinned Chromium
 
 When the build already started the pack for its screen tests (section 9), don't
 scaffold a second one: run the same command with `--update` and the extraction's
-`requirements.json`, which keeps `tests/` as it is.
+`requirements.json` (or the pin, when one exists), which keeps `tests/` as it is.
 
 ## 2. Fill in where each requirement lives
 
@@ -207,13 +223,15 @@ them out of the `ACCESS` assertions and name them, with the reason, when you rep
 ```
 npm run typecheck
 npm run list                                   # writes evidence/tests.json
-python3 <skill>/scripts/check_pack.py . --requirements <spec>/requirements.json
+python3 <skill>/scripts/check_pack.py . --requirements <spec>/requirements.json   # the pin, when one exists
 npm test                                       # runs everything, then builds the matrix
 ```
 
 `check_pack.py` fails on:
 
 - an id in the pack that differs from the extraction, or text that was reworded;
+- a requirement reworded since its tests were written (section 1) that a test is still
+  tagged with, until `--reviewed` records that its tests were updated;
 - a test with no test id, two of them, or one another test already has, and a
   malformed test id (`TEST-7`, `test-007`); with `<pack>/evidence/tests.json` this is
   read per test Playwright lists, so a loop that gives every test it makes the
