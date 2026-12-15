@@ -1462,21 +1462,22 @@
   /**
    * How many of main's revisions are newer than a deployed revision, up to
    * main's latest. Branch revisions share the asset's numbers, so the count
-   * comes from the app_revisions page: its rows the server doesn't mark
-   * `isMain: false`. When that page doesn't reach back to the deployed
-   * revision and has branch rows, the count is unknown and the result is
-   * `true` (behind, no number). With no page, or a page with no branch rows,
-   * every revision is main's and the numbers subtract.
+   * comes from the app_revisions page, from its rows the server doesn't mark
+   * `isMain: false`. The page counts only when it holds every revision after
+   * the deployed one, that is when its oldest row is at most one past it;
+   * otherwise the count is unknown and the result is `true` (behind, with no
+   * number). With no page, or a page from a server that sends no `isMain`
+   * (so every revision is main's), the numbers subtract.
    */
   function behindCounter(latest, revisionsRaw) {
     const rows = revisionsRaw === null || revisionsRaw === undefined ? []
       : results(revisionsRaw).filter(r => isDict(r) && pyInt(get(r, 'revision')));
-    const hasBranchRows = rows.some(r => get(r, 'isMain') === false);
+    const marksMain = rows.some(r => typeof get(r, 'isMain') === 'boolean');
     const oldest = rows.length ? Math.min(...rows.map(r => num(r.revision))) : null;
     return rev => {
       const top = num(latest);
       if (top <= rev) return 0;
-      if (!hasBranchRows) return top - rev;
+      if (!marksMain) return top - rev;
       if (oldest > rev + 1) return true;
       return rows.filter(r => get(r, 'isMain') !== false && num(r.revision) > rev && num(r.revision) <= top).length;
     };
