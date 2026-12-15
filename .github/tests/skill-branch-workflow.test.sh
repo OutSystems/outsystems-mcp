@@ -29,7 +29,7 @@ DOCS=(
 
 TOOLS=(
   branch_list branch_info branch_revisions branch_status branch_create
-  sandbox_publish sandbox_app mentor_update_branch_from_main
+  sandbox_publish sandbox_app
   branch_merge branch_discard publish_revision
 )
 
@@ -207,18 +207,20 @@ for doc in "${DOCS[@]}"; do
     'check the revision it runs, and give the user its runtime URL to test there\. That revision is the tested revision\.'
   check_match "publishes the session's edits before a merge" "$block" \
     '^5\. Before a merge, go back to step 3 if the session has edits not yet published: a merge closes the branch'
-  check_match "updates from main before a merge, which publishes to the sandbox" "$block" \
-    'Behind main: update the branch from main, once the user confirms\. The update saves a revision on the branch and publishes it to the sandbox itself; act on its `status`:$'
-  check_match "acts on an Updated result by its sandbox status" "$block" \
-    '^   - `Updated`: by its `sandbox.status`\. `Deployed`: test at its `runtimeUrl`\. `DeployedWithoutUrl`: read the app in the sandbox for the URL, then test\. `StillRunning`: don.t publish; read the app in the sandbox again later\. `Failed` or `Unavailable`: publish that revision to the sandbox as in step 4\. `NotAllowed`: tell the user they may not deploy to the sandbox.s environment\. What the update merged is untested until then\.$'
+  check_match "updates from main before a merge, through a Mentor turn" "$block" \
+    'Behind main: update the branch from main, once the user confirms, with a turn in that Mentor session that asks Mentor to update the branch from main\. Poll the run to terminal and act on Mentor.s answer:$'
+  check_match "tests what an update merged in the sandbox" "$block" \
+    '^   - Updated: Mentor saved a revision on the branch and published it to the sandbox\. What the update merged is untested until then: test it as in step 4\.$'
   check_match "carries on when the branch is up to date" "$block" \
-    '^   - `UpToDate`: main has nothing the branch lacks; carry on\.$'
-  check_match "reloads and updates again when the branch moved on" "$block" \
-    '^   - `NotStarted`: do what its message says\. When the branch moved on since the session loaded it, reload the asset \(see Reload only on request\), then update again\.$'
-  check_match "hands a conflict to ODC Studio, through the hand-off link first" "$block" \
-    "^   - \`Conflict\`, or the catalog can't update a branch: stop and hand the branch to the user in ODC Studio\\. Open the result's \`handOff.studioDeepLink\` when it has one \\(where this host can't open a link, give it to the user\\); otherwise give them the arguments that open the branch, from its sync state\\. Never build either yourself\\. Once they updated it, go back to step 4\\.$"
+    '^   - Main had nothing new: nothing was saved; carry on\.$'
+  check_match "reloads and asks again when the branch moved on" "$block" \
+    '^   - The branch moved on since the session loaded it: reload the asset \(see Reload only on request\), then ask again\.$'
+  check_match "hands a conflict to ODC Studio, through Mentor's link first" "$block" \
+    "^   - A conflict, or Mentor can't update the branch: nothing was saved\\. Stop and hand the branch to the user in ODC Studio\\. Open the link Mentor gives when it gives one \\(where this host can't open a link, give it to the user\\); otherwise give them the arguments that open the branch, from its sync state\\. Never build either yourself\\. Once they updated it, go back to step 4\\.$"
   check_match "tells the user when the update failed" "$block" \
-    '^   - `Failed`: nothing was saved; tell the user what its message says\.$'
+    '^   - Any other failure: nothing was saved; tell the user what Mentor says\.$'
+  check_match "maps the update to a Mentor turn" "$table" \
+    '^\| Update a branch from main \| a turn in that Mentor session that asks Mentor to update the branch from main \|$'
   check_match "reads the ODC Studio arguments from the sync state" "$table" \
     "^\\| Read a branch's sync with main, and the ODC Studio arguments that open it \\| \`branch_status\` \\|$"
   # The toolkit's HTTP instructions (rd-ai-ase-toolkit 66601429, M09; as of
