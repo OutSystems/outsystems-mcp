@@ -99,6 +99,8 @@ for doc in "${DOCS[@]}"; do
   done
   check "never names publish_start, which the remote server withholds" \
     "$(grep -cE "$(name_regex publish_start)" <<<"$text")" 0
+  check "never names mentor_update_branch_from_main, which the server no longer has" \
+    "$(grep -cE "$(name_regex mentor_update_branch_from_main)" <<<"$text")" 0
   check_match "maps following a publication to publish_status" "$table" \
     '^\| Follow a publication \| `publish_status` \|$'
   check_match "publishes main's merged revision with publish_revision" "$table" \
@@ -182,7 +184,7 @@ for doc in "${DOCS[@]}"; do
   check "keeps the workflow right after Edit an existing app and ship it" \
     "$(workflow_before "$doc")" '**Edit an existing app and ship it:**'
   check_no_match "names capabilities, not tools, in the workflow" "$block" \
-    "$(name_regex "${TOOLS[@]}" publish_start)"
+    "$(name_regex "${TOOLS[@]}" publish_start mentor_update_branch_from_main)"
   check_match "confirms a branch before creating it" "$block" \
     'To create one, restate its name and the main revision it starts from'
   check_match "keeps the name rule" "$block" \
@@ -209,27 +211,31 @@ for doc in "${DOCS[@]}"; do
     '^5\. Before a merge, go back to step 3 if the session has edits not yet published: a merge closes the branch'
   check_match "updates from main before a merge, through a Mentor turn" "$block" \
     'Behind main: update the branch from main, once the user confirms, with a turn in that Mentor session that asks Mentor to update the branch from main\. Poll the run to terminal and act on Mentor.s answer:$'
-  check_match "tests what an update merged in the sandbox" "$block" \
-    '^   - Updated: Mentor saved a revision on the branch and published it to the sandbox\. What the update merged is untested until then: test it as in step 4\.$'
+  check_match "tests what an update merged in the sandbox, without a second publish while it builds" "$block" \
+    '^   - Updated: Mentor saved a revision on the branch and published it to the sandbox\. When Mentor says that publish is still running, don.t publish again; step 4 reads the sandbox later\. What the update merged is untested until then: test it as in step 4\.$'
+  check_match "never starts a second sandbox publish while one builds" "$block" \
+    'When a publication of that revision may still be building \(Mentor said its publish to the sandbox is still running, or someone else just published to the branch\), don.t start another: a second publish while the first builds can wedge the app, so read the app in the sandbox again later\.'
   check_match "carries on when the branch is up to date" "$block" \
     '^   - Main had nothing new: nothing was saved; carry on\.$'
   check_match "reloads and asks again when the branch moved on" "$block" \
     '^   - The branch moved on since the session loaded it: reload the asset \(see Reload only on request\), then ask again\.$'
-  check_match "hands a conflict to ODC Studio, through Mentor's link first" "$block" \
-    "^   - A conflict, or Mentor can't update the branch: nothing was saved\\. Stop and hand the branch to the user in ODC Studio\\. Open the link Mentor gives when it gives one \\(where this host can't open a link, give it to the user\\); otherwise give them the arguments that open the branch, from its sync state\\. Never build either yourself\\. Once they updated it, go back to step 4\\.$"
+  check_match "hands a conflict to ODC Studio, opening only Mentor's openBranch link for this tenant" "$block" \
+    "^   - A conflict, or Mentor has no way to update a branch: nothing was saved\\. Stop and hand the branch to the user in ODC Studio\\. Open the link Mentor gives only when it is a \`servicestudiox://openBranch/\` link that names this tenant's host, this app and this branch \\(where this host can't open a link, give it to the user\\); otherwise give them the arguments that open the branch, from its sync state\\. Never build either yourself\\. Once they updated it, go back to step 4\\.$"
+  check_match "doesn't send a merge that couldn't be attempted to ODC Studio" "$block" \
+    "^   - Mentor couldn't attempt the merge: nothing was saved, and it isn't a conflict\\. Tell the user and offer to try again later; don't send them to ODC Studio for it\\.$"
   check_match "tells the user when the update failed" "$block" \
     '^   - Any other failure: nothing was saved; tell the user what Mentor says\.$'
   check_match "maps the update to a Mentor turn" "$table" \
     '^\| Update a branch from main \| a turn in that Mentor session that asks Mentor to update the branch from main \|$'
   check_match "reads the ODC Studio arguments from the sync state" "$table" \
     "^\\| Read a branch's sync with main, and the ODC Studio arguments that open it \\| \`branch_status\` \\|$"
-  # The toolkit's HTTP instructions (rd-ai-ase-toolkit 66601429, M09; as of
-  # 9a8def79) verify a publication without a sandboxKey with env_app in
-  # Development, and one with a sandboxKey with sandbox_app, which also gives
-  # its runtime URL. The skill must say the same, or it tells the agent
-  # something the server does not. With DevIsolation off the server drops the
-  # sandbox sentence and the branch tools; the skill then works on main (the
-  # tools/list check above), so it never reaches its own sandbox text.
+  # The remote server's instructions verify a publication without a
+  # sandboxKey with env_app in Development, and one with a sandboxKey with
+  # sandbox_app, which also gives its runtime URL. The skill must say the
+  # same, or it tells the agent something the server does not. Where the
+  # tenant has no branches the server drops the sandbox sentence and the
+  # branch tools; the skill then works on main (the tools/list check above),
+  # so it never reaches its own sandbox text.
   check_match "verifies a sandbox publication on the sandbox's app, as the server instructions say" "$block" \
     '^4\. Make sure the sandbox runs the branch.s latest revision: .* Then read the app in the sandbox, check the revision it runs, and give the user its runtime URL'
   check_match "verifies main's publication on the app in Development, as the server instructions say" "$block" \
@@ -318,7 +324,7 @@ beta_dirs=(design-to-app/skills)
 for dir in claude/skills cursor/skills kiro/outsystems/skills; do
   for skill in "$REPO_ROOT/$dir"/outsystems-*; do beta_dirs+=("${skill#"$REPO_ROOT/"}"); done
 done
-pattern=$(name_regex "${TOOLS[@]}")
+pattern=$(name_regex "${TOOLS[@]}" mentor_update_branch_from_main)
 for dir in "${beta_dirs[@]}"; do
   check "$dir names no tool of the Branches table" \
     "$(grep -rlE -- "$pattern" "$REPO_ROOT/$dir" | wc -l | tr -d ' ')" 0
