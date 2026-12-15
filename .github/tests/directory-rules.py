@@ -413,7 +413,7 @@ def check_path(rel: str, manifest: dict) -> list[tuple[str, str]]:
         ".lsp.json": {".lsp.json", *manifest_paths(manifest.get("lspServers"))},
         "monitors.json": {"monitors.json", "monitors/monitors.json", *manifest_paths(manifest.get("monitors"))},
     }
-    if name in allowed_at and rel not in allowed_at[name]:
+    if (paths := allowed_at.get(name)) is not None and rel not in paths:
         out.append((name, f"{name} is not where Claude Code reads it"))
 
     styles = manifest.get("outputStyles")
