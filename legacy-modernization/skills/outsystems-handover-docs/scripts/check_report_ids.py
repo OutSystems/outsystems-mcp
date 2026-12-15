@@ -120,15 +120,21 @@ since neither changes the figure):
 * **The report states only its own revision.** The report's revision is the one in its file name
   (`<AppName>-r<revision>-report.md`; without one, the first revision the report states), plus, with `--matrix`, the
   revision the Test Evidence Pack's run tested. Any other revision number (`since revision 97`, `Revisions 98 to
-  107: ...`, `(rev 22)`, `(recheck r52)`), a range of revisions, and changelog wording (`loop 2`, `since the last
-  report`, a `Changed in rev` column) fail, and so does a revision used as a label at the start of a paragraph,
+  107: ...`, `(rev 22)`, `(recheck r52)`), a range of revisions, and changelog wording (`since revision`, a
+  `Changed in rev` column; `loop 2` and `since the last report` only in a sentence that names the validator, gate,
+  build, publish or report) fail, and so does a revision used as a label at the start of a paragraph,
   list item, heading or table cell (`Revision 107: the approval screen was fixed.`), even the report's own. A
   bare tag counts only as lowercase `rN` (`- **r107** — ...`): uppercase `R12` or `R3` is a common requirement-id
   shape, so `- **R12** — Users can export the ledger.` passes. In a multi-app report, another app's current revision passes when the
   app's name comes right before it (`OrdersData revision 12`) and a front-matter or section-0 table row for that app
   states it (`| OrdersData | OrdersData, revision 12 |`); an earlier revision of any app fails. Paragraphs are read
-  whole, so a soft-wrapped `(rev` / `22)` is still read. A revision right after an acronym is a business term's own
-  (`CAE revision 2`) and passes, and appendix A, which quotes the spec verbatim, isn't read. Revision history goes
+  whole, so a soft-wrapped `(rev` / `22)` is still read. A business record's own revision passes: a number is the
+  app's revision only after a function word or a word about the build (`since revision 97`, `published in ODC
+  revision 97`, `REQ-002 was PASS revision 97`, `(rev 22)`), at the start of a sentence, or after an app's name;
+  after any other word, number or code it belongs to that thing (`drawing revision 4`, `Form 22, revision 3`,
+  `ORD100 rev 3`, `ISO 9001 revision 2015`, `Tariff code r22`). A code span (`` `revision 4` ``) is always the
+  business's own wording, and the failure message says so. Appendix A, which quotes the spec verbatim, isn't read,
+  and neither are the Description cells of section 5 and appendix Z, which repeat it. Revision history goes
   in only when the user asked for it: the report then carries `<!-- revision-history: requested by the user -->`
   and the history sits under a heading that says `Revision history`; anywhere else it still fails. The
   intermediate report's title suffix, `(intermediate, validator loop <n>)`, is its name, not history.
@@ -1569,16 +1575,36 @@ REVISION_NUMBER = re.compile(
 RANGE_WORDS = ("to", "through", "-", "–", "—")
 # A bare `r52` tag. A file name (`App-r107-report.md`) is an address and is blanked before this runs.
 REVISION_TAG = re.compile(r"(?<![\w])r([0-9]{1,5})(?![\w])")
-# Wording that is revision history whatever the number: a validator re-run (`loop 2`), a delta (`since revision`,
-# `since the last report`) or a per-revision column (`Changed in rev`).
+# Wording that is revision history whatever the number: a delta (`since revision`) or a per-revision column
+# (`Changed in rev`).
 HISTORY_PHRASES = re.compile(
-    r"\bloop\s+[0-9]+\b"
-    r"|\bsince\s+(?:the\s+)?(?:last\s+|previous\s+|earlier\s+)?(?:revision|rev\b|report|publish)"
+    r"\bsince\s+(?:the\s+)?(?:last\s+|previous\s+|earlier\s+)?(?:revision|rev\b|publish)"
     r"|\bchanged\s+in\s+rev", re.I)
+# `loop 2` and `since the last report` are history only in a sentence about the build (`the gate passed on loop 2`);
+# `loop 2 of the conveyor` or `since the last report from the warehouse` is the business talking.
+BUILD_PHRASES = re.compile(r"\bloop\s+[0-9]+\b|\bsince\s+(?:the\s+)?(?:last|previous|earlier)\s+report\b", re.I)
+BUILD_CONTEXT = re.compile(r"\b(?:validator|gate|build|built|rebuil\w*|publish\w*|deploy\w*|report|design\s+qa|"
+                           r"mentor|re-?run|revision|app)\b", re.I)
 # The report's own revision, from its name (`<AppName>-r<revision>-report.md`, `-r<revision>-at-expiry-report.md`).
 OWN_REVISION = re.compile(r"-r([0-9]{1,5})(?=[-.])")
-# A business term may carry a revision of its own (`CAE revision 2`): an acronym right before it says so.
-ACRONYM_BEFORE = re.compile(r"\b[A-Z]{2,}[\s-]*$")
+# Whose revision a number is depends on the word right before it. A business record has revisions of its own
+# (`drawing revision 4`, `Form 22, revision 3`, `ORD100 rev 3`, `ISO 9001 revision 2015`, `Tariff code r22`): a noun,
+# a number or a code names the thing revised. The app's revision follows a function word or a word about the build
+# (`since revision 97`, `published in ODC revision 97`, `REQ-002 was PASS revision 97`, `(rev 22)`), the start of a
+# sentence, a requirement id, or the app's own name. A code span (`` `revision 4` ``) is always the business's own.
+APP_WORDS = frozenset("""
+    a an the this that these those its it our their and or but nor so as at by for from in into of off on onto over
+    per since than then through till to until up upon via when where while with within without after before during
+    is are was were be been being has have had do does did not no now still also only just yet ago
+    latest current previous prior earlier last next new old first final same each every
+    app apps application applications build builds built rebuild rebuilt publish published publishing deploy deployed
+    release released tenant environment development dev test testing staging production prod odc outsystems mentor
+    run runs ran rerun tested passed passing failed failing pass fail partial verdict checked scored covers covered
+    fixed changed added removed recheck rechecked validated validator gate loop report reports reported version
+    """.split())
+CODE_SPAN = re.compile(r"`[^`\n]*`")
+ESCAPE = ("; if it is the business's own wording (a drawing's or a document's revision), name the thing it belongs to "
+          "or write it as a code span (`revision 4`)")
 # Revision history goes in only when the user asked for it: this marker, and then only under a heading that says
 # `Revision history`.
 HISTORY_MARKER = re.compile(r"<!--\s*revision-history\s*:\s*requested[^>]*-->", re.I)
@@ -1674,6 +1700,26 @@ def current_revisions(lines: List[str]) -> Dict[str, int]:
     return found
 
 
+def names_the_app(before: str, app_names: Iterable[str]) -> bool:
+    """Whether the text right before `revision N` / `rN` makes it the app's revision, not a business record's.
+
+    The app's: nothing before it, an opening bracket or sentence punctuation, a word in APP_WORDS, a requirement or
+    test id (`REQ-002`), or an app's name. A business record's: any other word, a number or a code.
+    """
+    tail = before.rstrip()
+    if not tail or tail[-1] in "([{.:;!?|-*>\u2013\u2014":
+        return True
+    word = re.search(r"([\w.\-]+)[,]?$", tail)
+    if word is None:
+        return True
+    token = word.group(1).strip(".-")
+    if not token:
+        return True
+    if token.lower() in APP_WORDS or token.lower() in app_names:
+        return True
+    return bool(find_ids(token)) and token.isupper() and "-" in token
+
+
 def revision_history(name: str, report_name: str, lines: List[str], raw: str,
                      allowed: Iterable[int] = ()) -> List[str]:
     """Places that cite a revision other than the report's own, or word the report as a changelog.
@@ -1691,6 +1737,9 @@ def revision_history(name: str, report_name: str, lines: List[str], raw: str,
     if named:
         own.add(int(named.group(1)))
     apps = current_revisions(lines)
+    app_names = set(apps) | {re.split(r"-r[0-9]", report_name)[0].lower()}
+    body_rows, table_headers, _ = table_rows(lines)
+    section = ""
     app_before = re.compile(r"(?:^|[^\w])(" + "|".join(re.escape(a) for a in sorted(apps, key=len, reverse=True))
                             + r")(?:'s|’s)?[\s,:(|]*(?:(?:is\s+)?(?:at|on)\s+)?$", re.I) if apps else None
     problems = []  # type: List[str]
@@ -1706,6 +1755,7 @@ def revision_history(name: str, report_name: str, lines: List[str], raw: str,
                 history_level = 0
             if level <= 2:
                 in_appendix_a = bool(re.match(r"^(?:appendix\s+)?A(?:[.):]|\s|$)", title, re.I))
+                section = re.sub(r"^(?:appendix\s+|section\s+)", "", title.strip(), flags=re.I)[:1].upper()
             if HISTORY_HEADING.search(title):
                 if opted_in:
                     history_level = level
@@ -1719,12 +1769,20 @@ def revision_history(name: str, report_name: str, lines: List[str], raw: str,
         # Each line keeps its place in the joined text, so a match maps back to the line it starts on.
         pieces = []  # type: List[str]
         for n in numbers_of:
-            line = REVISION_HASH.sub(r"\1\2", lines[n - 1])
+            line = REVISION_HASH.sub(r"\1\2", CODE_SPAN.sub(" ", lines[n - 1]))
             if h and len(h.group(1)) == 1:
                 line = INTERMEDIATE_TITLE.sub(" ", line)
             # A table row reads cell by cell, so a label and its value (`| Build revision | 97 |`) read as one.
-            pieces.append(" ".join(visible(c) for c in cells(line)) if not h and PIPE.search(line)
-                          else visible(line.strip()))
+            if not h and PIPE.search(line):
+                row = cells(line)
+                if n in body_rows and section in ("5", "Z"):
+                    # Section 5's and appendix Z's Description cells repeat the spec, as appendix A does.
+                    index = column(table_headers.get(body_rows[n], []), "description")
+                    if index is not None and index < len(row):
+                        row[index] = ""
+                pieces.append(" ".join(visible(c) for c in row))
+            else:
+                pieces.append(visible(line.strip()))
         starts, offset = [], 0  # type: List[int], int
         for piece in pieces:
             starts.append(offset)
@@ -1738,7 +1796,7 @@ def revision_history(name: str, report_name: str, lines: List[str], raw: str,
                     line_no = numbers_of[k]
             return line_no
 
-        starts_of = [REVISION_HASH.sub(r"\1\2", lines[numbers_of[0] - 1])]
+        starts_of = [REVISION_HASH.sub(r"\1\2", CODE_SPAN.sub(" ", lines[numbers_of[0] - 1]))]
         if not h and PIPE.search(starts_of[0]):
             starts_of = [REVISION_HASH.sub(r"\1\2", c) for c in cells(starts_of[0])]
         for start in starts_of:
@@ -1749,15 +1807,19 @@ def revision_history(name: str, report_name: str, lines: List[str], raw: str,
         for m in HISTORY_PHRASES.finditer(text):
             problems.append("{}:{}: {!r} is revision history; describe the app as it stands at this revision".format(
                 name, at(m.start()), m.group(0)))
+        for m in BUILD_PHRASES.finditer(text):
+            if BUILD_CONTEXT.search(text[:m.start()] + " " + text[m.end():]):
+                problems.append("{}:{}: {!r} is build history; describe the app as it stands at this revision{}"
+                                .format(name, at(m.start()), m.group(0), ESCAPE))
         found = sorted([(m.start(), "number", m) for m in REVISION_NUMBER.finditer(text)] +
                        [(m.start(), "tag", m) for m in REVISION_TAG.finditer(text)], key=lambda f: f[0])
         for pos, kind, m in found:
+            before = text[:pos]
+            if not names_the_app(before, app_names):
+                continue  # a business record's own revision (`drawing revision 4`, `Tariff code r22`)
             if kind == "tag":
                 numbers = [int(m.group(1))]
             else:
-                before = text[:pos]
-                if ACRONYM_BEFORE.search(before):
-                    continue  # a business term's own revision (`CAE revision 2`), not the app's
                 numbers = revision_numbers(m)
                 qualified = app_before.search(before) if app_before else None
                 if qualified and len(numbers) == 1 and apps[qualified.group(1).lower()] == numbers[0]:
@@ -1768,12 +1830,12 @@ def revision_history(name: str, report_name: str, lines: List[str], raw: str,
             if kind == "tag":
                 if numbers[0] not in own:
                     problems.append("{}:{}: {!r} tags another revision; the report states only its current "
-                                    "revision".format(name, at(pos), m.group(0)))
+                                    "revision{}".format(name, at(pos), m.group(0), ESCAPE))
             elif any(n not in own for n in numbers) or len(numbers) > 1:
                 problems.append("{}:{}: {!r} cites a revision other than the report's own ({}); the report states "
-                                "only its current revision{}".format(
+                                "only its current revision{}{}".format(
                                     name, at(pos), revision_text(m), ", ".join(map(str, sorted(own))) or "none",
-                                    "" if not apps else " and each app's current one, named after the app"))
+                                    "" if not apps else " and each app's current one, named after the app", ESCAPE))
     return problems
 
 

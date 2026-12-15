@@ -1022,8 +1022,11 @@ keeps the markdown authorable).
    for a changelog: then add `<!-- revision-history: requested by the user -->`
    and put the history under its own `Revision history` heading, nowhere
    else. `check_report_ids.py` fails a report that names another revision
-   outside that section (a revision right after an acronym, such as a spec's
-   "CAE revision 2", is a business term and passes). (The source-vs-built comparisons — requirements, data
+   outside that section. A business record's own revision is not the app's:
+   name the thing it belongs to ("drawing revision 4", "Form 22, revision
+   3", "ISO 9001 revision 2015") or write it as a code span (`` `revision 4` ``);
+   the Description cells of section 5 and appendix Z repeat the spec and
+   aren't read for this. (The source-vs-built comparisons — requirements, data
    model, journeys — are scope reconciliation against the SOURCE, not version
    history; they stay.)
 

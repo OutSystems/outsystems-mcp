@@ -1923,7 +1923,7 @@ class ClientTextTest(unittest.TestCase):
             ("REQ-002 stays PARTIAL (recheck r52).", "r52"),
             ("Revision 105: the export was re-driven.", "Revision 105"),
             ("The gate passed on loop 2.", "loop 2"),
-            ("Nothing changed since the last report.", "since the last report"),
+            ("Nothing in the build changed since the last report.", "since the last report"),
         ):
             with self.subTest(line=line):
                 self.assertHas(self.named(_at_107(line)), needle)
@@ -2133,3 +2133,40 @@ class ClientTextReviewTest(unittest.TestCase):
                             ("REV 107: the approval screen was fixed.", "REV 107")):
             with self.subTest(line=line):
                 self.assertHas(self.named(_at_107(line)), "{!r} labels a line with a revision".format(label))
+
+    # A business record's own revision is not the app's (an OS-pavandontha review on the mcp copy).
+    BUSINESS_LINES = (
+        "Each part stores its drawing revision 4 value in the Drawing entity.",
+        "The legacy invoice form (Form 22, revision 3) is rebuilt as the Invoice screen.",
+        "The Document Revision 2 screen lists changes.",
+        "The quality rule follows ISO 9001 revision 2015.",
+        "The legacy screen ORD100 rev 3 is rebuilt.",
+        "Tariff code r22 applies to refrigerants.",
+        "The picking route covers loop 2 of the conveyor.",
+        "The batch retries each order in a loop 3 times.",
+        "An order is flagged when no shipment was logged since the last report from the warehouse.",
+        "Each part keeps its `revision 4` value.",
+    )
+
+    def test_a_business_records_own_revision_passes(self) -> None:
+        for line in self.BUSINESS_LINES:
+            with self.subTest(line=line):
+                self.assertEqual(self.named(_at_107(line)), [])
+
+    def test_a_description_cell_repeats_the_spec_whatever_revision_it_names(self) -> None:
+        report = _at_107("").replace("| Credit limit needs approval |", "| A new document starts at revision 1 |")
+        report = report.replace("| Orders over the credit limit need approval |",
+                                "| A new document starts at revision 1 |")
+        self.assertEqual(self.named(report), [])
+
+    def test_build_history_after_a_platform_word_or_an_id_still_fails(self) -> None:
+        for line, needle in (("The app was published in ODC revision 97.", "'revision 97'"),
+                             ("REQ-002 was PASS revision 97.", "'revision 97'"),
+                             ("REQ-002 revision 97 fixed the filter.", "'revision 97'"),
+                             ("The gate passed on loop 2.", "'loop 2' is build history"),
+                             ("The validator re-ran since the last report.", "'since the last report' is build "
+                                                                             "history")):
+            with self.subTest(line=line):
+                problems = self.named(_at_107(line))
+                self.assertHas(problems, needle)
+                self.assertHas(problems, "code span")
