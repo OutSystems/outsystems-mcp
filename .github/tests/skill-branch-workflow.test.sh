@@ -212,9 +212,11 @@ for doc in "${DOCS[@]}"; do
   check_match "updates from main before a merge, through a Mentor turn" "$block" \
     'Behind main: update the branch from main, once the user confirms, with a turn in that Mentor session that asks Mentor to update the branch from main\. Poll the run to terminal and act on Mentor.s answer:$'
   check_match "tests what an update merged in the sandbox, without a second publish while it builds" "$block" \
-    '^   - Updated: Mentor saved a revision on the branch and published it to the sandbox\. When Mentor says that publish is still running, don.t publish again; step 4 reads the sandbox later\. What the update merged is untested until then: test it as in step 4\.$'
+    '^   - Updated: Mentor saved a revision on the branch and published it to the sandbox\. When Mentor says that publish is still running, don.t publish again; see step 4\. What the update merged is untested until then: test it as in step 4\.$'
   check_match "never starts a second sandbox publish while one builds" "$block" \
-    'When a publication of that revision may still be building \(Mentor said its publish to the sandbox is still running, or someone else just published to the branch\), don.t start another: a second publish while the first builds can wedge the app, so read the app in the sandbox again later\.'
+    'When a publication of that revision may still be building \(Mentor said its publish to the sandbox is still running, or someone else just published to the branch\), don.t start another: a second publish while the first builds can wedge the app\. Tell the user the revision is saved and its sandbox build is still running, and come back to this step when they ask, at least 5 minutes later\.'
+  check_match "takes Mentor's answer as the sandbox check, and names where the keys come from" "$block" \
+    'After a Mentor publish or update, Mentor.s answer is that check: its sandbox status, and its runtime URL when it gives one\. When it names a publication, follow it with the publication status; that status.s sandbox key, with the Development environment.s key from the environment list, is what reading the app in the sandbox takes\.'
   check_match "carries on when the branch is up to date" "$block" \
     '^   - Main had nothing new: nothing was saved; carry on\.$'
   check_match "reloads and asks again when the branch moved on" "$block" \
