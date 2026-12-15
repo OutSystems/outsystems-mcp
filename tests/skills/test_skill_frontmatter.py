@@ -5,8 +5,9 @@ breaks a limit: it refused 2.2.0 for a 561-character `compatibility`. `LIMITS`
 and `NAME` hold the limits of the Agent Skills specification
 (https://agentskills.io/specification), whose `name` and `description` limits
 Anthropic's Agent Skills overview repeats. These checks hold every SKILL.md
-under a folder a plugin installs from (`PLUGIN_FOLDERS`) to them, on the value
-YAML parses to, counted in characters. `compatibility` is optional; `name` and
+under a folder a plugin installs from (`PLUGIN_FOLDERS`) to them, except in a
+`node_modules` folder, which Git ignores, on the value YAML parses to, counted
+in characters. `compatibility` is optional; `name` and
 `description` are required; no value is empty or blank. The specification also
 wants `name` to match the skill's folder, which is not checked. AGENTS.md,
 "SKILL.md frontmatter, in every plugin folder", has the rest.
@@ -43,7 +44,7 @@ def frontmatter(path: pathlib.Path):
 
 
 def violations(data) -> list[str]:
-    """Every way one parsed frontmatter breaks claude.ai's limits, as messages."""
+    """Every way one parsed frontmatter breaks the Agent Skills limits, as messages."""
     if not isinstance(data, dict):
         return ["the frontmatter is not a mapping"]
     found = []
@@ -66,10 +67,16 @@ def violations(data) -> list[str]:
 
 
 def skill_docs_in_the_repository(root: pathlib.Path = ROOT):
+    """Each SKILL.md under root, outside the top-level dot-folders and any node_modules folder.
+
+    A dot-folder inside a plugin folder ships with the plugin, so only the top-level ones
+    (.git, .github, ...) are skipped. Git ignores node_modules, so none ships at any depth.
+    """
     # os.walk reports each file name as stored, so a lowercase skill.md (Copilot's
     # instructions file) is not taken for SKILL.md on a case-insensitive disk.
     for folder, subfolders, files in os.walk(root):
-        subfolders[:] = [name for name in subfolders if not name.startswith(".") and name != "node_modules"]
+        top = pathlib.Path(folder) == root
+        subfolders[:] = [name for name in subfolders if name != "node_modules" and not (top and name.startswith("."))]
         if "SKILL.md" in files:
             yield pathlib.Path(folder) / "SKILL.md"
 
@@ -78,7 +85,7 @@ SKILL_DOCS = sorted(p for p in skill_docs_in_the_repository() if p.relative_to(R
 
 
 def unlisted_skill_docs(root: pathlib.Path = ROOT) -> list[str]:
-    """Each SKILL.md under root that no check here reads, other than the root fallback doc."""
+    """Each SKILL.md under root that no check here reads: not the root fallback doc, nor one in NOT_PLUGIN_FOLDERS."""
     root_doc = root / "SKILL.md"  # the fallback skill doc: no plugin installs it, and it has no frontmatter
     return sorted(
         rel(p, root)
@@ -157,6 +164,7 @@ def test_unlisted_skill_docs_reports_only_a_skill_doc_in_an_unlisted_folder(tmp_
         "SKILL.md",
         "claude/skills/a/SKILL.md",
         "newplugin/skills/x/SKILL.md",
+        "newplugin/.draft/SKILL.md",
         "tests/skills/fixture/SKILL.md",
         "viewer/x/SKILL.md",
         ".hidden/skills/y/SKILL.md",
@@ -170,7 +178,27 @@ def test_unlisted_skill_docs_reports_only_a_skill_doc_in_an_unlisted_folder(tmp_
     unlisted = unlisted_skill_docs(tmp_path)
 
     # Assert
-    assert unlisted == ["newplugin/skills/x/SKILL.md"]
+    assert unlisted == ["newplugin/.draft/SKILL.md", "newplugin/skills/x/SKILL.md"]
+
+
+def test_skill_docs_skip_only_top_level_dot_folders_and_node_modules(tmp_path):
+    # Arrange
+    for doc in [
+        "claude/skills/a/SKILL.md",
+        "claude/skills/.draft/SKILL.md",
+        "cursor/skills/node_modules/p/SKILL.md",
+        ".hidden/skills/y/SKILL.md",
+        "node_modules/q/SKILL.md",
+        "kiro/skills/b/skill.md",
+    ]:
+        (tmp_path / doc).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / doc).write_text("---\nname: a\n---\n", encoding="utf-8")
+
+    # Act
+    found = sorted(rel(p, tmp_path) for p in skill_docs_in_the_repository(tmp_path))
+
+    # Assert
+    assert found == ["claude/skills/.draft/SKILL.md", "claude/skills/a/SKILL.md"]
 
 
 def test_every_skill_doc_is_in_a_listed_plugin_folder():
@@ -184,7 +212,7 @@ def test_every_skill_doc_is_in_a_listed_plugin_folder():
 
 
 @pytest.mark.parametrize("path", SKILL_DOCS, ids=rel)
-def test_frontmatter_is_within_claude_ai_limits(path):
+def test_frontmatter_is_within_the_agent_skills_limits(path):
     # Act
     found = violations(frontmatter(path))
 
