@@ -36,7 +36,7 @@
  *     depsUnavailable: ["libraries"?, "AI model connections"?],
  *     deployments: { fetchedAt, latestRevision,
  *                    envs: [{ k, n, purpose, status: "deployed"|"not-deployed"|"unknown"|"n/a",
- *                             rev?, at?, behind? (a count, or true when unknown), reason? }] }|null,
+ *                             rev?, at?, behind? (a count, true when behind by an unknown count, absent when whether it is behind is unknown), reason? }] }|null,
  *     revisions: { rows: [{ rev, at, digest, tag?, branch? }], total }|null,   // newest first, at most 10;
  *                     // branch: { rev|null } on a row app_revisions marks isMain: false
  *     inheritedCount: number,         // every inherited entity row, platform modules included
@@ -837,8 +837,8 @@
    * error, and every environment for an asset type env_apps cannot list. A
    * matching row whose revision is null is deployed at an unknown revision.
    */
-  function buildDeployments(envList, envApps, appKey, latest, fetchedAt, appType, revisionsRaw) {
-    const behindOf = behindCounter(latest, revisionsRaw);
+  function buildDeployments(envList, envApps, appKey, latest, fetchedAt, appType, revisionsRaw, latestUnsure) {
+    const behindOf = behindCounter(latest, revisionsRaw, latestUnsure);
     if (!(envApps instanceof Map)) envApps = new Map(Object.entries(envApps || {}));
     const byKey = new Map();
     for (const [k, v] of envApps) byKey.set(hk(k), v);
@@ -867,7 +867,8 @@
         item.status = 'deployed';
         item.rev = pyInt(rev) ? rev : null;
         item.at = s(get(row, 'deploymentDateTime'));
-        if (pyInt(rev) && pyInt(latest)) item.behind = behindOf(num(rev));
+        const behind = pyInt(rev) && pyInt(latest) ? behindOf(num(rev)) : null;
+        if (behind !== null) item.behind = behind;
       } else if (envAppsTruncated(raw)) {
         item.status = 'unknown'; item.reason = 'env_apps response truncated before a match';
       } else {
@@ -1076,7 +1077,7 @@
       // dates the snapshot, shown "as of" because deployments change without
       // the app's revision changing.
       deployments = buildDeployments(envList, envApps, appKey, mainRevisionOf(app),
-        isoUtc(appsMtimes.length ? Math.min(...appsMtimes) : now), app.type, revisionsRaw);
+        isoUtc(appsMtimes.length ? Math.min(...appsMtimes) : now), app.type, revisionsRaw, mainRevisionUnsure(appInfo));
     }
     const revisions = buildRevisions(revisionsRaw);
 
@@ -1461,26 +1462,42 @@
 
   /**
    * How many of main's revisions are newer than a deployed revision, up to
-   * main's latest. Branch revisions share the asset's numbers, so the count
-   * comes from the app_revisions page, from its rows the server doesn't mark
-   * `isMain: false`. The page counts only when it holds every revision after
-   * the deployed one, that is when its oldest row is at most one past it;
-   * otherwise the count is unknown and the result is `true` (behind, with no
-   * number). With no page, or a page from a server that sends no `isMain`
-   * (so every revision is main's), the numbers subtract.
+   * `latest`. Branch revisions share the asset's numbers, so the count comes
+   * from the app_revisions page, from its rows marked `isMain: true`. The
+   * page counts only when the server marked every row (no `branchNote`) and
+   * it holds every revision after the deployed one, that is when its oldest
+   * row is at most one past it. Otherwise:
+   * - `latestUnsure` (app_info couldn't read main's latest, so `latest` may be
+   *   a branch's): whether main moved past the deployed revision is unknown,
+   *   and the result is null;
+   * - a server that marks no row and says nothing about it (Developer
+   *   Isolation off, so every revision is main's), or no page: the numbers
+   *   subtract;
+   * - anything else (a page partly marked, or with `branchNote`, or too
+   *   short): `true`, behind with no number.
    */
-  function behindCounter(latest, revisionsRaw) {
+  function behindCounter(latest, revisionsRaw, latestUnsure) {
     const rows = revisionsRaw === null || revisionsRaw === undefined ? []
       : results(revisionsRaw).filter(r => isDict(r) && pyInt(get(r, 'revision')));
-    const marksMain = rows.some(r => typeof get(r, 'isMain') === 'boolean');
+    const marked = rows.filter(r => typeof get(r, 'isMain') === 'boolean').length;
+    const pageNote = isDict(revisionsRaw) && truthy(get(revisionsRaw, 'branchNote'));
+    const allMarked = rows.length > 0 && marked === rows.length && !pageNote;
     const oldest = rows.length ? Math.min(...rows.map(r => num(r.revision))) : null;
     return rev => {
       const top = num(latest);
       if (top <= rev) return 0;
-      if (!marksMain) return top - rev;
-      if (oldest > rev + 1) return true;
-      return rows.filter(r => get(r, 'isMain') !== false && num(r.revision) > rev && num(r.revision) <= top).length;
+      if (allMarked && oldest <= rev + 1) {
+        return rows.filter(r => get(r, 'isMain') === true && num(r.revision) > rev && num(r.revision) <= top).length;
+      }
+      if (latestUnsure) return null;
+      if (marked === 0 && !pageNote) return top - rev;
+      return true;
     };
+  }
+
+  /** Whether the app_info response says it couldn't read main's latest, so `revision` may be a branch's. */
+  function mainRevisionUnsure(app) {
+    return !!app && !pyInt(app.mainRevision) && truthy(get(app, 'branchNote'));
   }
 
   /** Main's latest revision: `mainRevision` when the server sent it, else `revision`. */
@@ -1500,7 +1517,7 @@
     BuildError, BadInput, BadPage, TruncatedSection, MissingFile, KeyErr, ShapeError, ManifestError, StaleBundle,
     unwrapToolResult, readJson, isErrorResult, readOptional, loadSection, isOwned, actionKind, parseTs, isoUtc,
     parseRecords, signature, cleanTitle, screenInputs, refsDeps, refsCoverage, refsCacheVerdict, connectionDeps,
-    mergeDeps, buildDeployments, buildRevisions, mainRevisionOf, buildBundle, bundleSchema, readSavedBundle, summaryLines,
+    mergeDeps, buildDeployments, buildRevisions, mainRevisionOf, mainRevisionUnsure, buildBundle, bundleSchema, readSavedBundle, summaryLines,
     parseManifest, manifestFiles, locateFiles, isAbsolutePath, baseName, buildFromManifest, describeError,
     savedReportScript, savedReportHtml, reportFileName, sha256Base64,
   };
