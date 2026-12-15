@@ -67,7 +67,11 @@ word: *"Legacy modernization is in limited availability and isn't enabled for yo
    implementation/build/delivery language, no design-tool or design-option names
    (no "Figma", no "Option C"), no test verdicts. The Implementation Report says
    what was *built and drive-tested* at one revision, names no other revision
-   unless the user asked for the history, and explains every requirement that is
+   unless the user asked for the history (it may also name the revision the Test
+   Evidence Pack's run tested, its `summary.json` `revision`, which the checker
+   allows when it is given the pack with `--matrix`, and, in a multi-app report,
+   each built app's current revision, stated in section 0's apps table and named
+   right after the app, `OrdersData revision 12`), and explains every requirement that is
    not implemented and validated, grouped by reason, under
    `### What is missing and why`. Prove the scrub with a
    `grep -ci` that returns 0 — don't assert it. Both walk the **same numbered
