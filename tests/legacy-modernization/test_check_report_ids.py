@@ -2204,3 +2204,12 @@ class ClientTextReviewTest(unittest.TestCase):
 
     def test_an_acronym_the_spec_doesnt_use_is_not_a_business_term(self) -> None:
         self.assertHas(self.named(_at_107("Each claim keeps its CAE revision 2 form.")), "'revision 2'")
+
+    def test_plural_revisions_and_ing_build_words_are_still_history(self) -> None:
+        for line, needle in (("All checks have passed since the previous revisions were published.", "since"),
+                             ("The export has been available since previous revisions.", "since"),
+                             ("Publishing succeeded on loop 2.", "'loop 2' is build history"),
+                             ("Rebuilding completed on loop 2.", "'loop 2' is build history")):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), needle)
+        self.assertEqual(self.named(_at_107("Since publishing needs a role, only admins see the button.")), [])

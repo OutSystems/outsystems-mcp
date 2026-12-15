@@ -1586,13 +1586,13 @@ REVISION_TAG = re.compile(r"(?<![\w])r([0-9]{1,5})(?![\w])")
 # Wording that is revision history whatever the number: a delta (`since revision`) or a per-revision column
 # (`Changed in rev`).
 HISTORY_PHRASES = re.compile(
-    r"\bsince\s+(?:the\s+)?(?:last\s+|previous\s+|earlier\s+)?(?:revision|rev|publish)\b"
+    r"\bsince\s+(?:the\s+)?(?:last\s+|previous\s+|earlier\s+)?(?:revisions?|rev|publish)\b"
     r"|\bchanged\s+in\s+rev", re.I)
 # `loop 2` and `since the last report` are history only in a sentence about the build (`the gate passed on loop 2`);
 # `loop 2 of the conveyor` or `since the last report from the warehouse` is the business talking.
 BUILD_PHRASES = re.compile(r"\bloop\s+[0-9]+\b|\bsince\s+(?:the\s+)?(?:last|previous|earlier)\s+report\b", re.I)
-BUILD_CONTEXT = re.compile(r"\b(?:validator|gate|gates|build|builds|built|rebuild|rebuilt|publish|published|"
-                           r"publishes|publication|report|reports)\b", re.I)
+BUILD_CONTEXT = re.compile(r"\b(?:validator|gate|gates|build|builds|building|built|rebuild|rebuilding|rebuilt|"
+                           r"publish|published|publishes|publishing|publication|report|reports)\b", re.I)
 SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
 # The report's own revision, from its name (`<AppName>-r<revision>-report.md`, `-r<revision>-at-expiry-report.md`).
 OWN_REVISION = re.compile(r"-r([0-9]{1,5})(?=[-.])")
