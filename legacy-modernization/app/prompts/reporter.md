@@ -1024,7 +1024,12 @@ keeps the markdown authorable).
    else. `check_report_ids.py` fails a report that names another revision
    outside that section. A business record's own revision is not the app's:
    name the thing it belongs to ("drawing revision 4", "Form 22, revision
-   3", "ISO 9001 revision 2015") or write it as a code span (`` `revision 4` ``);
+   3", "ISO 9001 revision 2015", an acronym the spec uses such as "CAE
+   revision 2") or write it as a code span (`` `revision 4` ``). A history
+   word, an app UI element or a build environment right before a revision
+   makes it the app's, so these fail: "Previously revision 98 …", "Bugfix
+   revision 98 …", "the Orders screen revision 98 …", "re-driven on UAT
+   revision 97", "Design QA revision 97";
    the Description cells of section 5 and appendix Z repeat the spec and
    aren't read for this. (The source-vs-built comparisons — requirements, data
    model, journeys — are scope reconciliation against the SOURCE, not version

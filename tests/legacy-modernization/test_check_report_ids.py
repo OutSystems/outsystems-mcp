@@ -1933,8 +1933,10 @@ class ClientTextTest(unittest.TestCase):
         self.assertHas(self.named(report), "'Changed in rev'")
 
     def test_a_business_term_with_revision_in_it_passes(self) -> None:
+        # CAE is the spec's own acronym (appendix A quotes it), so its revision is the record's.
         report = _at_107("Each claim keeps its CAE revision 2 form and the CAE revision history the spec asks for; "
-                         "the revision of a claim is set by the clerk.")
+                         "the revision of a claim is set by the clerk.").replace(
+            "| NFR-03 | none | spec 09 |", "| NFR-03 | none | spec 09, CAE form |")
         self.assertEqual(self.named(report), [])
 
     def test_appendix_a_quotes_the_spec_verbatim_whatever_revision_it_names(self) -> None:
@@ -2138,6 +2140,7 @@ class ClientTextReviewTest(unittest.TestCase):
     BUSINESS_LINES = (
         "Each part stores its drawing revision 4 value in the Drawing entity.",
         "The legacy invoice form (Form 22, revision 3) is rebuilt as the Invoice screen.",
+        # A record that has a screen keeps its own revision: `screen` comes after the number, not before.
         "The Document Revision 2 screen lists changes.",
         "The quality rule follows ISO 9001 revision 2015.",
         "The legacy screen ORD100 rev 3 is rebuilt.",
@@ -2179,12 +2182,6 @@ class ClientTextReviewTest(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertHas(self.named(_at_107(line)), "'revision 98'")
 
-    def test_a_record_that_has_a_screen_keeps_its_own_revision(self) -> None:
-        for line in ("The Document Revision 2 screen lists changes.",
-                     "Each part stores its drawing revision 4 value in the Drawing entity."):
-            with self.subTest(line=line):
-                self.assertEqual(self.named(_at_107(line)), [])
-
     def test_build_context_is_read_in_the_same_sentence_only(self) -> None:
         for line in ("The app retries each order in a loop 3 times.",
                      "The app is live. The picking route covers loop 2 of the conveyor.",
@@ -2192,3 +2189,18 @@ class ClientTextReviewTest(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertEqual(self.named(_at_107(line)), [])
         self.assertHas(self.named(_at_107("The app is live. The gate passed on loop 2.")), "'loop 2' is build history")
+
+    def test_build_words_need_a_whole_word(self) -> None:
+        for line in ("Since reporting is read-only, approvers can't edit it.",
+                     "Since publishing needs a role, only admins see the button.",
+                     "The document follows loop 2 of the revision process."):
+            with self.subTest(line=line):
+                self.assertEqual(self.named(_at_107(line)), [])
+
+    def test_a_build_environment_acronym_makes_the_revision_the_apps(self) -> None:
+        for line in ("REQ-002 was re-driven on UAT revision 97.", "Design QA revision 97 scored every screen."):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), "'revision 97'")
+
+    def test_an_acronym_the_spec_doesnt_use_is_not_a_business_term(self) -> None:
+        self.assertHas(self.named(_at_107("Each claim keeps its CAE revision 2 form.")), "'revision 2'")

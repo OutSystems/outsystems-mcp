@@ -71,7 +71,11 @@ word: *"Legacy modernization is in limited availability and isn't enabled for yo
    Evidence Pack's run tested, its `summary.json` `revision`, which the checker
    allows when it is given the pack with `--matrix`, and, in a multi-app report,
    each built app's current revision, stated in section 0's apps table and named
-   right after the app, `OrdersData revision 12`), and explains every requirement that is
+   right after the app, `OrdersData revision 12`; a revision used as a label at the
+   start of a line, list item, heading or table cell, "Revision 107: …", fails even
+   when it is the report's own; a business record's own revision, named after the
+   thing it belongs to, "drawing revision 4", or in a code span, is not the app's),
+   and explains every requirement that is
    not implemented and validated, grouped by reason, under
    `### What is missing and why`. Prove the scrub with a
    `grep -ci` that returns 0 — don't assert it. Both walk the **same numbered

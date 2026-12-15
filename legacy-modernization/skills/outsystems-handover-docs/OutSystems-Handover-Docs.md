@@ -165,9 +165,14 @@ revision nobody can read: name it `<AppName>-r<last verified revision>-at-expiry
   the pack with `--matrix`; in a multi-app report, each built app's
   current revision, stated in section 0's apps table and named right after the app,
   `OrdersData revision 12`): no other revision number, no per-revision
-  fix lists, no "(rev 22)" / "loop 2" tags, no "Changed in rev" column, and no
-  revision used as a label at the start of a line, list item, heading or table cell
-  ("Revision 107: …", "- **r107** — …"), even the report's own. History goes
+  fix lists, no "(rev 22)" tags, no validator or design-QA loop numbers ("loop 2"),
+  no "Changed in rev" column, and no revision used as a label at the start of a
+  line, list item, heading or table cell ("Revision 107: …", "- **r107** — …"),
+  even the report's own. A business record's own revision is not the app's: name
+  the thing it belongs to ("drawing revision 4", "Form 22, revision 3", "ISO 9001
+  revision 2015", an acronym the spec uses such as "CAE revision 2") or write it as a
+  code span (`` `revision 4` ``); a loop of the business ("loop 2 of the conveyor")
+  is not a validator loop. History goes
   in only when the user asks for it, under a `Revision history` heading with
   `<!-- revision-history: requested by the user -->` in the report. And it explains
   every spec id that is not implemented and validated in section 0's
