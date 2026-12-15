@@ -146,7 +146,11 @@ def _migration_nodes(source: str) -> list[dict]:
             "individually-identified rule and story, and keep a per-item trace "
             "in your workspace notes (rule/story id → the entity/action/screen "
             "that implements it) so the "
-            "validator and the report can verify each one. WHEN SUBAGENTS ARE AVAILABLE, run "
+            "validator and the report can verify each one. A SUPPLIED DESIGN (Figma or "
+            "files) IS BUILT AS GIVEN: no design options and no design-selection pause "
+            "(the designer only shows it and runs its screen-coverage pass), and "
+            "design_qa still scores the build against it. With no design, run "
+            "the design step below. WHEN SUBAGENTS ARE AVAILABLE, run "
             "the full team choreography and do NOT jump straight to building or "
             "planning: designer (emit/patch the design options) → design-selection "
             "pause (show the options and let the user pick straight away; no QA "
@@ -227,6 +231,7 @@ def _migration_nodes(source: str) -> list[dict]:
             info=[
                 f"Reads the {source} extraction input (analysis, specs, source, or Figma design)",
                 "Implements every business rule and user story from their spec sources (04-business-rules.md, 06-user-stories.md, requirements.json) with a per-item trace",
+                "A supplied design (Figma or files) is built as given: no options, no pick",
                 "With a team: designer → you pick → design gate (reviewer + tester review the picked design) → planner → developer",
                 "The pre-build design gate is mandatory — the picked design is spec-checked and visually QA'd before the screen it describes is built",
                 "You pick from a representative set of screens, not a full set — the rest of the chosen design is drawn while the build is already running",
@@ -360,8 +365,10 @@ def _migration_nodes(source: str) -> list[dict]:
             "validator's report, and the gate reads it: the SAME document the "
             "report step finishes, written the same way (the reporter's "
             "skeleton, its fixed status vocabulary, the spec's ids unchanged, "
-            "the page-1 KPI cards including `- **P% REQs implemented and tested** "
-            "X of N expected spec ids` and the Gaps card `- **G Open** ...`, appendix Z and its `Implemented: X of N. Tested: Y of M.` "
+            "the page-1 KPI cards including `- **P% REQs implemented** X of N "
+            "expected spec ids`, directly right of it `- **P% REQs validated** "
+            "X of N expected spec ids` with the note on why they differ under the "
+            "cards, and the Gaps card `- **G Open** ...`, appendix Z and its `Implemented: X of N. Tested: Y of M.` "
             "totals), from this scoring's TestReport and the BuildReport. Name "
             "it <AppName>-r<revision>-intermediate-report.md for the revision "
             "you scored, title it '<App> — Requirements & Implementation "
@@ -518,8 +525,10 @@ def _migration_nodes(source: str) -> list[dict]:
             "non-functional, disposition, suggestions, unknowns) with at "
             "least a disposition note — a spec file with no trace in the "
             "report is a coverage bug. The report still OPENS with the "
-            "page-1 KPI cards: % business requirements implemented AND tested "
-            "(built and PASS over every expected spec id), the Gaps card "
+            "page-1 KPI cards: % business requirements implemented (built, "
+            "tested or not) and, directly to its right, % validated (built and "
+            "PASS) over every expected spec id, with the one-line note on why "
+            "the two can differ under them, the Gaps card "
             "(N - X open, split into not built, failing, not observable and "
             "untested), the screens built, "
             "the app's AO count (Application Objects, the licensing "
@@ -558,7 +567,7 @@ def _migration_nodes(source: str) -> list[dict]:
                 "Includes the validator's scored checklist and final pass rate",
                 "Reconciles every expected requirement, business rule and user story — implemented? tested? and the why when not",
                 "Covers every spec file — per-item statuses for implementable slices, disposition notes for meta slices; none skipped",
-                "Opens with the page-1 KPI cards — requirements implemented and tested % over everything expected, the gaps that leaves by kind, the screens built, the AO count (per the OutSystems licensing definition), the browser tests saved in the Test Evidence Pack and the Design QA score",
+                "Opens with the page-1 KPI cards — requirements implemented % and, beside it, validated % over everything expected (and why the two can differ), the gaps that leaves by kind, the screens built, the AO count (per the OutSystems licensing definition), the browser tests saved in the Test Evidence Pack and the Design QA score",
                 "Shows the pass-rate progression when gate loops happened",
                 "Writes and runs the Test Evidence Pack first: one Playwright test per verified flow, tagged with the spec's ids, plus the signed-out checks",
                 "Lists remaining gaps and next steps; lands on the Files tab",

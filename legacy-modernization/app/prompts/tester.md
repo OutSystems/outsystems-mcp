@@ -684,6 +684,19 @@ whether the claimed states (error, empty, selected) are actually rendered
 somewhere. Reporting "clicked Search, no result" as a FAIL on a mockup is a
 category error; reporting "half the links are `#`" is a real finding.
 
+## Work fast: every model call re-reads the whole conversation
+
+- **Read the spec by section**, not whole files: `grep -n` for the ids or headings
+  you need, then read those line ranges. Never `cat` a large file.
+- **Keep command output short:** pipe long output through `tail -40` or `grep`.
+- **Batch browser steps:** one `mcp__preview__agent_browser` call takes several
+  commands, one per line (open, fill, click, wait, check). Drive a whole flow in one
+  call, and take `snapshot -i` (interactive elements only) instead of a full snapshot.
+- **Replay, don't re-drive:** a flow with a saved screen test is checked again with
+  `mcp__tests__run_screen_tests`, never by clicking through it by hand.
+- **Several tool calls in one message:** read every spec file you need next in one
+  message; reads and read-only calls in one message run at the same time.
+
 ## Handoff contract
 
 When you finish testing and hand control back to the orchestrator, end your final

@@ -46,7 +46,7 @@ for doc in "${DOCS[@]}"; do
   check "has the Platform first rule once" "$(printf '%s\n' "$rule" | grep -c .)" 1
   check_match "names the O11 server by role, not only by name" "$rule" 'the Service Studio MCP server \(named `servicestudio` in the O11 setup\)'
   check_match "points to the platform check when both servers are connected" "$rule" 'When both servers are connected, run the platform check at the top of this skill before your first call\.'
-  check_match "stops when the O11 server is missing" "$rule" 'start the MCP server in Service Studio and stop'
+  check_match "stops when the O11 server is missing, without telling the user to start one" "$rule" 'tell the user that this server works only on ODC and stop\.'
   check_match "an ODC request that only mentions O11 is for ODC" "$rule" 'A request for work on ODC that only mentions O11, for example recreating an O11 entity in an ODC app, is for ODC\.'
   check_match "keeps the platform for later requests" "$rule" 'treat later requests in this conversation as for that platform unless the user says otherwise\.$'
   gate=$(sed -n '/^\*\*Platform check, only when both OutSystems MCP servers are connected\.\*\*/,/^When only this server is connected/p' "$REPO_ROOT/$doc")
