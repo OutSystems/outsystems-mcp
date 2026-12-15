@@ -340,9 +340,10 @@ pointers() { # skill -> one line per file and phrase: "<file under the skill>	<p
       printf '%s\t%s\n' \
         SKILL.md 'to build on a branch of it, follow the main `outsystems` skill'"'"'s Work on a branch' \
         SKILL.md '", or, on a branch, to the branch and its sandbox) and wait for explicit confirmation' \
-        SKILL.md 'On a branch, the runtime logs read Development, not the sandbox: check the seeding through the sandbox'"'"'s screens instead' \
-        SKILL.md 'tell the user the seed rows land in Development'"'"'s data, which the sandbox shares' \
-        SKILL.md 'or, on a branch, the seeded rows on the sandbox'"'"'s screens)' \
+        SKILL.md 'On a branch, the runtime logs read Development, not the sandbox, and the new entities have no screens until the screen batch: send it without this check, and check the seeding after the batch 2 publish instead, through the sandbox'"'"'s screens' \
+        SKILL.md 'Tell the user the seed rows land in Development'"'"'s data, which the sandbox shares' \
+        SKILL.md 'or, on a branch, the seeded rows on the sandbox'"'"'s screens, checked now)' \
+        SKILL.md 'with the context lookups on main, and on a branch on the sandbox'"'"'s screens, since the context lookups describe main' \
         SKILL.md '(from the environment'"'"'s app info, or, on a branch, from the sandbox'"'"'s)' \
         references/gotchas/iterative-deployments.md '## Refine on a branch when others use the app' ;;
     outsystems-spec-driven-build)
