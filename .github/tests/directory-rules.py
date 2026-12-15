@@ -4,8 +4,8 @@ organizations that are not Verified, as far as they can be checked here.
 
 The directory refuses a submission on findings that `claude plugin validate
 --profile directory` does not report, because they come from its own
-policy review. This script covers the three that refused this plugin, with
-the directory's own codes:
+policy review. This script covers three of the four that refused this plugin,
+with the directory's own codes:
 
 - LOCAL_CODE_FILE_TYPE: a file the directory accepts only from Verified
   organizations. Its type is not Markdown, text, JSON, YAML or a PNG, JPEG,
@@ -29,6 +29,11 @@ the directory's own codes:
   that hands the callback URL to a tool (`callback_url`,
   `complete_authentication { ... }`), a secret store or credential file, or
   an Authorization header built from a variable.
+
+The fourth, text that tells Claude or the user to add or start an MCP server
+the plugin does not declare, names no text, so it is checked as wording, not
+here: tests/skills/test_claude_server_setup.py fails on the forms AGENTS.md
+("The Claude plugin folder") lists, and the skills-tests workflow runs it.
 
 The credential finding comes from the directory's own judgment, so these
 patterns approximate it: a pass here does not prove the directory will

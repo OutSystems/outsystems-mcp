@@ -6,10 +6,13 @@ name: directory-rules
 # part of the directory's checks that Claude Code ships;
 # `.github/tests/directory-rules.py` covers the policy findings that command
 # does not run, past the known findings in
-# `.github/tests/directory-rules-baseline.json`. The credential finding is
-# the directory's own judgment, so a pass here does not replace validating
-# the branch in the directory's portal. No path filter, so it reports on
-# every pull request and can be a required check. Needs no secrets.
+# `.github/tests/directory-rules-baseline.json`. Text that adds or starts an
+# MCP server the plugin does not declare is checked as wording by
+# `tests/skills/test_claude_server_setup.py`, in skills-tests.yml. The
+# credential finding is the directory's own judgment, so a pass here does
+# not replace validating the branch in the directory's portal. No path
+# filter, so it reports on every pull request and can be a required check.
+# Needs no secrets.
 
 on:
   pull_request:
