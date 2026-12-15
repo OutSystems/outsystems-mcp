@@ -325,6 +325,33 @@ test('env_apps keeps only the exact app key', () => {
   assert.equal(dep.latestRevision, 13);
 });
 
+test('deployments count only main\'s revisions as behind, not a branch\'s between them', () => {
+  // Arrange - Development runs r12, a branch saved r13, main is at r14
+  const deployed = { d: envApps([{ applicationKey: APP, name: 'App', revision: 12 }]) };
+  const page = { results: [
+    { revision: 14, isMain: true }, { revision: 13, isMain: false, branchRevision: 1 },
+    { revision: 12, isMain: true }] };
+
+  // Act
+  const dep = B.buildDeployments(ENVS, deployed, APP, 14, 'now', undefined, page);
+
+  // Assert
+  assert.equal(dep.envs.find(e => e.n === 'dev').behind, 1);
+});
+
+test('deployments say behind with no number when the revisions page stops short of a branch', () => {
+  // Arrange - the page shows only r14 and the branch's r13, not back to Development's r11
+  const deployed = { d: envApps([{ applicationKey: APP, name: 'App', revision: 11 }]) };
+  const page = { results: [{ revision: 14, isMain: true }, { revision: 13, isMain: false }], total: 4 };
+
+  // Act
+  const dep = B.buildDeployments(ENVS, deployed, APP, 14, 'now', undefined, page);
+
+  // Assert
+  assert.equal(dep.envs.find(e => e.n === 'dev').behind, true);
+  assert.match(viewerText('view.js'), /e\.behind === true \? ' · behind'/);
+});
+
 test('deployments count behind from mainRevision, not a branch\'s latest revision', () => {
   const info = Object.assign(fixtureJson('app-info.json'), { revision: 15, mainRevision: 14 });
   const b = bundleOf({

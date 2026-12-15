@@ -145,7 +145,7 @@ function appArchitectureView(APP_DATA) {
         let val;
         if (e.status === 'deployed') {
           const rev = e.rev == null ? 'revision unknown' : `r${e.rev}`;
-          val = `${rev}${e.at ? ' · ' + e.at.slice(0, 10) : ''}${e.behind ? ` · ${e.behind} behind` : ''}`;
+          val = `${rev}${e.at ? ' · ' + e.at.slice(0, 10) : ''}${e.behind === true ? ' · behind' : e.behind ? ` · ${e.behind} behind` : ''}`;
         } else if (e.status === 'not-deployed') {
           val = 'not deployed';
         } else if (e.status === 'n/a') {

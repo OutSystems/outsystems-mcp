@@ -36,7 +36,7 @@
  *     depsUnavailable: ["libraries"?, "AI model connections"?],
  *     deployments: { fetchedAt, latestRevision,
  *                    envs: [{ k, n, purpose, status: "deployed"|"not-deployed"|"unknown"|"n/a",
- *                             rev?, at?, behind?, reason? }] }|null,
+ *                             rev?, at?, behind? (a count, or true when unknown), reason? }] }|null,
  *     revisions: { rows: [{ rev, at, digest, tag?, branch? }], total }|null,   // newest first, at most 10;
  *                     // branch: { rev|null } on a row app_revisions marks isMain: false
  *     inheritedCount: number,         // every inherited entity row, platform modules included
@@ -837,7 +837,8 @@
    * error, and every environment for an asset type env_apps cannot list. A
    * matching row whose revision is null is deployed at an unknown revision.
    */
-  function buildDeployments(envList, envApps, appKey, latest, fetchedAt, appType) {
+  function buildDeployments(envList, envApps, appKey, latest, fetchedAt, appType, revisionsRaw) {
+    const behindOf = behindCounter(latest, revisionsRaw);
     if (!(envApps instanceof Map)) envApps = new Map(Object.entries(envApps || {}));
     const byKey = new Map();
     for (const [k, v] of envApps) byKey.set(hk(k), v);
@@ -866,7 +867,7 @@
         item.status = 'deployed';
         item.rev = pyInt(rev) ? rev : null;
         item.at = s(get(row, 'deploymentDateTime'));
-        if (pyInt(rev) && pyInt(latest)) item.behind = Math.max(num(latest) - num(rev), 0);
+        if (pyInt(rev) && pyInt(latest)) item.behind = behindOf(num(rev));
       } else if (envAppsTruncated(raw)) {
         item.status = 'unknown'; item.reason = 'env_apps response truncated before a match';
       } else {
@@ -1068,15 +1069,16 @@
       }
     }
     const envList = readOptional(input.envList || null, 'env-list', log);
+    const revisionsRaw = readOptional(input.revisions || null, 'revisions', log);
     let deployments = null;
     if (envApps.size || envList !== null) {
       // The env_apps files were saved as the calls returned: the oldest one
       // dates the snapshot, shown "as of" because deployments change without
       // the app's revision changing.
       deployments = buildDeployments(envList, envApps, appKey, mainRevisionOf(app),
-        isoUtc(appsMtimes.length ? Math.min(...appsMtimes) : now), app.type);
+        isoUtc(appsMtimes.length ? Math.min(...appsMtimes) : now), app.type, revisionsRaw);
     }
-    const revisions = buildRevisions(readOptional(input.revisions || null, 'revisions', log));
+    const revisions = buildRevisions(revisionsRaw);
 
     const depsUnavailable = (depsSource ? [] : ['libraries']).concat(connectionsUnavailable ? ['AI model connections'] : []);
     const bundle = {
@@ -1455,6 +1457,29 @@
       '</html>',
       '',
     ].join('\n');
+  }
+
+  /**
+   * How many of main's revisions are newer than a deployed revision, up to
+   * main's latest. Branch revisions share the asset's numbers, so the count
+   * comes from the app_revisions page: its rows the server doesn't mark
+   * `isMain: false`. When that page doesn't reach back to the deployed
+   * revision and has branch rows, the count is unknown and the result is
+   * `true` (behind, no number). With no page, or a page with no branch rows,
+   * every revision is main's and the numbers subtract.
+   */
+  function behindCounter(latest, revisionsRaw) {
+    const rows = revisionsRaw === null || revisionsRaw === undefined ? []
+      : results(revisionsRaw).filter(r => isDict(r) && pyInt(get(r, 'revision')));
+    const hasBranchRows = rows.some(r => get(r, 'isMain') === false);
+    const oldest = rows.length ? Math.min(...rows.map(r => num(r.revision))) : null;
+    return rev => {
+      const top = num(latest);
+      if (top <= rev) return 0;
+      if (!hasBranchRows) return top - rev;
+      if (oldest > rev + 1) return true;
+      return rows.filter(r => get(r, 'isMain') !== false && num(r.revision) > rev && num(r.revision) <= top).length;
+    };
   }
 
   /** Main's latest revision: `mainRevision` when the server sent it, else `revision`. */
