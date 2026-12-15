@@ -2170,3 +2170,25 @@ class ClientTextReviewTest(unittest.TestCase):
                 problems = self.named(_at_107(line))
                 self.assertHas(problems, needle)
                 self.assertHas(problems, "code span")
+
+    def test_history_after_a_history_word_or_an_app_screen_fails(self) -> None:
+        for line in ("Previously revision 98 dropped the approval step.",
+                     "The Orders screen revision 98 lost its filter.",
+                     "Bugfix revision 98 restored the export.",
+                     "Formerly revision 98 had no export."):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), "'revision 98'")
+
+    def test_a_record_that_has_a_screen_keeps_its_own_revision(self) -> None:
+        for line in ("The Document Revision 2 screen lists changes.",
+                     "Each part stores its drawing revision 4 value in the Drawing entity."):
+            with self.subTest(line=line):
+                self.assertEqual(self.named(_at_107(line)), [])
+
+    def test_build_context_is_read_in_the_same_sentence_only(self) -> None:
+        for line in ("The app retries each order in a loop 3 times.",
+                     "The app is live. The picking route covers loop 2 of the conveyor.",
+                     "The report lists the routes. The picking route covers loop 2 of the conveyor."):
+            with self.subTest(line=line):
+                self.assertEqual(self.named(_at_107(line)), [])
+        self.assertHas(self.named(_at_107("The app is live. The gate passed on loop 2.")), "'loop 2' is build history")

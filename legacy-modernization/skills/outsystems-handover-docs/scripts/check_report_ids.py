@@ -121,7 +121,7 @@ since neither changes the figure):
   (`<AppName>-r<revision>-report.md`; without one, the first revision the report states), plus, with `--matrix`, the
   revision the Test Evidence Pack's run tested. Any other revision number (`since revision 97`, `Revisions 98 to
   107: ...`, `(rev 22)`, `(recheck r52)`), a range of revisions, and changelog wording (`since revision`, a
-  `Changed in rev` column; `loop 2` and `since the last report` only in a sentence that names the validator, gate,
+  `Changed in rev` column; `loop 2` and `since the last report` only in the same sentence as the validator, gate,
   build, publish or report) fail, and so does a revision used as a label at the start of a paragraph,
   list item, heading or table cell (`Revision 107: the approval screen was fixed.`), even the report's own. A
   bare tag counts only as lowercase `rN` (`- **r107** — ...`): uppercase `R12` or `R3` is a common requirement-id
@@ -130,7 +130,9 @@ since neither changes the figure):
   states it (`| OrdersData | OrdersData, revision 12 |`); an earlier revision of any app fails. Paragraphs are read
   whole, so a soft-wrapped `(rev` / `22)` is still read. A business record's own revision passes: a number is the
   app's revision only after a function word or a word about the build (`since revision 97`, `published in ODC
-  revision 97`, `REQ-002 was PASS revision 97`, `(rev 22)`), at the start of a sentence, or after an app's name;
+  revision 97`, `REQ-002 was PASS revision 97`, `(rev 22)`), a history word (`previously revision 98`, `Bugfix
+  revision 98`) or an app UI element (`the Orders screen revision 98`), at the start of a sentence, or after an
+  app's name;
   after any other word, number or code it belongs to that thing (`drawing revision 4`, `Form 22, revision 3`,
   `ORD100 rev 3`, `ISO 9001 revision 2015`, `Tariff code r22`). A code span (`` `revision 4` ``) is always the
   business's own wording, and the failure message says so. Appendix A, which quotes the spec verbatim, isn't read,
@@ -1583,15 +1585,17 @@ HISTORY_PHRASES = re.compile(
 # `loop 2` and `since the last report` are history only in a sentence about the build (`the gate passed on loop 2`);
 # `loop 2 of the conveyor` or `since the last report from the warehouse` is the business talking.
 BUILD_PHRASES = re.compile(r"\bloop\s+[0-9]+\b|\bsince\s+(?:the\s+)?(?:last|previous|earlier)\s+report\b", re.I)
-BUILD_CONTEXT = re.compile(r"\b(?:validator|gate|build|built|rebuil\w*|publish\w*|deploy\w*|report|design\s+qa|"
-                           r"mentor|re-?run|revision|app)\b", re.I)
+BUILD_CONTEXT = re.compile(r"\b(?:validator|gate|build|built|rebuil\w*|publish\w*|report)\b", re.I)
+SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
 # The report's own revision, from its name (`<AppName>-r<revision>-report.md`, `-r<revision>-at-expiry-report.md`).
 OWN_REVISION = re.compile(r"-r([0-9]{1,5})(?=[-.])")
 # Whose revision a number is depends on the word right before it. A business record has revisions of its own
 # (`drawing revision 4`, `Form 22, revision 3`, `ORD100 rev 3`, `ISO 9001 revision 2015`, `Tariff code r22`): a noun,
 # a number or a code names the thing revised. The app's revision follows a function word or a word about the build
 # (`since revision 97`, `published in ODC revision 97`, `REQ-002 was PASS revision 97`, `(rev 22)`), the start of a
-# sentence, a requirement id, or the app's own name. A code span (`` `revision 4` ``) is always the business's own.
+# sentence, a requirement id, or the app's own name. A history word (`previously`, `bugfix`) and an app UI element
+# (`the Orders screen revision 98`) make it the app's too; a record that has a screen (`Document Revision 2 screen`)
+# is still the record's. A code span (`` `revision 4` ``) is always the business's own.
 APP_WORDS = frozenset("""
     a an the this that these those its it our their and or but nor so as at by for from in into of off on onto over
     per since than then through till to until up upon via when where while with within without after before during
@@ -1601,6 +1605,8 @@ APP_WORDS = frozenset("""
     release released tenant environment development dev test testing staging production prod odc outsystems mentor
     run runs ran rerun tested passed passing failed failing pass fail partial verdict checked scored covers covered
     fixed changed added removed recheck rechecked validated validator gate loop report reports reported version
+    previously formerly originally initially once bugfix hotfix fix fixes patch patched regression rollback
+    screen screens page pages dialog popup block blocks widget menu button module feature
     """.split())
 CODE_SPAN = re.compile(r"`[^`\n]*`")
 ESCAPE = ("; if it is the business's own wording (a drawing's or a document's revision), name the thing it belongs to "
@@ -1808,7 +1814,12 @@ def revision_history(name: str, report_name: str, lines: List[str], raw: str,
             problems.append("{}:{}: {!r} is revision history; describe the app as it stands at this revision".format(
                 name, at(m.start()), m.group(0)))
         for m in BUILD_PHRASES.finditer(text):
-            if BUILD_CONTEXT.search(text[:m.start()] + " " + text[m.end():]):
+            # Only the sentence the phrase sits in: a build word elsewhere in the paragraph says nothing about it.
+            ends = [e.end() for e in SENTENCE_END.finditer(text, 0, m.start())]
+            after = SENTENCE_END.search(text, m.end())
+            sentence = text[ends[-1] if ends else 0:after.end() if after else len(text)]
+            local = m.start() - (ends[-1] if ends else 0)
+            if BUILD_CONTEXT.search(sentence[:local] + " " + sentence[local + len(m.group(0)):]):
                 problems.append("{}:{}: {!r} is build history; describe the app as it stands at this revision{}"
                                 .format(name, at(m.start()), m.group(0), ESCAPE))
         found = sorted([(m.start(), "number", m) for m in REVISION_NUMBER.finditer(text)] +
