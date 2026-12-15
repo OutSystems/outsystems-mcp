@@ -160,7 +160,9 @@ revision nobody can read: name it `<AppName>-r<last verified revision>-at-expiry
 - **Implementation Report** = *what was built and drive-tested*, at one specific
   revision: screens, coverage tables, drive verdicts, live screenshots, diagrams.
   It names **only that revision** (the meta row, and "30 passing on revision 107"
-  style statements of the current run; in a multi-app report, each built app's
+  style statements of the current run; the revision the Test Evidence Pack's run
+  tested, its `summary.json` `revision`, which the checker allows when it is given
+  the pack with `--matrix`; in a multi-app report, each built app's
   current revision, stated in section 0's apps table and named right after the app,
   `OrdersData revision 12`): no other revision number, no per-revision
   fix lists, no "(rev 22)" / "loop 2" tags, no "Changed in rev" column, and no
