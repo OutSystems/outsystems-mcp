@@ -148,9 +148,11 @@ for doc in "${DOCS[@]}"; do
   check_match "ambiguous_environment: names the candidates to the user" "$(code_line "$body" ambiguous_environment)" \
     '`ambiguous_environment`: the app.s portfolio has more than one Development environment, listed in `data.environments`\. These calls take no environment, so tell the user, naming each with its portfolio\.$'
   check_match "never restarts a publish that failed to start, and has no key to poll" "$body" \
-    '^  - A publish to the sandbox or to Development that fails to start carries no code and no publication key, so there is no status to poll: never start it again blindly, since a second publish while the first builds can wedge the app\. Tell the user what its message says, and read the app in the sandbox or in Development before you offer to start it again\.$'
-  check "lists 15 code lines under the errors bullet" \
-    "$(sub_bullets "$body" 'Branch errors carry a `data.code`.' | grep -cE '^  - `')" 15
+    '^  - A publish to the sandbox or to Development that is refused at the start carries no code and no publication key, so there is no status to poll: never start it again blindly, since a second publish while the first builds can wedge the app\. Tell the user what its message says, and read the app in the sandbox or in Development before you offer to start it again\.$'
+  check_match "publish_start_unconfirmed: waits for the build, never publishes again blindly" "$body" \
+    '^  - `publish_start_unconfirmed`: a publish to the sandbox or to Development may have started, since its start timed out or its answer couldn.t be read\. Don.t publish again now: tell the user its build may be running, and when they ask you to check, read the app in the sandbox or in Development\. Offer to publish again only when it doesn.t run that revision\.$'
+  check "lists 16 code lines under the errors bullet" \
+    "$(sub_bullets "$body" 'Branch errors carry a `data.code`.' | grep -cE '^  - `')" 16
   mentor_codes=$(sub_bullets "$body" "Mentor's branch refusals carry an \`errorCode\` in the result's structured content")
   check "lists 7 Mentor codes under their bullet" "$(grep -cE '^  - `OS-IDE-' <<<"$mentor_codes")" 7
   check_match "OS-IDE-ALM-40917: acts as for the unusable-branch codes" "$mentor_codes" \
@@ -204,7 +206,7 @@ for doc in "${DOCS[@]}"; do
   check_match "fixes a confirmed failure and publishes in a new turn" "$block" \
     'After a confirmed failure, fix what it names and publish in a new turn\.'
   check "points both existing-revision publishes at the failed-start line" \
-    "$(grep -cF '(if it fails to start, see the last line of Branch errors)' <<<"$block")" 2
+    "$(grep -cF '(if it fails to start or may have started, see the last two lines of Branch errors)' <<<"$block")" 2
   check_match "publishes an existing newer revision, not a new publish turn" "$block" \
     'when it runs an older one, publish that existing revision to the sandbox rather than sending a new publish turn'
   check_match "names the revision the sandbox runs as the tested revision" "$block" \
@@ -229,6 +231,8 @@ for doc in "${DOCS[@]}"; do
     "^   - Mentor couldn't attempt the merge: nothing was saved, and it isn't a conflict\\. Tell the user and offer to try again later; don't send them to ODC Studio for it\\.$"
   check_match "tells the user when the update failed" "$block" \
     '^   - Any other failure: nothing was saved; tell the user what Mentor says\.$'
+  check_match "an update of unknown outcome reads the branch's sync before asking again" "$block" \
+    '^   - Mentor doesn.t know whether the update was saved: don.t ask it again yet\. Read the branch.s sync with main: when it.s no longer behind main, the update landed, so go back to step 4 to publish it to the sandbox; when it still is, nothing was saved, so ask again\.$'
   check_match "maps the update to a Mentor turn" "$table" \
     '^\| Update a branch from main \| a turn in that Mentor session that asks Mentor to update the branch from main \|$'
   check_match "reads the ODC Studio arguments from the sync state" "$table" \
