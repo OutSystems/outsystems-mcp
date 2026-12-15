@@ -1049,7 +1049,12 @@ that same screen (filters, a detail view, create/edit), re-testing after each.
 When a screen is genuinely done (built, published, and driven green in the
 preview), **move to the NEXT screen and repeat**. The loop for every slice is:
 build a small piece → publish → drive-test it in the preview → tick the plan →
-next slice.
+next slice. **Screens before rules:** give every screen its data, navigation and
+create/edit first, and only then the business rules (validations, calculations,
+workflows, timers). When every screen is published, tell the user in one line that
+they can click through every screen and say what's wrong or missing, then carry on
+with the rules without waiting; apply what they send before the next rule. A change
+to a screen is cheap before the rules depend on it.
 One consequence is yours rather than the skill's: **a slice is a sequence of
 chunks, and every one of them publishes** under the cadence below. The opening
 slice is usually a single chunk because none of its parts can be proven without

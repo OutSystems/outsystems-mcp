@@ -234,7 +234,8 @@ Files tab, then stop.
   or infer, or a destructive / irreversible action. Never stop to ask
   permission to continue work already agreed.
 - **When the design step runs.** The design step is skipped only when a design is
-  provided. A supplied design (Figma or files) is built as given: no options, no
+  provided or the user says to skip it (no design, build straight away, use the template's
+  look). A supplied design (Figma or files) is built as given: no options, no
   pick. With no design, the design step runs (the designer guide's option table
   says how many options and whether there is a pick). The design-fidelity check
   after the build (`design_qa`) still scores a supplied design's screens against
