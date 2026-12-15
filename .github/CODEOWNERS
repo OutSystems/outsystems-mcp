@@ -24,3 +24,13 @@
 # Legacy Modernization owns its plugin. A later line wins over the line above.
 /legacy-modernization/                                    @OutSystems/legacy-modernization
 /tests/legacy-modernization/                              @OutSystems/legacy-modernization
+
+# Coding Agents keeps design-to-app (its own plugin folder plus the Cursor and Kiro copies) and spec-driven-build
+# (one copy per harness, plus its offline tests). A later line wins over the line above.
+/design-to-app/                                           @OutSystems/rd-ai-coding-agents
+/cursor/skills/outsystems-design-to-app/                  @OutSystems/rd-ai-coding-agents
+/kiro/outsystems/skills/outsystems-design-to-app/         @OutSystems/rd-ai-coding-agents
+/claude/skills/outsystems-spec-driven-build/              @OutSystems/rd-ai-coding-agents
+/cursor/skills/outsystems-spec-driven-build/              @OutSystems/rd-ai-coding-agents
+/kiro/outsystems/skills/outsystems-spec-driven-build/     @OutSystems/rd-ai-coding-agents
+/tests/skills/spec-driven-build/                          @OutSystems/rd-ai-coding-agents
