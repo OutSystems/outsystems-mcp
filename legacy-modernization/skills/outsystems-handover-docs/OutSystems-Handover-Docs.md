@@ -171,8 +171,11 @@ revision nobody can read: name it `<AppName>-r<last verified revision>-at-expiry
   even the report's own. A business record's own revision is not the app's: name
   the thing it belongs to ("drawing revision 4", "Form 22, revision 3", "ISO 9001
   revision 2015", an acronym the spec uses such as "CAE revision 2") or write it as a
-  code span (`` `revision 4` ``); a loop of the business ("loop 2 of the conveyor")
-  is not a validator loop. History goes
+  code span (`` `revision 4` ``). A history word, an app UI element or a build
+  environment right before a revision makes it the app's, so these fail: "Previously
+  revision 98 …", "Bugfix revision 98 …", "the Orders screen revision 98 …",
+  "re-driven on UAT revision 97", "Design QA revision 97". A loop of the business
+  ("loop 2 of the conveyor") is not a validator loop. History goes
   in only when the user asks for it, under a `Revision history` heading with
   `<!-- revision-history: requested by the user -->` in the report. And it explains
   every spec id that is not implemented and validated in section 0's

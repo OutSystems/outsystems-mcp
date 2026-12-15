@@ -74,7 +74,10 @@ word: *"Legacy modernization is in limited availability and isn't enabled for yo
    right after the app, `OrdersData revision 12`; a revision used as a label at the
    start of a line, list item, heading or table cell, "Revision 107: …", fails even
    when it is the report's own; a business record's own revision, named after the
-   thing it belongs to, "drawing revision 4", or in a code span, is not the app's),
+   thing it belongs to, "drawing revision 4", or in a code span, is not the app's,
+   but a history word, an app UI element or a build environment right before a
+   revision makes it the app's, so "Previously revision 98 …", "the Orders screen
+   revision 98 …" and "Design QA revision 97" fail),
    and explains every requirement that is
    not implemented and validated, grouped by reason, under
    `### What is missing and why`. Prove the scrub with a
