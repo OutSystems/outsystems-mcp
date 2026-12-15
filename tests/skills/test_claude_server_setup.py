@@ -9,6 +9,7 @@ A text test also cannot rule out an address builder written next to the
 recipe's rejection of a host name; it only pins the rejection itself.
 """
 
+import json
 import pathlib
 import re
 
@@ -18,6 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLAUDE = ROOT / "claude"
 SKILL = CLAUDE / "skills" / "outsystems" / "SKILL.md"
 README = CLAUDE / "README.md"
+MANIFEST = CLAUDE / ".claude-plugin" / "plugin.json"
 TEXT = {".md", ".txt", ".json", ".yaml", ".yml"}
 # Both patterns run on a whole file, so a phrase a line break splits still
 # matches: words are joined by \s+. The YAML key branches are the exception:
@@ -46,6 +48,17 @@ LOCAL_SERVER_POINTER = re.compile(
     r"|README\s+section\s+(?:on|about|for)\s+(?:Claude\s+)?Desktop",
     re.IGNORECASE,
 )
+# A step that has someone start, run or launch an MCP server, which the
+# directory reads as a server on the user's machine (Service Studio's, for one).
+# "restart" is left out by the leading \b.
+LOCAL_SERVER_STEP = re.compile(
+    r"\b(?:start|run|launch|enable|turn\s+on)\s+(?:(?:the|an?|your|its)\s+)?(?:[\w-]+\s+){0,2}?MCP\s+server",
+    re.IGNORECASE,
+)
+# The pages a listing link may open: the plugin's folder, or a Markdown file in
+# it. The repository root's README holds other harnesses' recipes, the Claude
+# Desktop one included.
+PLUGIN_PAGE = re.compile(r"https://github\.com/OutSystems/outsystems-mcp/(?:tree/main/claude|blob/main/(claude/[^#?]+\.md))")
 NAMED_TOOL = re.compile(r"mcp__(?:plugin_outsystems_)?outsystems__([a-z_]+)")
 ADDRESS_SHAPE = "`^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?/mcp$`"
 
@@ -101,6 +114,53 @@ def test_no_file_points_at_a_local_server_or_describes_one():
 
     # Assert
     assert hits == [], "claude/ points at or describes a local server again: " + ", ".join(hits)
+
+
+def test_no_file_tells_anyone_to_start_an_mcp_server():
+    # Act
+    hits = matching_lines(LOCAL_SERVER_STEP)
+
+    # Assert
+    assert hits == [], "claude/ tells someone to start an MCP server again: " + ", ".join(hits)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "tell the user to start the MCP server in Service Studio and stop",
+        *wrapped("start the MCP server in Service Studio"),
+        "run the Service Studio MCP server",
+        "Launch an MCP server on your machine",
+        "start your local stdio MCP server",
+        "enable its MCP server",
+        "turn on the MCP server",
+    ],
+)
+def test_start_step_check_catches_each_form(line):
+    # Act
+    found = matches(LOCAL_SERVER_STEP, line)
+
+    # Assert
+    assert found, line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "tell the user that this server works only on ODC and stop",
+        "use the Service Studio MCP server (named `servicestudio` in the O11 setup)",
+        "restart the MCP server",
+        "Restart Claude Code, then start a new conversation",
+        "when the MCP server starts",
+        "run the platform check at the top of this skill",
+    ],
+)
+def test_start_step_check_allows_restart_and_mentions_of_a_server(line):
+    # Act
+    found = matches(LOCAL_SERVER_STEP, line)
+
+    # Assert
+    assert found == [], line
 
 
 POINTER_PHRASES = [
@@ -293,3 +353,36 @@ def test_readme_tool_list_covers_the_catalog():
     # Assert
     assert {"app_list", "mentor_prompt", "deploy_start", "extlib_upload", "env_list", "health"} <= listed
     assert len(listed) >= 60, f"claude/README.md lists only {len(listed)} tools"
+
+
+@pytest.mark.parametrize("key", ["homepage", "documentationUrl"])
+def test_listing_link_opens_the_plugins_own_folder(key):
+    # Arrange
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+
+    # Act
+    link = PLUGIN_PAGE.fullmatch(manifest.get(key, ""))
+
+    # Assert
+    assert link, f"{key} must open claude/ or a Markdown file in it, not {manifest.get(key)!r}"
+    if link.group(1):
+        assert (ROOT / link.group(1)).is_file(), f"{key} opens {link.group(1)}, which is not in the repository"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/OutSystems/outsystems-mcp",
+        "https://github.com/OutSystems/outsystems-mcp#readme",
+        "https://github.com/OutSystems/outsystems-mcp/blob/main/README.md",
+        "https://github.com/OutSystems/outsystems-mcp/tree/main/claude-other",
+        "https://github.com/OutSystems/outsystems-mcp/blob/main/claude/README.md#install",
+        "https://github.com/OutSystems/outsystems-mcp/tree/main/cursor",
+    ],
+)
+def test_listing_link_check_refuses_pages_outside_the_folder(url):
+    # Act
+    link = PLUGIN_PAGE.fullmatch(url)
+
+    # Assert
+    assert link is None, url
