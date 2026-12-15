@@ -152,17 +152,19 @@ for doc in "${DOCS[@]}"; do
   check "lists 15 code lines under the errors bullet" \
     "$(sub_bullets "$body" 'Branch errors carry a `data.code`.' | grep -cE '^  - `')" 15
   mentor_codes=$(sub_bullets "$body" "Mentor's branch refusals carry an \`errorCode\` in the result's structured content")
-  check "lists 6 Mentor codes under their bullet" "$(grep -cE '^  - `OS-IDE-' <<<"$mentor_codes")" 6
+  check "lists 7 Mentor codes under their bullet" "$(grep -cE '^  - `OS-IDE-' <<<"$mentor_codes")" 7
   check_match "OS-IDE-ALM-40917: acts as for the unusable-branch codes" "$mentor_codes" \
-    '^  - `OS-IDE-ALM-40917`: the branch can.t be used; its message says why: not found, merged, cancelled, or not a developer-isolation branch\. Act as for `branch_not_found`, `branch_closed` or `branch_not_dev_isolation`\.$'
+    '^  - `OS-IDE-ALM-40917`: the branch can.t be used; its message says why: not found, merged, cancelled, not a developer-isolation branch, or not made from main\. Act as for `branch_not_found`, `branch_closed` or `branch_not_dev_isolation`; a branch not made from main is for ODC Studio, as for `branch_not_dev_isolation`\.$'
   check_match "OS-IDE-CONVERSATIONAL-40309: tells the user, as for feature_not_enabled" "$mentor_codes" \
     '^  - `OS-IDE-CONVERSATIONAL-40309`: as for `feature_not_enabled`\.$'
   check_match "OS-IDE-CONVERSATIONAL-40056: as for asset_not_branchable" "$mentor_codes" \
     '^  - `OS-IDE-CONVERSATIONAL-40056`: as for `asset_not_branchable`\.$'
   check_match "OS-IDE-CONVERSATIONAL-40057: works on the branch's latest" "$mentor_codes" \
     '^  - `OS-IDE-CONVERSATIONAL-40057`: the revision asked for isn.t the branch.s latest; leave the revision out to work on the latest\.$'
-  check_match "OS-IDE-CONVERSATIONAL-40915: opens a new session" "$mentor_codes" \
-    '^  - `OS-IDE-CONVERSATIONAL-40915`: the session already holds the app on main or on another branch; open a new session for this branch\.$'
+  check_match "OS-IDE-CONVERSATIONAL-40058: names the revision's branch" "$mentor_codes" \
+    '^  - `OS-IDE-CONVERSATIONAL-40058`: the revision asked for was saved on a branch; name its branch, or leave the revision out to work on main.s latest\.$'
+  check_match "OS-IDE-CONVERSATIONAL-40920: opens a new session" "$mentor_codes" \
+    '^  - `OS-IDE-CONVERSATIONAL-40920`: the session already holds the app on main or on another branch; open a new session for this branch\.$'
   check_match "OS-IDE-CONVERSATIONAL-40916: says nothing reached main" "$mentor_codes" \
     '^  - `OS-IDE-CONVERSATIONAL-40916`: a branch session can.t write to main; nothing reached main, and the changes stay on the branch until it is merged\.$'
 
@@ -188,7 +190,7 @@ for doc in "${DOCS[@]}"; do
   check_match "confirms a branch before creating it" "$block" \
     'To create one, restate its name and the main revision it starts from'
   check_match "keeps the name rule" "$block" \
-    'A name is 1 to 64 ASCII letters, digits, `_` and `-`\.'
+    'A name is 1 to 64 ASCII letters, digits, `_` and `-`, and can.t start with `hotfix-r` in any letter case\.'
   check_match "edits with the branch key in each asset reference" "$block" \
     'Edit in a Mentor session with the branch key in each asset reference'
   check_match "opens a new session rather than switching one to the branch" "$block" \
