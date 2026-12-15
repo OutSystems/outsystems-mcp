@@ -66,7 +66,21 @@ word: *"Legacy modernization is in limited availability and isn't enabled for yo
    Business Specification says what the system is *expected to do*: no
    implementation/build/delivery language, no design-tool or design-option names
    (no "Figma", no "Option C"), no test verdicts. The Implementation Report says
-   what was *built and drive-tested* at one revision. Prove the scrub with a
+   what was *built and drive-tested* at one revision, names no other revision
+   unless the user asked for the history (it may also name the revision the Test
+   Evidence Pack's run tested, its `summary.json` `revision`, which the checker
+   allows when it is given the pack with `--matrix`, and, in a multi-app report,
+   each built app's current revision, stated in section 0's apps table and named
+   right after the app, `OrdersData revision 12`; a revision used as a label at the
+   start of a line, list item, heading or table cell, "Revision 107: …", fails even
+   when it is the report's own; a business record's own revision, named after the
+   thing it belongs to, "drawing revision 4", or in a code span, is not the app's,
+   but a history word, an app UI element or a build environment right before a
+   revision makes it the app's, so "Previously revision 98 …", "the Orders screen
+   revision 98 …" and "Design QA revision 97" fail),
+   and explains every requirement that is
+   not implemented and validated, grouped by reason, under
+   `### What is missing and why`. Prove the scrub with a
    `grep -ci` that returns 0 — don't assert it. Both walk the **same numbered
    skeleton** as the extractor's Business Spec (sections 0–9 plus appendix A,
    defined once in `app/prompts/reporter.md`), so "section 3" is the data model
