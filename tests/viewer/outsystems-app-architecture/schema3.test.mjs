@@ -460,9 +460,55 @@ test('deployments leave behind out when main\'s latest could not be read', () =>
   // Assert
   assert.ok(!('behind' in unknown), 'whether main moved past r14 is unknown');
   assert.equal(counted.behind, 0, 'a fully marked page still counts');
-  assert.equal(B.mainRevisionUnsure(info), true);
-  assert.equal(B.mainRevisionUnsure({ revision: 15 }), false);
-  assert.equal(B.mainRevisionUnsure({ revision: 15, mainRevision: 14, branchNote: 'x' }), false);
+  assert.equal(B.mainRevisionState(info), 'unsure');
+  assert.equal(B.mainRevisionState({ revision: 15 }), null);
+  assert.equal(B.mainRevisionState({ revision: 15, mainRevision: 14, branchNote: 'x' }), 'main');
+});
+
+test('deployments say behind with no number when main\'s latest is known but the revisions page failed', () => {
+  // Arrange - main is at r13 and Development runs r10; r11 and r12 may be a branch's, and app_revisions was saved as an error
+  const info = Object.assign(fixtureJson('app-info.json'), { revision: 13, mainRevision: 13 });
+
+  // Act
+  const b = bundleOf({
+    appInfo: ref('app-info.json', info),
+    revisions: ref('revisions.json', { error: 'app_revisions failed' }),
+    envList: ref('env-list.json', { results: [{ key: 'd', name: 'dev', purpose: 'Development', order: 0 }] }),
+    envApps: [['d', ref('env-apps-d.json', envApps([{ applicationKey: info.assetKey, name: 'App', revision: 10 }]))]],
+  });
+
+  // Assert
+  assert.equal(b.deployments.envs[0].behind, true);
+});
+
+test('the bundle subtracts when the server says nothing about branches', () => {
+  // Arrange - app_info has neither mainRevision nor branchNote, and the page marks no row
+  const info = Object.assign(fixtureJson('app-info.json'), { revision: 13 });
+  delete info.mainRevision;
+  delete info.branchNote;
+
+  // Act
+  const b = bundleOf({
+    appInfo: ref('app-info.json', info),
+    revisions: ref('revisions.json', { results: [13, 12, 11].map(revision => ({ revision })) }),
+    envList: ref('env-list.json', { results: [{ key: 'd', name: 'dev', purpose: 'Development', order: 0 }] }),
+    envApps: [['d', ref('env-apps-d.json', envApps([{ applicationKey: info.assetKey, name: 'App', revision: 10 }]))]],
+  });
+
+  // Assert
+  assert.equal(b.deployments.envs[0].behind, 3);
+});
+
+test('a deployment at main\'s latest is not behind, whatever the page says', () => {
+  // Arrange - Development runs main's r14, and the page couldn't be marked
+  const deployed = { d: envApps([{ applicationKey: APP, name: 'App', revision: 14 }]) };
+  const page = { results: [{ revision: 15 }, { revision: 14 }], branchNote: 'Whether 2 of these revisions are main\'s could not be read' };
+
+  // Act
+  const dep = B.buildDeployments(ENVS, deployed, APP, 14, 'now', undefined, page, 'main');
+
+  // Assert
+  assert.equal(dep.envs.find(e => e.n === 'dev').behind, 0);
 });
 
 test('deployments count behind from mainRevision, not a branch\'s latest revision', () => {

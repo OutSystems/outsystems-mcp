@@ -837,8 +837,8 @@
    * error, and every environment for an asset type env_apps cannot list. A
    * matching row whose revision is null is deployed at an unknown revision.
    */
-  function buildDeployments(envList, envApps, appKey, latest, fetchedAt, appType, revisionsRaw, latestUnsure) {
-    const behindOf = behindCounter(latest, revisionsRaw, latestUnsure);
+  function buildDeployments(envList, envApps, appKey, latest, fetchedAt, appType, revisionsRaw, mainState) {
+    const behindOf = behindCounter(latest, revisionsRaw, mainState);
     if (!(envApps instanceof Map)) envApps = new Map(Object.entries(envApps || {}));
     const byKey = new Map();
     for (const [k, v] of envApps) byKey.set(hk(k), v);
@@ -1077,7 +1077,7 @@
       // dates the snapshot, shown "as of" because deployments change without
       // the app's revision changing.
       deployments = buildDeployments(envList, envApps, appKey, mainRevisionOf(app),
-        isoUtc(appsMtimes.length ? Math.min(...appsMtimes) : now), app.type, revisionsRaw, mainRevisionUnsure(appInfo));
+        isoUtc(appsMtimes.length ? Math.min(...appsMtimes) : now), app.type, revisionsRaw, mainRevisionState(appInfo));
     }
     const revisions = buildRevisions(revisionsRaw);
 
@@ -1464,40 +1464,47 @@
    * How many of main's revisions are newer than a deployed revision, up to
    * `latest`. Branch revisions share the asset's numbers, so the count comes
    * from the app_revisions page, from its rows marked `isMain: true`. The
-   * page counts only when the server marked every row (no `branchNote`) and
-   * it holds every revision after the deployed one, that is when its oldest
-   * row is at most one past it. Otherwise:
-   * - `latestUnsure` (app_info couldn't read main's latest, so `latest` may be
-   *   a branch's): whether main moved past the deployed revision is unknown,
+   * page counts only when the server marked every row and it holds every
+   * revision after the deployed one, that is when its oldest row is at most
+   * one past it. Otherwise it depends on what app_info said about main
+   * (`mainState`, from mainRevisionState):
+   * - 'unsure' (it couldn't read main's latest, so `latest` may be a
+   *   branch's): whether main moved past the deployed revision is unknown,
    *   and the result is null;
-   * - a server that marks no row and says nothing about it (Developer
-   *   Isolation off, so every revision is main's), or no page: the numbers
-   *   subtract;
-   * - anything else (a page partly marked, or with `branchNote`, or too
-   *   short): `true`, behind with no number.
+   * - nothing (a server with Developer Isolation off, so every revision is
+   *   main's), with no page or a page that marks no row and has no
+   *   `branchNote`: the numbers subtract;
+   * - anything else ('main' with no usable page, a page partly marked, with
+   *   `branchNote`, or too short): `true`, behind with no number.
    */
-  function behindCounter(latest, revisionsRaw, latestUnsure) {
+  function behindCounter(latest, revisionsRaw, mainState) {
     const rows = revisionsRaw === null || revisionsRaw === undefined ? []
       : results(revisionsRaw).filter(r => isDict(r) && pyInt(get(r, 'revision')));
     const marked = rows.filter(r => typeof get(r, 'isMain') === 'boolean').length;
     const pageNote = isDict(revisionsRaw) && truthy(get(revisionsRaw, 'branchNote'));
-    const allMarked = rows.length > 0 && marked === rows.length && !pageNote;
     const oldest = rows.length ? Math.min(...rows.map(r => num(r.revision))) : null;
     return rev => {
       const top = num(latest);
       if (top <= rev) return 0;
-      if (allMarked && oldest <= rev + 1) {
-        return rows.filter(r => get(r, 'isMain') === true && num(r.revision) > rev && num(r.revision) <= top).length;
+      if (rows.length && marked === rows.length && oldest <= rev + 1) {
+        return rows.filter(r => get(r, 'isMain') === true && num(r.revision) > rev).length;
       }
-      if (latestUnsure) return null;
-      if (marked === 0 && !pageNote) return top - rev;
+      if (mainState === 'unsure') return null;
+      if (!mainState && marked === 0 && !pageNote) return top - rev;
       return true;
     };
   }
 
-  /** Whether the app_info response says it couldn't read main's latest, so `revision` may be a branch's. */
-  function mainRevisionUnsure(app) {
-    return !!app && !pyInt(app.mainRevision) && truthy(get(app, 'branchNote'));
+  /**
+   * What the app_info response says about main's latest revision: 'main' when
+   * it sent `mainRevision` (Developer Isolation on, so branch revisions share
+   * the numbers), 'unsure' when it says it couldn't read it, so `revision` may
+   * be a branch's, and null when it says neither.
+   */
+  function mainRevisionState(appInfo) {
+    if (!isDict(appInfo)) return null;
+    if (pyInt(appInfo.mainRevision)) return 'main';
+    return truthy(get(appInfo, 'branchNote')) ? 'unsure' : null;
   }
 
   /** Main's latest revision: `mainRevision` when the server sent it, else `revision`. */
@@ -1517,7 +1524,7 @@
     BuildError, BadInput, BadPage, TruncatedSection, MissingFile, KeyErr, ShapeError, ManifestError, StaleBundle,
     unwrapToolResult, readJson, isErrorResult, readOptional, loadSection, isOwned, actionKind, parseTs, isoUtc,
     parseRecords, signature, cleanTitle, screenInputs, refsDeps, refsCoverage, refsCacheVerdict, connectionDeps,
-    mergeDeps, buildDeployments, buildRevisions, mainRevisionOf, mainRevisionUnsure, buildBundle, bundleSchema, readSavedBundle, summaryLines,
+    mergeDeps, buildDeployments, buildRevisions, mainRevisionOf, mainRevisionState, buildBundle, bundleSchema, readSavedBundle, summaryLines,
     parseManifest, manifestFiles, locateFiles, isAbsolutePath, baseName, buildFromManifest, describeError,
     savedReportScript, savedReportHtml, reportFileName, sha256Base64,
   };
