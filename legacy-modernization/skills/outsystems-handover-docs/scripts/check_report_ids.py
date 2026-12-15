@@ -122,7 +122,9 @@ since neither changes the figure):
   revision the Test Evidence Pack's run tested. Any other revision number (`since revision 97`, `Revisions 98 to
   107: ...`, `(rev 22)`, `(recheck r52)`), a range of revisions, and changelog wording (`loop 2`, `since the last
   report`, a `Changed in rev` column) fail, and so does a revision used as a label at the start of a paragraph,
-  list item, heading or table cell (`Revision 107: the approval screen was fixed.`), even the report's own. In a multi-app report, another app's current revision passes when the
+  list item, heading or table cell (`Revision 107: the approval screen was fixed.`), even the report's own. A
+  bare tag counts only as lowercase `rN` (`- **r107** — ...`): uppercase `R12` or `R3` is a common requirement-id
+  shape, so `- **R12** — Users can export the ledger.` passes. In a multi-app report, another app's current revision passes when the
   app's name comes right before it (`OrdersData revision 12`) and a front-matter or section-0 table row for that app
   states it (`| OrdersData | OrdersData, revision 12 |`); an earlier revision of any app fails. Paragraphs are read
   whole, so a soft-wrapped `(rev` / `22)` is still read. A revision right after an acronym is a business term's own
@@ -134,7 +136,8 @@ since neither changes the figure):
   Implemented Yes and Tested Yes), section 0 has a `### What is missing and why` list (a `###` heading inside
   section 0, nowhere else) with one item per reason, `- **<what> (<n>, <ids>):** <why, in plain words>`: every
   open id sits in exactly one item, an item cites only open spec ids (a passing id or one the spec doesn't have
-  fails), its count matches every id it cites, and it says why.
+  fails), its count matches every id it cites, and it says why. A list inside an HTML comment renders as nothing,
+  so it doesn't count.
 
 A section-5 row's status agrees with its Tested verdict, an Additions row's too:
 `Implemented, tested` takes PASS; `Implemented, not tested` takes PARTIAL, NOT
@@ -1594,11 +1597,12 @@ def blank_comments(lines: List[str]) -> List[str]:
 
 # A revision used as a label (`Revision 107: the approval screen was fixed.`, `- r52 — re-driven`) is an evidence
 # prefix from a changelog, even with the report's own number: it opens a paragraph, a list item, a heading or a
-# table cell. Mid-sentence current-state wording (`Tested on revision 107: 97 of 97 pass`) is not a label.
+# table cell. Mid-sentence current-state wording (`Tested on revision 107: 97 of 97 pass`) is not a label. The words
+# match in any case; the bare tag only as lowercase `rN`, like REVISION_TAG: `R12` and `R3` are requirement ids.
 REVISION_LABEL = re.compile(
     r"^\s*(?:#{1,6}\s+)?(?:(?:[-*+]|[0-9]+[.)])\s+)?(?:\*\*|__|\*|_)?\s*"
-    r"((?:revisions?|rev\b\.?|r(?=[0-9]))\s*#?\s*[0-9]{1,5}(?:\s*(?:to|-|–|—)\s*[0-9]{1,5})?)"
-    r"\s*(?:\*\*|__|\*|_)?\s*(?::|\s[–—-]\s|[–—]\s)", re.I)
+    r"((?:(?i:revisions?|rev\b\.?)|r(?=[0-9]))\s*#?\s*[0-9]{1,5}(?:\s*(?i:to|-|–|—)\s*[0-9]{1,5})?)"
+    r"\s*(?:\*\*|__|\*|_)?\s*(?::|\s[–—-]\s|[–—]\s)")
 
 # `revision #97` and `rev. #97` name revision 97: the `#` would otherwise read as an in-page anchor and vanish.
 REVISION_HASH = re.compile(r"\b(revisions?|rev)\b(\.?\s*)#(?=[0-9])", re.I)

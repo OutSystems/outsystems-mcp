@@ -1003,14 +1003,19 @@ keeps the markdown authorable).
    rewrite it as the new snapshot rather than appending change notes.
    **The only revision the report names is its own**: in the header's meta
    row ("Development, revision 107") and in statements of the current run
-   ("30 passing on revision 107"). A report covering several apps also names
+   ("30 passing on revision 107"), and the revision the Test Evidence Pack's
+   run tested (its `summary.json` `revision`), which the checker allows when
+   it is given the pack with `--matrix`. A report covering several apps also names
    each built app's **current** revision: in section 0's apps table (`|
    OrdersData | OrdersData, revision 12 | …`) and, elsewhere, right after the
    app's name ("OrdersData revision 12"). No other revision number anywhere,
    an earlier revision of any app included: no
    "why the figure rose since revision 97", no per-revision fix lists
    ("revisions 98 to 107: …"), no "(rev 22)" or "(recheck r52)" tags, no
-   "Assumption (rev 97)", no "Revision N:" evidence prefixes, no validator or
+   "Assumption (rev 97)", no "Revision N:" evidence prefixes (a revision
+   used as a label at the start of a line, list item, heading or table cell
+   fails even when it is the report's own: write "Tested on revision 107:
+   …", not "Revision 107: …"), no validator or
    design-QA loop numbers ("loop 2"), no "Changed in rev" column. Say what
    is true now: "REQ-002 is PARTIAL: one region driven", not when it changed.
    Version-to-version comparison appears only when the user explicitly asks

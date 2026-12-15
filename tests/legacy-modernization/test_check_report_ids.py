@@ -2120,3 +2120,16 @@ class ClientTextReviewTest(unittest.TestCase):
     def test_current_state_wording_with_the_revision_mid_sentence_passes(self) -> None:
         report = _at_107("Tested on revision 107: 97 of 97 pass.\n\n- 30 passing on revision 107.")
         self.assertEqual(self.named(report), [])
+
+    def test_an_uppercase_requirement_id_opening_a_line_is_not_a_revision(self) -> None:
+        for line in ("- **R12** — Users can export the ledger.", "### R3 — Reporting\n\nThe reports.",
+                     "| R7 | Ledger export |\n|---|---|\n| R8 | Audit trail |"):
+            with self.subTest(line=line):
+                self.assertEqual(self.named(_at_107(line)), [])
+
+    def test_a_lowercase_tag_or_revision_word_as_a_label_still_fails(self) -> None:
+        for line, label in (("- **r107** — re-driven the export.", "r107"),
+                            ("Revision 107: the approval screen was fixed.", "Revision 107"),
+                            ("REV 107: the approval screen was fixed.", "REV 107")):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), "{!r} labels a line with a revision".format(label))

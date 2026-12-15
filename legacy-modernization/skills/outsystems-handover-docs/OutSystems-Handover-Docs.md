@@ -163,7 +163,9 @@ revision nobody can read: name it `<AppName>-r<last verified revision>-at-expiry
   style statements of the current run; in a multi-app report, each built app's
   current revision, stated in section 0's apps table and named right after the app,
   `OrdersData revision 12`): no other revision number, no per-revision
-  fix lists, no "(rev 22)" / "loop 2" tags, no "Changed in rev" column. History goes
+  fix lists, no "(rev 22)" / "loop 2" tags, no "Changed in rev" column, and no
+  revision used as a label at the start of a line, list item, heading or table cell
+  ("Revision 107: …", "- **r107** — …"), even the report's own. History goes
   in only when the user asks for it, under a `Revision history` heading with
   `<!-- revision-history: requested by the user -->` in the report. And it explains
   every spec id that is not implemented and validated in section 0's
