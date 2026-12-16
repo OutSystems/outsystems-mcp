@@ -750,7 +750,8 @@ def mcp_servers(root: pathlib.Path, manifest: dict) -> list[tuple[str, str, dict
     sources: list[tuple[str, object]] = []
     declared = manifest.get("mcpServers")
     files = []
-    for item in declared if isinstance(declared, list) else [] if declared is None else [declared]:
+    items = declared if isinstance(declared, list) else [] if declared is None else [declared]
+    for item in items:
         if isinstance(item, dict):
             sources.append((MANIFEST, item))
         elif isinstance(item, str):
