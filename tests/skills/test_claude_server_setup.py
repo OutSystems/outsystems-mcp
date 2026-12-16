@@ -354,6 +354,11 @@ def test_mid_session_sign_in_follows_the_setup_md_steps():
     # Assert
     assert len(reactive) == 1, "SKILL.md's Authenticating section lost its Reactive paragraph"
     assert "`setup.md`" in reactive[0], "a mid-session AuthError no longer leads to setup.md's sign-in steps"
+    lazy = [p for p in SETUP.read_text(encoding="utf-8").split("\n\n") if p.startswith("**Lazy.**")]
+    assert len(lazy) == 1, "setup.md lost its Lazy paragraph"
+    assert "mid-session, even in a session that authenticated earlier." in lazy[0], (
+        "setup.md's Lazy step no longer says a mid-session AuthError signs in again despite an earlier sign-in"
+    )
 
 
 def test_readme_lists_every_tool_the_plugin_names():
