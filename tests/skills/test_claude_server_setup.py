@@ -17,7 +17,7 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLAUDE = ROOT / "claude"
-SKILL = CLAUDE / "skills" / "outsystems" / "SKILL.md"
+SETUP = CLAUDE / "skills" / "outsystems" / "setup.md"
 README = CLAUDE / "README.md"
 MANIFEST = CLAUDE / ".claude-plugin" / "plugin.json"
 TEXT = {".md", ".txt", ".json", ".yaml", ".yml"}
@@ -294,7 +294,7 @@ def test_scan_reads_whole_files_and_reports_the_line_a_match_starts_on(tmp_path)
 
 def test_claude_code_recipe_has_the_user_type_the_whole_address():
     # Arrange
-    recipe = section(SKILL.read_text(encoding="utf-8"), "### For Claude Code Users (CLI)")
+    recipe = section(SETUP.read_text(encoding="utf-8"), "### For Claude Code Users (CLI)")
 
     # Act
     asks_whole_address = "Please type the whole address." in recipe
@@ -313,7 +313,7 @@ def test_claude_code_recipe_has_the_user_type_the_whole_address():
 
 def test_claude_desktop_section_sets_nothing_up_and_points_at_no_setup():
     # Arrange
-    desktop = section(SKILL.read_text(encoding="utf-8"), "### For Claude Desktop Users")
+    desktop = section(SETUP.read_text(encoding="utf-8"), "### For Claude Desktop Users")
 
     # Act
     says_claude_code_only = "This plugin connects the server only in Claude Code." in desktop
