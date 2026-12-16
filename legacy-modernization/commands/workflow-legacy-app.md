@@ -166,7 +166,9 @@ someone else made. A run with nobody to ask stops at the first creation and says
 
 1. **`agent`** — build the app from the specs (+ design pack when Figma is in scope) via
    the Mentor flow. A supplied design (Figma or files) is built as given: no options and
-   no design-selection pause; `design_qa` still scores it. With no design, `Task` the
+   no design-selection pause; `design_qa` still scores it. The user saying to skip the design
+   (no design, build straight away) skips it too: no `designer`, no pick and no pre-build
+   design gate, and every screen builds on the app's own theme. With no design, `Task` the
    real roles: `designer` → design-selection pause for the
    user (no QA before the pick) → **mandatory pre-build design gate** on the **picked**
    option (`reviewer` for spec/screen coverage and UX principles, *and* `tester` for
@@ -174,7 +176,10 @@ someone else made. A run with nobody to ask stops at the first creation and says
    localhost, see "Code mockups over localhost") →
    **`planner` (delegate; inline fallback)** → `developer` (**one at a time, never in parallel** —
    single tenant, one mentor session), then loop `reviewer`(app) → `tester`(app). This
-   step owns all fixes: smoke it yourself before marking it done.
+   step owns all fixes: smoke it yourself before marking it done. **Screens before rules:**
+   when the `developer` hands back with every screen published and the rules pending, tell
+   the user they can click through every screen and say what's wrong or missing, then
+   delegate the rules without waiting, with whatever they sent.
    **Get a screen in front of the user early — the registry's `agent` node has the
    full rule; here is what it means with no canvases.** The chain above is a
    dependency order, not a queue: dispatch the **design-independent slice** (app
@@ -216,7 +221,9 @@ someone else made. A run with nobody to ask stops at the first creation and says
    source of truth; screenshots are evidence). In the code-mockup medium the chosen
    option's mockup files are the design artifact — derive the claims from them and score
    the built app against them the same way. You write `design-qa-report-rev-<rev>.md`
-   from its `ReviewReport`. No design artifact in scope at all (no Figma AND no mockups)
+   from its `ReviewReport`. When the user skipped the design, score each screen against the
+   app's own theme instead (app-wide consistency and the component-detail checklist) and
+   say so in the report. Otherwise, no design artifact in scope at all (no Figma AND no mockups)
    → `skipped` with the reason, and the design gate is skipped with it.
 4. **`victory_lap`** — **always runs, pass or fail.** `Task` a fresh `tester` to re-drive
    the app screen by screen and re-check tenant state against the validator's checklist;

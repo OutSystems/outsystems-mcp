@@ -558,6 +558,8 @@ not scope — mark it **(proposed)** and let the user pull it in.
   (the normal state of most screens once the pick runs on a representative set),
   carrying its design as owed. What you must never do is let a screen item go to
   the developer while its design is still missing.
+  When the user skipped the design (no design, build straight away), there is no
+  design to owe: every screen is planned and built on the app's own theme.
 
 ### Modernized spec — REQUIRED whenever source code exists
 

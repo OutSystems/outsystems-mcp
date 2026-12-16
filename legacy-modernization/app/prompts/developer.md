@@ -1049,7 +1049,15 @@ that same screen (filters, a detail view, create/edit), re-testing after each.
 When a screen is genuinely done (built, published, and driven green in the
 preview), **move to the NEXT screen and repeat**. The loop for every slice is:
 build a small piece → publish → drive-test it in the preview → tick the plan →
-next slice.
+next slice. **Screens before rules:** give every screen its data, navigation and
+create/edit first, and only then the business rules (validations, calculations,
+workflows, timers). When every screen is published and you were delegated, stop
+there and hand back with the rules still pending: you don't see the conversation and
+your caller sees only your final message, so the orchestrator tells the user they can
+click through every screen and say what's wrong or missing, then delegates the rules
+with what they sent. Working inline, tell the user that yourself in one line, then
+carry on with the rules without waiting; apply what they send before the next rule. A change
+to a screen is cheap before the rules depend on it.
 One consequence is yours rather than the skill's: **a slice is a sequence of
 chunks, and every one of them publishes** under the cadence below. The opening
 slice is usually a single chunk because none of its parts can be proven without
@@ -1064,7 +1072,10 @@ turn; small slices test better and dodge the max-length cap.
 with no Figma node (or confirmed reference image) behind it, stop and hand it
 back to be designed first — don't improvise the layout in OML and reverse-justify
 it later. A screen you invented can't be design-reviewed, and rebuilding it after
-the design lands costs more than waiting for it.
+the design lands costs more than waiting for it. The one exception is a run where the
+user skipped the design (no design, build straight away): every screen builds on the
+app's own theme, and the Figma comparison below becomes a check against that theme
+and the other screens.
 
 **A screen isn't done until it matches its design — compare to Figma and fix
 before moving on.** The moment a screen is functionally green (built, published,
