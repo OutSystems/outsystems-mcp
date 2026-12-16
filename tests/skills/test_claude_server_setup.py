@@ -17,6 +17,7 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLAUDE = ROOT / "claude"
+SKILL = CLAUDE / "skills" / "outsystems" / "SKILL.md"
 SETUP = CLAUDE / "skills" / "outsystems" / "setup.md"
 README = CLAUDE / "README.md"
 MANIFEST = CLAUDE / ".claude-plugin" / "plugin.json"
@@ -328,6 +329,31 @@ def test_claude_desktop_section_sets_nothing_up_and_points_at_no_setup():
     assert changes_nothing, "the Desktop section no longer tells the agent to change nothing itself"
     assert set(links) == {"#troubleshooting"}, f"the Desktop section must link only to troubleshooting, it links: {links}"
     assert writes_config is None, f"the Desktop section writes a server entry again: {writes_config.group(0)!r}"
+
+
+@pytest.mark.parametrize("heading", ["## First use / setup", "## Authenticating"])
+def test_skill_sends_each_setup_md_section_there(heading):
+    # Arrange
+    skill = SKILL.read_text(encoding="utf-8")
+    setup = SETUP.read_text(encoding="utf-8")
+
+    # Assert
+    assert "`setup.md` in this skill's folder" in section(skill, heading), (
+        f"SKILL.md's {heading!r} no longer points at setup.md in the skill's folder"
+    )
+    assert f"\n{heading}\n" in setup, f"setup.md has no {heading!r} section for SKILL.md to point at"
+
+
+def test_mid_session_sign_in_follows_the_setup_md_steps():
+    # Arrange
+    auth = section(SKILL.read_text(encoding="utf-8"), "## Authenticating")
+
+    # Act
+    reactive = [p for p in auth.split("\n\n") if p.startswith("**Reactive.**")]
+
+    # Assert
+    assert len(reactive) == 1, "SKILL.md's Authenticating section lost its Reactive paragraph"
+    assert "`setup.md`" in reactive[0], "a mid-session AuthError no longer leads to setup.md's sign-in steps"
 
 
 def test_readme_lists_every_tool_the_plugin_names():

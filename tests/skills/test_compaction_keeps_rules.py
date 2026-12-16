@@ -29,12 +29,14 @@ def test_rules_up_to_the_last_bullet_survive_compaction():
     room = KEPT - NOTICE - PREFIX
 
     # Act
-    rules = body.index("## Rules")
-    last = body.index(LAST_BULLET)
+    rules = body.index("\n## Rules\n")
+    end = body.index("\n## ", rules + 1)
+    last = body.rindex("\n- ", rules, end) + 1
 
     # Assert
-    assert rules < last, "the callback-port bullet is no longer inside Rules"
+    assert body[last:end].startswith(LAST_BULLET), f"the last Rules bullet is no longer {LAST_BULLET!r}"
     assert units(body[:last]) <= room, (
         f"the Rules before {LAST_BULLET!r} end at {units(body[:last])} characters, past the {room} that "
-        "survive compaction: move text above Rules out of SKILL.md, as setup.md does for setup and sign-in"
+        "survive compaction: move Claude-specific setup or sign-in text above Rules to setup.md, or shorten "
+        "the addition; the lockstepped sections stay (AGENTS.md, \"Exception: setup / installation flows\")"
     )
