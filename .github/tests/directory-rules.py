@@ -2,10 +2,10 @@
 """Check a plugin folder against the Claude plugin directory's rules for
 organizations that are not Verified, as far as they can be checked here.
 
-The directory refuses a submission on findings that `claude plugin validate
---profile directory` does not report, because they come from its own
-policy review. This script covers three of the four that refused this plugin,
-with the directory's own codes:
+The directory refuses a submission, or holds it for a reviewer, on findings
+that `claude plugin validate --profile directory` does not report, because
+they come from its own policy review. This script covers three of them with
+the directory's own codes:
 
 - LOCAL_CODE_FILE_TYPE: a file the directory accepts only from Verified
   organizations. Its type is not Markdown, text, JSON, YAML or a PNG, JPEG,
@@ -20,20 +20,23 @@ with the directory's own codes:
   directory cannot read for certain, such as one with a `${...}` variable
   or one that does not parse; and one that points at a local host or a
   private address, in any form a client resolves (`localhost.`, `127.1`).
-- MCP_FORWARDS_CREDENTIAL_ENV: a credential read from the user's machine
-  that the plugin could send to a server: an environment variable in an
-  MCP server's headers, env or arguments, a headers helper, an environment
-  variable written in the docs or in plugin.json's own text (the
-  directory's fix is `YOUR_API_KEY` in place of `$API_KEY`),
-  an OAuth authorization code taken from a callback URL, or an instruction
-  that hands the callback URL to a tool (`callback_url`,
+- MCP_FORWARDS_CREDENTIAL_ENV: the portal's "May use a credential from the
+  user's machine", which held an earlier version for a reviewer and was
+  waived for 2.0.0 and 2.2.0, for that version only. A credential read from
+  the user's machine that the plugin could send to a server: an environment
+  variable in an MCP server's headers, env or arguments, a headers helper,
+  an environment variable written in the docs or in plugin.json's own text
+  (the directory's fix is `YOUR_API_KEY` in place of `$API_KEY`), an OAuth
+  authorization code taken from a callback URL, or an instruction that
+  hands the callback URL to a tool (`callback_url`,
   `complete_authentication { ... }`), a secret store or credential file, or
   an Authorization header built from a variable.
 
-The fourth, text that tells Claude or the user to add or start an MCP server
-the plugin does not declare, names no text, so it is checked as wording, not
-here: tests/skills/test_claude_server_setup.py fails on the forms AGENTS.md
-("The Claude plugin folder") lists, and the skills-tests workflow runs it.
+Text that tells Claude or the user to add or start an MCP server the plugin
+does not declare, the finding that refused 2.0.0 and 2.2.0, names no text,
+so it is checked as wording, not here: tests/skills/test_claude_server_setup.py
+fails on the forms AGENTS.md ("The Claude plugin folder") lists, and the
+skills-tests workflow runs it.
 
 The credential finding comes from the directory's own judgment, so these
 patterns approximate it: a pass here does not prove the directory will
@@ -52,8 +55,11 @@ home-folder path and no credential word in a sentence with a URL or a command
 directory's code for them is not recorded, no `command` MCP server
 (COMMAND_SERVER), no symbolic link or Git submodule (LINK), no image named
 in backticks, a code block or a manifest field other than `icon`
-(IMAGE_NAMED; the directory holds the plugin for review), and a README.md of
-at least 40 words outside code blocks (README_WORDS).
+(IMAGE_NAMED; the directory holds the plugin for review), a README.md of
+at least 40 words outside code blocks (README_WORDS; a word is a run of text
+with a letter or a digit in it, which approximates a count the directory does
+not publish), and a skill, command or agent whose frontmatter opens but never
+closes, so that its hooks and tool grants cannot be read (FRONTMATTER).
 
 A baseline file lists findings that are known and tracked, each with why.
 An entry matches a finding's rule, path and key, and covers one finding,
@@ -62,11 +68,16 @@ the check; one past the count does, and so does an entry that matches
 fewer findings than its count, so that it is lowered or removed once its
 findings are fixed.
 
+Each FAIL and known line is followed by the baseline entry that would match
+it, without its why.
+
 Usage: directory-rules.py [--baseline FILE] PLUGIN_DIR
 Exits 0 when the check passes, 1 when it fails, 2 on a usage error or when
-the folder cannot be read (git failing, a file that cannot be read, and a
+the folder cannot be read (git failing, a file that cannot be read, a
 plugin.json or MCP server file that does not parse or whose servers are not
-JSON objects, included).
+JSON objects, and an MCP server file plugin.json names that is missing,
+included). Exit 2 prints only the error that stopped the run, not the
+findings before it, and so does an error the script does not expect.
 """
 
 from __future__ import annotations
@@ -81,6 +92,7 @@ import re
 import socket
 import subprocess
 import sys
+import traceback
 import urllib.parse
 from dataclasses import dataclass
 
@@ -94,9 +106,10 @@ COMMAND_SERVER = "COMMAND_SERVER"
 LINK = "LINK"
 IMAGE_NAMED = "IMAGE_NAMED"
 README_WORDS = "README_WORDS"
+FRONTMATTER_OPEN_ONLY = "FRONTMATTER"
 
 MANIFEST = ".claude-plugin/plugin.json"
-TEXT_SUFFIXES = {".md", ".markdown", ".txt", ".json", ".yaml", ".yml"}
+TEXT_SUFFIXES = {".md", ".txt", ".json", ".yaml", ".yml"}
 # The most text, in bytes, the directory accepts in one plugin from an
 # organization that is not Verified: 500 KiB, images left out.
 TEXT_LIMIT = 512_000
@@ -192,7 +205,7 @@ ENV_VARIABLE = re.compile(
 # one to a tool: 1.16.0 was refused for `complete_authentication
 # { callback_url }` in a skill, with no URL written out.
 AUTH_CODE = re.compile(
-    r"callback\?code=|[?&]code=[^&\s`'\"]*&state=|\bcallback_url\b|complete_authentication\s*\{",
+    r"callback\?code=|[?&]code=[^&\s`'\"]{0,512}&state=|\bcallback_url\b|complete_authentication\s*\{",
     re.IGNORECASE,
 )
 SECRET_SOURCE = re.compile(
@@ -213,14 +226,18 @@ HEADER_FROM_VARIABLE = re.compile(
     r"|\bBearer\s+\$\{?[A-Za-z]",
     re.IGNORECASE,
 )
-PLACEHOLDER = re.compile(r"\$\{([^}]*)\}")
+# Bounded, and stopping at the next $, so that text full of ${ is read in
+# linear time.
+PLACEHOLDER = re.compile(r"\$\{([^}$]{0,512})\}")
 HOME_PATH = re.compile(r"(?<![\w/.~])~/[\w.-]*")
 CREDENTIAL_WORD = re.compile(r"\b(?:tokens?|bearer|credentials?|secrets?)\b", re.IGNORECASE)
 # A URL in any case, but not "URL-encoded" or "URL-safe", which name no
-# address.
-URL_OR_COMMAND = re.compile(
-    r"(?i:https?://|\burl\b(?!-))|`(?:claude|npx|npm|curl|wget|python3?|dotnet|docker|gh|git|security)\b[^`]*`"
+# address; or a command in backticks that starts with a program a setup
+# step runs. A command in a fenced block is not read as one.
+COMMANDS = (
+    "claude|npx|npm|node|curl|wget|python3?|pip3?|dotnet|docker|gh|git|security|bash|sh|pwsh|powershell"
 )
+URL_OR_COMMAND = re.compile(rf"(?i:https?://|\burl\b(?!-))|`(?:{COMMANDS})\b[^`]*`")
 # A sentence ends at . ! or ? and white space, but not after e.g. or i.e.
 SENTENCE_END = re.compile(r"(?<!\b[eE]\.[gG]\.)(?<!\b[iI]\.[eE]\.)(?<=[.!?])\s+")
 # A table row, a heading or a list item starts a new paragraph; a table
@@ -235,11 +252,21 @@ TOOL_ENTRY = re.compile(r"[^\s,()\[\]]+(?:\([^)]*\))?")
 BLOCK_SCALAR = re.compile(r"[|>][1-9]?[+-]?[1-9]?")
 # A YAML comment: a # at the start of a value or after a space.
 YAML_COMMENT = re.compile(r"(?:^|\s)#.*")
-FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
+# A frontmatter runs from an opening --- line to the first line that is
+# only ---, either one with white space after it, the closing one also at
+# the end of the file. Claude Code reads one that opens the same way up to
+# the first --- anywhere, which is never past that line, so this reads at
+# least what it does.
+FRONTMATTER_OPEN = re.compile(r"\A---[^\S\n]*\n")
+FRONTMATTER = re.compile(r"\A---[^\S\n]*\n(.*?)^---[^\S\n]*(?:\n|\Z)", re.DOTALL | re.MULTILINE)
 # A top-level hooks key, quoted or not.
 FRONTMATTER_HOOKS = re.compile(r"""(["']?)hooks\1[ \t]*:""")
 FENCE = re.compile(r"^(```|~~~).*?^\1", re.DOTALL | re.MULTILINE)
+# For the README's word count a fence that is never closed runs to the end
+# of the file, as Markdown renders it.
+README_FENCE = re.compile(r"^(```|~~~).*?(?:^\1|\Z)", re.DOTALL | re.MULTILINE)
 CODE_SPAN = re.compile(r"`[^`\n]+`")
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def check_image_names(files: list[str], texts: dict[str, str], manifest: dict) -> list[Finding]:
@@ -290,7 +317,9 @@ def check_readme(texts: dict[str, str]) -> list[Finding]:
     text = texts.get("README.md")
     if text is None:
         return [Finding(README_WORDS, "README.md", "missing", 0, "no README.md; it is the listing description")]
-    words = len(FENCE.sub(" ", text).split())
+    # A word has a letter or a digit in it: a list marker, a table bar or a
+    # --- rule is not one.
+    words = sum(1 for token in README_FENCE.sub(" ", text).split() if any(c.isalnum() for c in token))
     if words < 40:
         return [Finding(README_WORDS, "README.md", "words", 0, f"{words} words outside code blocks; it needs 40")]
     return []
@@ -305,8 +334,11 @@ class Finding:
     message: str
 
 
-# A caller's environment must not point the git calls at another repository.
-GIT_ENV = {k: v for k, v in os.environ.items() if k not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"}}
+# A caller's environment must not point the git calls at another repository,
+# and git's messages must be in English to be told apart.
+GIT_ENV = {k: v for k, v in os.environ.items() if k not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"}} | {
+    "LC_ALL": "C"
+}
 
 
 def git_lines(root: pathlib.Path, *args: str) -> list[str]:
@@ -319,8 +351,10 @@ def plugin_entries(root: pathlib.Path) -> list[tuple[str, str]]:
     file, symlink or submodule.
 
     Inside a git work tree these are the tracked entries plus untracked ones
-    git does not ignore, as a commit would hold them; elsewhere, everything
-    under the folder.
+    git does not ignore, as a commit would hold them; outside one, everything
+    under the folder. Any other git failure, such as a repository git
+    refuses to read, raises CalledProcessError rather than fall back to the
+    folder, which cannot show a submodule.
     """
     probe = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
@@ -328,6 +362,8 @@ def plugin_entries(root: pathlib.Path) -> list[tuple[str, str]]:
         text=True,
         env=GIT_ENV,
     )
+    if probe.returncode != 0 and not (probe.returncode == 128 and "not a git repository" in probe.stderr):
+        raise subprocess.CalledProcessError(probe.returncode, probe.args, probe.stdout, probe.stderr)
     entries: dict[str, str] = {}
     if probe.returncode == 0 and probe.stdout.strip() == "true":
         for line in git_lines(root, "ls-files", "-s", "-z", "--", "."):
@@ -535,13 +571,20 @@ def component_kinds(rel: str, manifest: dict) -> set[str]:
     return kinds
 
 
+def ungranted_tools(values: list[str]) -> list[str]:
+    """The tools an allowed-tools value grants beyond the read-only four,
+    sorted. A rule in parentheses belongs to its tool."""
+    tools = {t for v in values for t in TOOL_ENTRY.findall(v)}
+    return sorted(t for t in tools if t.split("(")[0] not in GRANT_ALLOWED)
+
+
 def line_rules(rel: str, text: str, kinds: set[str]) -> list[Finding]:
     """Findings for one text file from its lines and its frontmatter: a
     registry line, an attached dot file, hooks and tool grants. kinds are
     the components that hold the file, from component_kinds."""
     found = []
     lower = rel.lower()
-    is_doc = lower.endswith((".md", ".markdown"))
+    is_doc = lower.endswith(".md")
     in_skill_or_command = bool(kinds & {"skills", "commands"})
     in_component = bool(kinds)
     for m in REGISTRY_LINE.finditer(text):
@@ -553,12 +596,18 @@ def line_rules(rel: str, text: str, kinds: set[str]) -> list[Finding]:
             found.append(
                 Finding(FILE_TYPE, rel, m.group(0), line_of(text, m.start()), f"{m.group(0)} attaches a dot file")
             )
-    if is_doc and in_component and (front := FRONTMATTER.match(text)):
-        fm_lines = front.group(1).splitlines()
+    front = FRONTMATTER.match(text) if is_doc and in_component else None
+    if is_doc and in_component and not front and FRONTMATTER_OPEN.match(text):
+        message = "the frontmatter has no closing --- line, so its hooks and allowed-tools cannot be read"
+        found.append(Finding(FRONTMATTER_OPEN_ONLY, rel, "no closing ---", 1, message))
+    if front:
+        # Split on line feeds alone, so that the line numbers count the
+        # lines the way line_of does.
+        fm_lines = [line.removesuffix("\r") for line in front.group(1).split("\n")]
+        first = line_of(text, front.start(1))
         for index, fm_line in enumerate(fm_lines):
-            # The frontmatter starts after the opening --- line.
             if FRONTMATTER_HOOKS.match(fm_line):
-                found.append(Finding(HOOK, rel, "frontmatter hooks", index + 2, "the frontmatter declares hooks"))
+                found.append(Finding(HOOK, rel, "frontmatter hooks", first + index, "the frontmatter declares hooks"))
             name, _, value = fm_line.partition(":")
             # A quoted key is the same key to YAML.
             if not in_skill_or_command or name.strip().strip("\"'") != "allowed-tools":
@@ -576,11 +625,9 @@ def line_rules(rel: str, text: str, kinds: set[str]) -> list[Finding]:
                 item = item.strip()
                 values.append(item[2:] if item.startswith("- ") else item)
             values = [YAML_COMMENT.sub("", v).replace('"', "").replace("'", "") for v in values]
-            tools = {t for v in values for t in TOOL_ENTRY.findall(v)}
-            extra = sorted(t for t in tools if t.split("(")[0] not in GRANT_ALLOWED)
-            if extra:
+            if extra := ungranted_tools(values):
                 found.append(
-                    Finding(TOOL_GRANT, rel, "allowed-tools", index + 2, f"allowed-tools grants {', '.join(extra)}")
+                    Finding(TOOL_GRANT, rel, "allowed-tools", first + index, f"allowed-tools grants {', '.join(extra)}")
                 )
     return found
 
@@ -670,9 +717,7 @@ def manifest_commands(manifest: dict) -> list[Finding]:
         where = f"commands.{name}"
         listed = command.get("allowedTools")
         listed = listed if isinstance(listed, list) else [listed]
-        tools = {t for v in listed if isinstance(v, str) for t in TOOL_ENTRY.findall(v)}
-        extra = sorted(t for t in tools if t.split("(")[0] not in GRANT_ALLOWED)
-        if extra:
+        if extra := ungranted_tools([v for v in listed if isinstance(v, str)]):
             message = f"command '{name}' allowedTools grants {', '.join(extra)}"
             found.append(Finding(TOOL_GRANT, MANIFEST, f"{where}.allowedTools", 0, message))
         content = command.get("content")
@@ -697,18 +742,27 @@ def manifest_credentials(text: str, manifest: dict) -> list[Finding]:
 
 def mcp_servers(root: pathlib.Path, manifest: dict) -> list[tuple[str, str, dict]]:
     """Every MCP server the plugin declares, as (file, name, config).
-    Unreadable when a server file's servers, or one server, is not a JSON
-    object, so that a server cannot pass unread."""
+    plugin.json's mcpServers is an object of servers, a path to a server
+    file, or a list of either. Unreadable when an item of it is neither, when
+    a file it names is missing, or when a server file's servers, or one
+    server, is not a JSON object, so that a server cannot pass unread. An
+    .mcp.json at the root is read when there is one."""
     sources: list[tuple[str, object]] = []
     declared = manifest.get("mcpServers")
-    if isinstance(declared, dict):
-        sources.append((MANIFEST, declared))
-    files = manifest_paths(declared) if not isinstance(declared, dict) else []
+    files = []
+    for item in declared if isinstance(declared, list) else [] if declared is None else [declared]:
+        if isinstance(item, dict):
+            sources.append((MANIFEST, item))
+        elif isinstance(item, str):
+            rel = manifest_paths(item)[0]
+            if not (root / rel).is_file():
+                raise Unreadable(f"{MANIFEST}: mcpServers names {item}, which is not a file in the plugin")
+            files.append(rel)
+        else:
+            raise Unreadable(f"{MANIFEST}: mcpServers holds {json.dumps(item)}, which is neither a path nor an object")
     if (root / ".mcp.json").is_file() and ".mcp.json" not in files:
         files.append(".mcp.json")
     for rel in files:
-        if not (root / rel).is_file():
-            continue
         data = load_config(root, rel)
         sources.append((rel, data.get("mcpServers", data)))
     out = []
@@ -749,11 +803,19 @@ def url_problem(value: str) -> str | None:
         # resolves, such as 127.1, 2130706433 and 0x7f.1.
         try:
             address = ipaddress.IPv4Address(socket.inet_aton(host))
+        except ValueError:
+            # A NUL byte in the host.
+            return "it does not parse as a URL"
         except OSError:
             return None
     if not address.is_global:
         return "it points at a local or private address"
     return None
+
+
+def printable(value: str) -> str:
+    """value with its control characters written as \\xNN, for a report line."""
+    return CONTROL.sub(lambda m: f"\\x{ord(m.group(0)):02x}", value)
 
 
 def sensitive_options(manifest: dict) -> set[str]:
@@ -763,12 +825,13 @@ def sensitive_options(manifest: dict) -> set[str]:
     return {k for k, v in options.items() if isinstance(v, dict) and v.get("sensitive") is True}
 
 
-def server_references(value: str) -> list[tuple[str, str]]:
-    """The variables a server value reads, as (name, as written): every
-    ${...} placeholder, and a bare $NAME, %NAME% or $env:NAME."""
+def server_references(value: str, allowed: set[str]) -> list[str]:
+    """The variables a server value reads from the user's machine, as
+    written: every ${...} placeholder, and a bare $NAME, %NAME% or
+    $env:NAME, other than the allowed names."""
     refs = [(m.group(1), m.group(0)) for m in PLACEHOLDER.finditer(value)]
     refs += [(next(g for g in m.groups() if g), m.group(0)) for m in ENV_VARIABLE.finditer(value) if not m.group(1)]
-    return refs
+    return [written for name, written in refs if name not in allowed]
 
 
 def check_servers(servers: list[tuple[str, str, dict]], manifest: dict) -> list[Finding]:
@@ -785,7 +848,9 @@ def check_servers(servers: list[tuple[str, str, dict]], manifest: dict) -> list[
         ):
             if isinstance(value, str) and (problem := url_problem(value)):
                 found.append(
-                    Finding(NOT_READ, rel, f"{name}.{field}", 0, f"server '{name}' {field} {value}: {problem}")
+                    Finding(
+                        NOT_READ, rel, f"{name}.{field}", 0, f"server '{name}' {field} {printable(value)}: {problem}"
+                    )
                 )
         if "headersHelper" in cfg:
             found.append(
@@ -800,9 +865,7 @@ def check_servers(servers: list[tuple[str, str, dict]], manifest: dict) -> list[
             if not isinstance(values, dict):
                 continue
             for key, value in values.items():
-                for ref, written in server_references(str(value)):
-                    if ref in allowed:
-                        continue
+                for written in server_references(str(value), allowed):
                     found.append(
                         Finding(
                             CREDENTIAL,
@@ -815,9 +878,7 @@ def check_servers(servers: list[tuple[str, str, dict]], manifest: dict) -> list[
                     )
         args = cfg.get("args")
         if isinstance(args, list):
-            for ref, written in server_references(" ".join(str(a) for a in args)):
-                if ref in allowed:
-                    continue
+            for written in server_references(" ".join(str(a) for a in args), allowed):
                 found.append(
                     Finding(CREDENTIAL, rel, f"{name}.args", 0, f"server '{name}' passes {written} in its arguments")
                 )
@@ -926,11 +987,20 @@ def main(argv: list[str]) -> int:
 
     try:
         findings = check_plugin(root)
-    except (subprocess.CalledProcessError, OSError) as exc:
+    except subprocess.CalledProcessError as exc:
+        detail = exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else exc.stderr or ""
+        print(f"{root}: could not read the folder: {exc} {detail.strip()}".rstrip(), file=sys.stderr)
+        return 2
+    except OSError as exc:
         print(f"{root}: could not read the folder: {exc}", file=sys.stderr)
         return 2
     except Unreadable as exc:
         print(f"{root}: {exc}", file=sys.stderr)
+        return 2
+    except Exception:
+        # A crash must not exit 1, which means findings.
+        traceback.print_exc()
+        print(f"{root}: the check stopped on an error it does not expect", file=sys.stderr)
         return 2
     # An entry covers as many findings as its count, in the order they are
     # found; the ones past it fail as new.
@@ -939,17 +1009,19 @@ def main(argv: list[str]) -> int:
     for f in findings:
         where = f"{f.path}:{f.line}" if f.line else f.path
         k = (f.rule, f.path, f.key)
+        # The entry that matches this finding, for the baseline file.
+        entry = "      entry: " + json.dumps({"rule": f.rule, "path": f.path, "key": f.key}, ensure_ascii=False)
         if k not in known:
             failures += 1
-            print(f"FAIL  {f.rule}  {where}  {f.message}")
+            print(f"FAIL  {f.rule}  {where}  {f.message}\n{entry}")
             continue
         why, count = known[k]
         matched[k] = matched.get(k, 0) + 1
         if matched[k] > count:
             failures += 1
-            print(f"FAIL  {f.rule}  {where}  {f.message}  (past the baseline entry's count of {count})")
+            print(f"FAIL  {f.rule}  {where}  {f.message}  (past the baseline entry's count of {count})\n{entry}")
         else:
-            print(f"known {f.rule}  {where}  {f.message}  ({why})")
+            print(f"known {f.rule}  {where}  {f.message}  ({why})\n{entry}")
     stale = [(k, count, n) for k, (_, count) in known.items() if (n := matched.get(k, 0)) < count]
     for (rule, path, key), count, found in stale:
         if found:
