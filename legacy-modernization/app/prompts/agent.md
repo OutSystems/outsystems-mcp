@@ -239,12 +239,16 @@ Files tab, then stop.
   pick. With no design, the design step runs (the designer guide's option table
   says how many options and whether there is a pick). The design-fidelity check
   after the build (`design_qa`) still scores a supplied design's screens against
-  it.
+  it. When the user skipped the design there are no frames: `design_qa` scores each
+  screen against the app's own theme (app-wide consistency and the component-detail
+  checklist), and the report says that was its basis.
 - **Never build a look-and-feel the user has not seen — and on a multi-option
   flow, that means a sanctioned pause.** Self-sufficiency covers the *build*, not
   the *design direction*. Which form it takes is the designer guide's option
-  table, not yours to improvise: on `/workflow-legacy-app` and any run where the
-  user asked to choose, you present the options and **stop and wait for the pick**
+  table, not yours to improvise. When the user said to skip the design, there is
+  no option to show and no pick: build on the app's own theme. Otherwise, on
+  `/workflow-legacy-app` and any run where the user asked to choose, you present
+  the options and **stop and wait for the pick**
   before building — a genuine fork with materially different outcomes, and an
   explicit exception to "decide instead of asking" (like the auth-activation
   pause). On the light path there is ONE option and **no pick to wait for**: put
