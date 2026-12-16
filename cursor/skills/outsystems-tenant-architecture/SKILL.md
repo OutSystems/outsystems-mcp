@@ -450,7 +450,10 @@ never inside a real category.
 **Deployment semantics.** Drift compares the latest revision
 (`app_list`) with the revision running in the highest-purpose environment
 the asset is deployed in (Production > NonProduction > Development, then
-`order`). "Not deployed anywhere" covers only the types `env_apps`
+`order`). A branch's revisions and its sandbox are not deployments and
+never count here (main `outsystems` skill, Branches), but the latest
+revision can be a branch's, so on an app with branches drift can mean
+unmerged branch work rather than an undeployed main revision. "Not deployed anywhere" covers only the types `env_apps`
 actually lists: libraries never get a deployment record (they
 ship inside the apps that consume them) and the server drops `Workflow`
 rows from `env_apps`. While any environment is partial or not fetched the

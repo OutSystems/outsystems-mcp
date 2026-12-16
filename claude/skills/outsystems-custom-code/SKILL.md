@@ -496,6 +496,7 @@ Before the upload, run `dotnet test` and the container tests, and upload only wh
 - If the user declines the publish, the uploaded library stays unpublished; tell them, with the operation key.
 - To use the library in an app, follow the main skill's "Reference an external library from an app". The app's publish is a tenant write too and gets its own confirmation.
 - ODC Studio lists only released (version-tagged) revisions when a developer adds the library as a dependency, so offer to release the published revision with the main skill's "Release a version of an app or library" flow. A release is a tenant write: confirm it.
+- External libraries can't be branched (main skill, Branches): an upload and a publish always land on main, and apps use the library's main revision, branches of apps included.
 - To move the published library to another stage, use the main skill's promotion flow. An external library has no impact analysis, so tell the user before you ask them to confirm.
 
 ---

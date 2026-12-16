@@ -325,6 +325,214 @@ test('env_apps keeps only the exact app key', () => {
   assert.equal(dep.latestRevision, 13);
 });
 
+test('deployments count only main\'s revisions as behind, not a branch\'s between them', () => {
+  // Arrange - Development runs r12, a branch saved r13, main is at r14
+  const deployed = { d: envApps([{ applicationKey: APP, name: 'App', revision: 12 }]) };
+  const page = { results: [
+    { revision: 14, isMain: true }, { revision: 13, isMain: false, branchRevision: 1 },
+    { revision: 12, isMain: true }] };
+
+  // Act
+  const dep = B.buildDeployments(ENVS, deployed, APP, 14, 'now', undefined, page);
+
+  // Assert
+  assert.equal(dep.envs.find(e => e.n === 'dev').behind, 1);
+});
+
+test('deployments say behind with no number when the revisions page stops short of a branch', () => {
+  // Arrange - the page shows only r14 and the branch's r13, not back to Development's r11
+  const deployed = { d: envApps([{ applicationKey: APP, name: 'App', revision: 11 }]) };
+  const page = { results: [{ revision: 14, isMain: true }, { revision: 13, isMain: false }], total: 4 };
+
+  // Act
+  const dep = B.buildDeployments(ENVS, deployed, APP, 14, 'now', undefined, page);
+
+  // Assert
+  assert.equal(dep.envs.find(e => e.n === 'dev').behind, true);
+  assert.match(viewerText('view.js'), /e\.behind === true \? ' · behind'/);
+});
+
+test('deployments say behind with no number when an all-main page stops short of the deployed revision', () => {
+  // Arrange - Production runs r30, the page holds main's r41-r50, and r31-r40 are off the page
+  const deployed = { p: envApps([{ applicationKey: APP, name: 'App', revision: 30 }]) };
+  const page = { results: Array.from({ length: 10 }, (_, i) => ({ revision: 50 - i, isMain: true })), total: 50 };
+
+  // Act
+  const dep = B.buildDeployments(ENVS, deployed, APP, 50, 'now', undefined, page);
+
+  // Assert
+  assert.equal(dep.envs.find(e => e.n === 'prod').behind, true);
+});
+
+test('deployments count exactly when the page starts one past the deployed revision', () => {
+  // Arrange - Development runs r12; the page's oldest row is r13, a branch's
+  const deployed = { d: envApps([{ applicationKey: APP, name: 'App', revision: 12 }]) };
+  const page = { results: [{ revision: 15, isMain: true }, { revision: 14, isMain: true }, { revision: 13, isMain: false }] };
+
+  // Act
+  const dep = B.buildDeployments(ENVS, deployed, APP, 15, 'now', undefined, page);
+
+  // Assert
+  assert.equal(dep.envs.find(e => e.n === 'dev').behind, 2);
+});
+
+test('a deployment past main\'s latest is not behind', () => {
+  // Arrange - Development runs r16, newer than main's r15
+  const deployed = { d: envApps([{ applicationKey: APP, name: 'App', revision: 16 }]) };
+  const page = { results: [{ revision: 16, isMain: false }, { revision: 15, isMain: true }] };
+
+  // Act
+  const dep = B.buildDeployments(ENVS, deployed, APP, 15, 'now', undefined, page);
+
+  // Assert
+  assert.equal(dep.envs.find(e => e.n === 'dev').behind, 0);
+  assert.equal(B.buildDeployments(ENVS, deployed, APP, 15, 'now').envs.find(e => e.n === 'dev').behind, 0);
+});
+
+test('the bundle counts behind from the saved revisions page', () => {
+  // Arrange - Development runs r12, a branch saved r13, main is at r14
+  const info = Object.assign(fixtureJson('app-info.json'), { revision: 14, mainRevision: 14 });
+  const page = { results: [{ revision: 14, isMain: true }, { revision: 13, isMain: false }, { revision: 12, isMain: true }], total: 3 };
+
+  // Act
+  const b = bundleOf({
+    appInfo: ref('app-info.json', info),
+    revisions: ref('revisions.json', page),
+    envList: ref('env-list.json', { results: [{ key: 'd', name: 'dev', purpose: 'Development', order: 0 }] }),
+    envApps: [['d', ref('env-apps-d.json', envApps([{ applicationKey: info.assetKey, name: 'App', revision: 12 }]))]],
+  });
+
+  // Assert
+  assert.equal(b.deployments.envs[0].behind, 1);
+});
+
+test('deployments say behind with no number when the server could not mark the page', () => {
+  // Arrange - Development runs r12, main is at r14, and the branch read failed: no row says whose it is
+  const deployed = { d: envApps([{ applicationKey: APP, name: 'App', revision: 12 }]) };
+  const page = { results: [15, 14, 13, 12].map(revision => ({ revision })), branchNote: 'Whether 4 of these revisions are main\'s could not be read' };
+
+  // Act
+  const dep = B.buildDeployments(ENVS, deployed, APP, 14, 'now', undefined, page);
+
+  // Assert
+  assert.equal(dep.envs.find(e => e.n === 'dev').behind, true);
+});
+
+test('deployments say behind with no number when the page is only partly marked', () => {
+  // Arrange - r13 carries no isMain, so it may be a branch's
+  const deployed = { d: envApps([{ applicationKey: APP, name: 'App', revision: 12 }]) };
+  const page = { results: [{ revision: 14, isMain: true }, { revision: 13 }, { revision: 12, isMain: true }] };
+
+  // Act
+  const dep = B.buildDeployments(ENVS, deployed, APP, 14, 'now', undefined, page);
+
+  // Assert
+  assert.equal(dep.envs.find(e => e.n === 'dev').behind, true);
+});
+
+test('deployments subtract on a page from a server that marks no branches', () => {
+  // Arrange - Developer Isolation off: no isMain and no branchNote, so every revision is main's
+  const deployed = { d: envApps([{ applicationKey: APP, name: 'App', revision: 12 }]) };
+  const page = { results: [14, 13, 12].map(revision => ({ revision })) };
+
+  // Act
+  const dep = B.buildDeployments(ENVS, deployed, APP, 14, 'now', undefined, page);
+
+  // Assert
+  assert.equal(dep.envs.find(e => e.n === 'dev').behind, 2);
+});
+
+test('deployments leave behind out when main\'s latest could not be read', () => {
+  // Arrange - app_info has no mainRevision and says why; its revision r15 may be a branch's
+  const info = Object.assign(fixtureJson('app-info.json'), { revision: 15, branchNote: 'Main\'s latest revision could not be read' });
+  delete info.mainRevision;
+  const base = {
+    appInfo: ref('app-info.json', info),
+    envList: ref('env-list.json', { results: [{ key: 'd', name: 'dev', purpose: 'Development', order: 0 }] }),
+    envApps: [['d', ref('env-apps-d.json', envApps([{ applicationKey: info.assetKey, name: 'App', revision: 14 }]))]],
+  };
+  const marked = { results: [{ revision: 15, isMain: false }, { revision: 14, isMain: true }] };
+
+  // Act
+  const unknown = bundleOf(base).deployments.envs[0];
+  const counted = bundleOf(Object.assign({ revisions: ref('revisions.json', marked) }, base)).deployments.envs[0];
+
+  // Assert
+  assert.ok(!('behind' in unknown), 'whether main moved past r14 is unknown');
+  assert.equal(counted.behind, 0, 'a fully marked page still counts');
+  assert.equal(B.mainRevisionState(info), 'unsure');
+  assert.equal(B.mainRevisionState({ revision: 15 }), null);
+  assert.equal(B.mainRevisionState({ revision: 15, mainRevision: 14, branchNote: 'x' }), 'main');
+});
+
+test('deployments say behind with no number when main\'s latest is known but the revisions page failed', () => {
+  // Arrange - main is at r13 and Development runs r10; r11 and r12 may be a branch's, and app_revisions was saved as an error
+  const info = Object.assign(fixtureJson('app-info.json'), { revision: 13, mainRevision: 13 });
+
+  // Act
+  const b = bundleOf({
+    appInfo: ref('app-info.json', info),
+    revisions: ref('revisions.json', { error: 'app_revisions failed' }),
+    envList: ref('env-list.json', { results: [{ key: 'd', name: 'dev', purpose: 'Development', order: 0 }] }),
+    envApps: [['d', ref('env-apps-d.json', envApps([{ applicationKey: info.assetKey, name: 'App', revision: 10 }]))]],
+  });
+
+  // Assert
+  assert.equal(b.deployments.envs[0].behind, true);
+});
+
+test('the bundle subtracts when the server says nothing about branches', () => {
+  // Arrange - app_info has neither mainRevision nor branchNote, and the page marks no row
+  const info = Object.assign(fixtureJson('app-info.json'), { revision: 13 });
+  delete info.mainRevision;
+  delete info.branchNote;
+
+  // Act
+  const b = bundleOf({
+    appInfo: ref('app-info.json', info),
+    revisions: ref('revisions.json', { results: [13, 12, 11].map(revision => ({ revision })) }),
+    envList: ref('env-list.json', { results: [{ key: 'd', name: 'dev', purpose: 'Development', order: 0 }] }),
+    envApps: [['d', ref('env-apps-d.json', envApps([{ applicationKey: info.assetKey, name: 'App', revision: 10 }]))]],
+  });
+
+  // Assert
+  assert.equal(b.deployments.envs[0].behind, 3);
+});
+
+test('a deployment at main\'s latest is not behind, whatever the page says', () => {
+  // Arrange - Development runs main's r14, and the page couldn't be marked
+  const deployed = { d: envApps([{ applicationKey: APP, name: 'App', revision: 14 }]) };
+  const page = { results: [{ revision: 15 }, { revision: 14 }], branchNote: 'Whether 2 of these revisions are main\'s could not be read' };
+
+  // Act
+  const dep = B.buildDeployments(ENVS, deployed, APP, 14, 'now', undefined, page, 'main');
+
+  // Assert
+  assert.equal(dep.envs.find(e => e.n === 'dev').behind, 0);
+});
+
+test('deployments count behind from mainRevision, not a branch\'s latest revision', () => {
+  const info = Object.assign(fixtureJson('app-info.json'), { revision: 15, mainRevision: 14 });
+  const b = bundleOf({
+    appInfo: ref('app-info.json', info),
+    envList: ref('env-list.json', { results: [{ key: 'd', name: 'dev', purpose: 'Development', order: 0 }] }),
+    envApps: [['d', ref('env-apps-d.json', envApps([{ applicationKey: info.assetKey, name: 'App', revision: 14 }]))]],
+  });
+  assert.equal(b.app.revision, 15);
+  assert.equal(b.app.mainRevision, 14);
+  assert.equal(b.deployments.latestRevision, 14);
+  const dev = b.deployments.envs[0];
+  assert.equal(dev.rev, 14);
+  assert.ok(!dev.behind, 'Development runs main\'s latest: nothing behind');
+  assert.equal(B.mainRevisionOf({ revision: 15 }), 15);
+  assert.equal(B.mainRevisionOf({ revision: 15, mainRevision: 14 }), 14);
+  assert.equal(bundleOf({ appInfo: ref('app-info.json', Object.assign(info, { mainRevision: null })) }).app.mainRevision, undefined);
+  const view = viewerText('view.js');
+  assert.match(view, /const mainRev = app\.mainRevision != null \? app\.mainRevision : app\.revision;/);
+  assert.match(view, /'hdr-rev'\)\.textContent  = `r\$\{mainRev\}`/);
+  assert.match(view, /'ctx-rev'\)\.textContent  = `r\$\{mainRev\}`/);
+});
+
 test('a truncated env_apps without a match is unknown, not undeployed', () => {
   let dep = B.buildDeployments(ENVS, {
     d: envApps(Array(3).fill({ applicationKey: 'x', name: 'App2' }), true),
@@ -348,6 +556,35 @@ test('revisions are compact, newest first', () => {
   assert.deepEqual(r.rows[0], { rev: 13, at: '2026-09-01T03:07:35.990488Z', digest: 'a0000070-0000-4000-8000-000000000070' });
   r = B.buildRevisions({ results: [{ revision: 1, tag: 'v1' }, { revision: 2 }], total: 2 });
   assert.deepEqual(r.rows, [{ rev: 2, at: '', digest: '' }, { rev: 1, at: '', digest: '', tag: 'v1' }]);
+});
+
+test('revisions label a branch\'s rows from isMain and keep main\'s as they were', () => {
+  const r = B.buildRevisions({ results: [
+    { revision: 15, isMain: false, branchKey: 'b-1', branchRevision: 2 },
+    { revision: 14, isMain: true },
+    { revision: 13, isMain: false, branchKey: 'b-1' },
+    { revision: 12 },
+  ], total: 15 });
+  assert.equal(r.total, 15);
+  assert.deepEqual(r.rows, [
+    { rev: 15, at: '', digest: '', branch: { rev: 2 } },
+    { rev: 14, at: '', digest: '' },
+    { rev: 13, at: '', digest: '', branch: { rev: null } },
+    { rev: 12, at: '', digest: '' },
+  ]);
+});
+
+test('the recent-revisions table labels a branch\'s rows as not main', () => {
+  // view.js runs inside the saved report with no access to build.js, so the
+  // label is its own function: take its source from view.js and run it.
+  const src = viewerText('view.js');
+  const fn = src.match(/function branchLabel\(r\) \{[\s\S]*?\n    \}\n/);
+  assert.ok(fn, 'view.js defines branchLabel');
+  const branchLabel = new Function(`${fn[0]}; return branchLabel;`)();
+  assert.equal(branchLabel({ rev: 15, branch: { rev: 2 } }), ' · branch revision 2, not main');
+  assert.equal(branchLabel({ rev: 13, branch: { rev: null } }), ' · branch, not main');
+  assert.equal(branchLabel({ rev: 14 }), '');
+  assert.match(src, /r\.tag \? ' · ' \+ r\.tag : ''\}\$\{branchLabel\(r\)\}/, 'the revisions table appends the label');
 });
 
 // ---- harness truncation and bad input -----------------------------------------------

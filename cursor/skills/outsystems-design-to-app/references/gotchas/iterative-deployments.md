@@ -12,6 +12,10 @@
 - ✅ Right: note the `app_key` from the first build in the working folder (`design-to-app/<APP_NAME>/build-notes.md`) and reference that same app for every subsequent build against `APP_NAME`.
 - ❌ Wrong: every run creates a new app with a fresh name (`HomeBanking_v1`, `HomeBanking_v2`, ...). New asset every time.
 
+## Refine on a branch when others use the app
+
+When other developers or agents work on the same web or mobile app, refine it on a branch (main `outsystems` skill, Work on a branch): the same `app_key` with the branch key next to it, each publish landing on the branch and its sandbox, and the sandbox's URL for the demo until the branch is merged into main.
+
 ## Describe only what changes
 
 When the app already has the screens, a follow-up prompt on it describes only what's CHANGING, not what's already in the app: restating the whole app makes Mentor rebuild or duplicate existing screens and elements. Re-send the full spec only to an app whose earlier build didn't land (empty or never published).

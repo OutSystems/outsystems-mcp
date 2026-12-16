@@ -134,7 +134,7 @@ Common scopes: `plugin`, `power`, `kiro`, `skill`, `mentor`, `README`.
 
 ## Testing
 
-Apart from the Beta skills' scripts, the shipped content has no automated test suite: verify changes manually, accounting for every harness in the AGENTS.md table as step 4 above requires. `.github/tests/run.sh` covers seven parts:
+Apart from the Beta skills' scripts, the shipped content has no automated test suite: verify changes manually, accounting for every harness in the AGENTS.md table as step 4 above requires. `.github/tests/run.sh` covers eight parts:
 
 1. `.github/workflows/ai-review.yml`: its shell steps and structural guarantees.
 2. The deployment-impact recipe in all five skill docs. `.github/tests/skill-deploy-impact-recipe.test.sh` pins it word for word and checks that it is byte-identical across them. `.github/tests/spec_deploy_impact_recipe.test.sh` checks it against the recipe's requirements.
@@ -143,6 +143,7 @@ Apart from the Beta skills' scripts, the shipped content has no automated test s
 5. The Caveats bullet that states what a `context_graph` match proves (an import or a reference, not a use) and routes the search for the apps that import or reference an entity to `context_search`. `.github/tests/skill-graph-root-list.test.sh` checks it in all five skill docs and holds it byte-identical across them. It also checks that no skill doc names `graph_root_not_found` or the phrase "apps that use an entity".
 6. The plugin version. `.github/tests/plugin-version-lockstep.test.sh` checks it in every file that carries it.
 7. The Claude plugin folder's size. `.github/tests/claude-plugin-size.test.sh` checks that the files Git tracks under `claude/` hold at most 500 KiB of text other than images, the Claude plugin directory's limit, and tests that count on scratch folders.
+8. Branches in all five skill docs: the `## Branches` section with its capability-to-tool table, the "Work on a branch" workflow, and every line from Tools at a glance to Feedback that mentions a branch. `.github/tests/skill-branch-workflow.test.sh` pins their wording and holds them byte-identical across the five docs, and checks that the bundled Beta skills name no branch tool from the table and that they and the legacy playbooks carry their pointers to the section.
 
 Run `run.sh` when you touch that workflow, a skill doc, the README, or a file that carries the plugin version. No CI runs `run.sh` itself. `.github/workflows/skills-tests.yml` runs `skill-platform-check.test.sh` on its own, on pull requests that touch the skill docs, the README or that suite. The `plugin-version.yml` workflow runs the plugin version check and the size check on every pull request (see "Versioning and Releases").
 

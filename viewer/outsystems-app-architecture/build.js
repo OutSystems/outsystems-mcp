@@ -17,7 +17,8 @@
  *
  *   {
  *     schema: 3,
- *     app: { key, name, type, revision, description, date },
+ *     app: { key, name, type, revision, mainRevision?, description, date },
+ *                     // mainRevision: app_info's, when an integer; revision can be a branch's
  *     uiFlows: [{ key, name }],
  *     screens: [{ k, n, flow, desc, pub, date, title?, inputs: [{ n, t, req? }] }],
  *     actions: [{ k, n, kind: "action"|"client"|"service", desc, pub,
@@ -35,8 +36,9 @@
  *     depsUnavailable: ["libraries"?, "AI model connections"?],
  *     deployments: { fetchedAt, latestRevision,
  *                    envs: [{ k, n, purpose, status: "deployed"|"not-deployed"|"unknown"|"n/a",
- *                             rev?, at?, behind?, reason? }] }|null,
- *     revisions: { rows: [{ rev, at, digest, tag? }], total }|null,   // newest first, at most 10
+ *                             rev?, at?, behind? (a count, true when behind by an unknown count, absent when whether it is behind is unknown), reason? }] }|null,
+ *     revisions: { rows: [{ rev, at, digest, tag?, branch? }], total }|null,   // newest first, at most 10;
+ *                     // branch: { rev|null } on a row app_revisions marks isMain: false
  *     inheritedCount: number,         // every inherited entity row, platform modules included
  *     inheritedBuiltinCount: number   // inherited rows from platform modules: counted, not listed
  *   }
@@ -835,7 +837,8 @@
    * error, and every environment for an asset type env_apps cannot list. A
    * matching row whose revision is null is deployed at an unknown revision.
    */
-  function buildDeployments(envList, envApps, appKey, latest, fetchedAt, appType) {
+  function buildDeployments(envList, envApps, appKey, latest, fetchedAt, appType, revisionsRaw, mainState) {
+    const behindOf = behindCounter(latest, revisionsRaw, mainState);
     if (!(envApps instanceof Map)) envApps = new Map(Object.entries(envApps || {}));
     const byKey = new Map();
     for (const [k, v] of envApps) byKey.set(hk(k), v);
@@ -864,7 +867,8 @@
         item.status = 'deployed';
         item.rev = pyInt(rev) ? rev : null;
         item.at = s(get(row, 'deploymentDateTime'));
-        if (pyInt(rev) && pyInt(latest)) item.behind = Math.max(num(latest) - num(rev), 0);
+        const behind = pyInt(rev) && pyInt(latest) ? behindOf(num(rev)) : null;
+        if (behind !== null) item.behind = behind;
       } else if (envAppsTruncated(raw)) {
         item.status = 'unknown'; item.reason = 'env_apps response truncated before a match';
       } else {
@@ -875,7 +879,13 @@
     return { fetchedAt, latestRevision: latest, envs: out };
   }
 
-  /** Newest-first compact rows from an app_revisions page: {rev, at, digest, tag?}. */
+  /**
+   * Newest-first compact rows from an app_revisions page: {rev, at, digest, tag?, branch?}.
+   * A row the server marks `isMain: false` is a branch's revision, which no
+   * environment runs: it keeps its place and gets `branch: { rev }`, the
+   * branch's own number (`branchRevision`) or null. A row without `isMain`
+   * (an older server, or branch information it could not read) is left as is.
+   */
   function buildRevisions(raw) {
     if (raw === null || raw === undefined) return null;
     const rows = [];
@@ -884,6 +894,10 @@
       const at = get(r, 'revisionDateTime'), digest = get(r, 'modelDigest');
       const item = { rev: r.revision, at: truthy(at) ? at : '', digest: truthy(digest) ? digest : '' };
       if (truthy(get(r, 'tag'))) item.tag = r.tag;
+      if (get(r, 'isMain') === false) {
+        const branchRev = get(r, 'branchRevision');
+        item.branch = { rev: pyInt(branchRev) ? branchRev : null };
+      }
       rows.push(item);
     }
     rows.sort((a, b) => num(b.rev) - num(a.rev));
@@ -938,6 +952,10 @@
       description: truthy(description) ? description : '',
       date: pySlice(truthy(revisionDateTime) ? revisionDateTime : '', 10),
     };
+    // `revision` is the app's latest, which can be a branch's; `mainRevision`
+    // is main's, the one environments can run.
+    const mainRevision = get(appInfo, 'mainRevision');
+    if (pyInt(mainRevision)) app.mainRevision = mainRevision;
 
     // UI flows (derived from the screens) and screens.
     const uiFlows = new Map();
@@ -1052,15 +1070,16 @@
       }
     }
     const envList = readOptional(input.envList || null, 'env-list', log);
+    const revisionsRaw = readOptional(input.revisions || null, 'revisions', log);
     let deployments = null;
     if (envApps.size || envList !== null) {
       // The env_apps files were saved as the calls returned: the oldest one
       // dates the snapshot, shown "as of" because deployments change without
       // the app's revision changing.
-      deployments = buildDeployments(envList, envApps, appKey, app.revision,
-        isoUtc(appsMtimes.length ? Math.min(...appsMtimes) : now), app.type);
+      deployments = buildDeployments(envList, envApps, appKey, mainRevisionOf(app),
+        isoUtc(appsMtimes.length ? Math.min(...appsMtimes) : now), app.type, revisionsRaw, mainRevisionState(appInfo));
     }
-    const revisions = buildRevisions(readOptional(input.revisions || null, 'revisions', log));
+    const revisions = buildRevisions(revisionsRaw);
 
     const depsUnavailable = (depsSource ? [] : ['libraries']).concat(connectionsUnavailable ? ['AI model connections'] : []);
     const bundle = {
@@ -1441,6 +1460,58 @@
     ].join('\n');
   }
 
+  /**
+   * How many of main's revisions are newer than a deployed revision, up to
+   * `latest`. Branch revisions share the asset's numbers, so the count comes
+   * from the app_revisions page, from its rows marked `isMain: true`. The
+   * page counts only when the server marked every row and it holds every
+   * revision after the deployed one, that is when its oldest row is at most
+   * one past it. Otherwise it depends on what app_info said about main
+   * (`mainState`, from mainRevisionState):
+   * - 'unsure' (it couldn't read main's latest, so `latest` may be a
+   *   branch's): whether main moved past the deployed revision is unknown,
+   *   and the result is null;
+   * - nothing (a server with Developer Isolation off, so every revision is
+   *   main's), with no page or a page that marks no row and has no
+   *   `branchNote`: the numbers subtract;
+   * - anything else ('main' with no usable page, a page partly marked, with
+   *   `branchNote`, or too short): `true`, behind with no number.
+   */
+  function behindCounter(latest, revisionsRaw, mainState) {
+    const rows = revisionsRaw === null || revisionsRaw === undefined ? []
+      : results(revisionsRaw).filter(r => isDict(r) && pyInt(get(r, 'revision')));
+    const marked = rows.filter(r => typeof get(r, 'isMain') === 'boolean').length;
+    const pageNote = isDict(revisionsRaw) && truthy(get(revisionsRaw, 'branchNote'));
+    const oldest = rows.length ? Math.min(...rows.map(r => num(r.revision))) : null;
+    return rev => {
+      const top = num(latest);
+      if (top <= rev) return 0;
+      if (rows.length && marked === rows.length && oldest <= rev + 1) {
+        return rows.filter(r => get(r, 'isMain') === true && num(r.revision) > rev).length;
+      }
+      if (mainState === 'unsure') return null;
+      if (!mainState && marked === 0 && !pageNote) return top - rev;
+      return true;
+    };
+  }
+
+  /**
+   * What the app_info response says about main's latest revision: 'main' when
+   * it sent `mainRevision` (Developer Isolation on, so branch revisions share
+   * the numbers), 'unsure' when it says it couldn't read it, so `revision` may
+   * be a branch's, and null when it says neither.
+   */
+  function mainRevisionState(appInfo) {
+    if (!isDict(appInfo)) return null;
+    if (pyInt(appInfo.mainRevision)) return 'main';
+    return truthy(get(appInfo, 'branchNote')) ? 'unsure' : null;
+  }
+
+  /** Main's latest revision: `mainRevision` when the server sent it, else `revision`. */
+  function mainRevisionOf(app) {
+    return app && pyInt(app.mainRevision) ? app.mainRevision : app && app.revision;
+  }
+
   /** A download name for the saved report. */
   function reportFileName(bundle) {
     const name = String((bundle.app && bundle.app.name) || 'app').normalize('NFKD').replace(/[^\w.-]+/g, '-')
@@ -1453,7 +1524,7 @@
     BuildError, BadInput, BadPage, TruncatedSection, MissingFile, KeyErr, ShapeError, ManifestError, StaleBundle,
     unwrapToolResult, readJson, isErrorResult, readOptional, loadSection, isOwned, actionKind, parseTs, isoUtc,
     parseRecords, signature, cleanTitle, screenInputs, refsDeps, refsCoverage, refsCacheVerdict, connectionDeps,
-    mergeDeps, buildDeployments, buildRevisions, buildBundle, bundleSchema, readSavedBundle, summaryLines,
+    mergeDeps, buildDeployments, buildRevisions, mainRevisionOf, mainRevisionState, buildBundle, bundleSchema, readSavedBundle, summaryLines,
     parseManifest, manifestFiles, locateFiles, isAbsolutePath, baseName, buildFromManifest, describeError,
     savedReportScript, savedReportHtml, reportFileName, sha256Base64,
   };
