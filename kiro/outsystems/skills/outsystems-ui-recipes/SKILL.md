@@ -1542,12 +1542,13 @@ commit server actions are screen-triggered writes, so they also refuse a caller 
 sign-in or the role (`outsystems-auth-and-deploy` §4a) — unlike the design-time bootstrap,
 which runs with no user and is never gated.
 
-### Build it open, gate it last
+### Gate it from the first publish
 
-Build and drive the whole screen while it is still **Anonymous** (once gated, nobody —
-including you — can open it); set `AnonymousAccess = False` and add the role as the **last edit
-before publish**, then confirm a signed-out request bounces to Login while other screens still
-load.
+Every publish is live on the tenant, and the export holds every row, so the screen ships with
+`AnonymousAccess = False` and the role **from its first publish**. Confirm a signed-out request
+bounces to Login while other screens still load, then run the functional checks in a signed-in
+session with that role that the user provides or authorizes; without one, report those checks
+unverified.
 
 ### File-level failures are messages, never an error page
 
@@ -1778,7 +1779,9 @@ downloaded template, and leave the output byte-for-byte alone — a hand-assembl
 xlsx can be rejected by the parse and read exactly like a product bug. If a probe file fails,
 re-test it unmodified before concluding anything about the platform.
 
-If your browser tooling can upload files, run the probes yourself instead of handing them off.
-Otherwise the hand-off IS the deliverable.
+Probes that delete or overwrite rows (every Replace case, the direct `"Delete"` call) run only
+on an isolated dataset the user has explicitly agreed may be erased; the app's own confirmation
+dialog is not that agreement. Without it, run only the non-destructive probes (when your browser
+tooling can upload files) and hand the destructive ones off: the hand-off IS the deliverable.
 
 Export has the mirror trap: §15 requires checking the downloaded file off disk.

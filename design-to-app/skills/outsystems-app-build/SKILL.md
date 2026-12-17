@@ -184,16 +184,16 @@ time while the first may exist (main skill).
 **A tool description is not proof its inputs are obtainable.** Check that something in
 the live catalog produces an argument before planning a flow around it.
 
-### Reading a run: outcome first, events only when needed
+### Reading a run: outcome first
 
 - **Status and terminal result cover the whole run**, however few events you read:
   attempted / applied, validation error count with first messages, turn-level error.
   Read those first; skipping events cannot hide a validation error.
 - **A growing event stream is not progress**: rotating "Thinking..." lines stream either
   way. Elapsed time against the budget below is the signal.
-- **Read events only when needed**: a failed run, validation errors, a publish turn (the
-  publication key or the failure), or a run `working` long past budget. Read the page
-  you need, and before releasing the session (releasing drops the events).
+- **How much of the run to read, and when, follows the main skill** (after a status
+  watcher returns, read the run from its first event). Read it before releasing the
+  session: releasing drops the events.
 - **Applied isn't clean**: an applied change can still leave validation errors.
 - **A turn-level error means it did not finish**, even if applied with zero errors: the
   session may hold part of the change. Don't publish it; send a focused turn that
@@ -735,12 +735,13 @@ Propose them when you plan; leave one out only when the user rules it out.
   - **every dropdown, at rest and after a round trip**: none ever shows a literal "0";
     each ships with a labelled placeholder or "All" (**outsystems-ui-recipes** §5).
 - **An `ImportData` screen** is checked by when each check can run
-  (**outsystems-ui-recipes** §18, "build it open, gate it last"). **While Anonymous**:
+  (**outsystems-ui-recipes** §18, "gate it from the first publish"). It is gated from
+  its first publish: **signed out**, it bounces to Login. **Signed in with the role** (a
+  session the user provides or authorizes; without one, report these unverified):
   the menu entry reaches it, the dropdown lists every importable entity, picking one
   shows the downloads, upload and Import button, and **both downloads** are right off
   disk (template headers-only with a blank Id; export with every row, its Id, foreign
-  keys as numbers, same columns and order). **After gating**: signed out bounces to
-  Login. **The upload round trip** needs file upload; if your browser tool can't, say a
+  keys as numbers, same columns and order). **The upload round trip** needs file upload; if your browser tool can't, say a
   person must test it.
 
 ### The spec is the contract: requirements, rules and stories per item
