@@ -85,3 +85,5 @@ Continuous mouse-drag detection (desktop equivalent of `TouchEvents`).
 3. **`Separator` and `InlineSVG` have no placeholders.** They're entirely argument-driven.
 4. **`AlignCenter` is one-axis only.** For both-axis centering, use `CenterContent` (with header/footer empty if not needed).
 5. **`MarginContainer` has a placeholder named `MarginContainer`** — the placeholder name matches the block name. This is unusual; double-check it in the anatomy.
+
+**Accessibility:** gesture blocks (`SwipeEvents`, `TouchEvents`, `MouseEvents`) need a Button or Link that does the same thing, for keyboard and screen-reader users. An `InlineSVG` that carries meaning gets `role="img"` and an `aria-label` inside its `SVGCode`; a decorative one gets `aria-hidden="true"`.

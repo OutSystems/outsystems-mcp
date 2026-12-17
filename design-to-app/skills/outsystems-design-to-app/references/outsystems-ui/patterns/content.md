@@ -122,3 +122,7 @@ User photo with initials fallback. No placeholders — entirely argument-driven.
 3. **Don't put a card inside a card.** Pick one variant.
 4. **Tag and Badge are inline.** Place them inside table cells, list rows, or beside text — not as block-level page sections.
 5. **Tooltip's names are easy to confuse:** `Tooltip.Content` holds the *anchor*, `Tooltip.Tooltip` holds the *popup body*, and `Trigger` is an input (`OnHover` / `OnClick`).
+
+**Card shape:** `border-radius-rounded` and `border-radius-circle` are for chips, pills, round buttons and avatars. On a content `Card` they produce a warped "teardrop" shape; give a card the design's exact radius through a design class.
+
+**Accessibility:** always bind `UserAvatar.Name`, even when an image shows: it is the avatar's text alternative.
