@@ -187,7 +187,7 @@ someone else made. A run with nobody to ask stops at the first creation and says
    `developer` while the pick and the design gate are still open, and have the
    `designer` cover only a **representative set** of screens per option so the pick
    arrives sooner — the rest of the chosen design is drawn while the build runs.
-   Then **first screen first** (Skill `outsystems-app-build`, rule 6): the first
+   Then **first screen first** (Skill `outsystems-app-build`, rule 3): the first
    publish is a screen that opens and navigates, and every chunk after it publishes
    too. **Print the app URL the moment that first screen is live** — not at the end
    of the step — and open it on the host's canvas-equivalent as the substitution
