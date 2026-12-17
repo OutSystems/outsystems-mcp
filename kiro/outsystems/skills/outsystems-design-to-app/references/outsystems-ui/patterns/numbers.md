@@ -78,3 +78,5 @@ Star-based rating display or input.
 2. **`ProgressBar` / `ProgressCircle` `Content` and the `Rating` state placeholders are optional** — the blocks render fully from their arguments.
 3. **Don't bind `Progress` to values outside 0–100.** Clamp upstream if needed.
 4. **`Badge.Number` is a number only (Long Integer).** For non-numeric labels ("Active", "Beta"), use `Tag`. Badges are always the `Badge` / `Tag` / `IconBadge` block — never a styled `Container`.
+
+**Accessibility:** a `Badge` or `IconBadge` is never the only sign of a state: pair it with text or an `aria-label`.

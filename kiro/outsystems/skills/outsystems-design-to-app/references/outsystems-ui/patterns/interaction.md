@@ -47,7 +47,7 @@ For the widget hierarchy and reference entity values, see `../ui-reference.md`. 
 Sidebar / BottomSheet / Notification / Popup share one shape:
 
 1. **Initial state** — `Sidebar.StartsOpen` / `Notification.StartsOpen` set whether the block starts open. `BottomSheet` has no open input. `Popup` (platform widget) is bound to a Boolean local variable through `ShowPopup`.
-2. **Open / close at runtime** — triggers (buttons elsewhere on the screen) call the block's OutSystems UI client action: `SidebarOpen` / `SidebarClose`, `BottomSheetOpen` / `BottomSheetClose`, `NotificationOpen` / `NotificationClose`, each taking the block's widget id as `WidgetId`. For `Popup`, assign the bound variable `True` / `False`. `ActionSheet` is the exception: it has a bound `IsOpen` input (see below).
+2. **Open / close at runtime** — triggers (buttons elsewhere on the screen) call the block's OutSystems UI client action: `SidebarOpen` / `SidebarClose`, `BottomSheetOpen` / `BottomSheetClose`, `NotificationOpen` / `NotificationClose`, each taking the block's widget id as `WidgetId`. For `Popup`, assign the bound variable `True` / `False`. `ActionSheet` is the exception: it opens and closes through its bound `IsOpen` input.
 3. **Keep state in sync** — handle the block's `OnToggle` event when the screen needs to know whether it is open.
 
 This pattern applies to every overlay below unless noted otherwise.
@@ -62,7 +62,7 @@ Slide-up panel from the bottom of the screen. Opened/closed through the OutSyste
 
 ## ActionSheet
 
-Bottom-anchored action menu with up to 5 button slots.
+Bottom-anchored action menu with up to 5 button slots. Open and close it through its `IsOpen` input, bound to a Boolean local variable.
 
 Event `ActionSheet.OnClose` (no payload): set the bound variable back to `False` in it.
 
@@ -194,3 +194,5 @@ HTML5 video player.
 5. **`DropdownSearch.OnChanged` is mandatory.** Without a handler the selection isn't propagated.
 6. **`RangeSlider.OnValueChange` and `RangeSliderInterval.OnValueChange` are mandatory.** Without a handler that assigns the payload (`Value`, or `IntervalStart` / `IntervalEnd`) to your variables, the new value isn't propagated.
 7. **`Carousel.CarouselItems` accepts a flat list or a `List`.** For dynamic data, use a `List`.
+
+**Accessibility:** give each `Carousel` slide an `aria-label` (for example "Slide 2 of 5: <title>").

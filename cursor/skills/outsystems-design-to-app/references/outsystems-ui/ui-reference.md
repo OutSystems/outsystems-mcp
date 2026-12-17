@@ -5,11 +5,11 @@ description: Cross-cutting reference for OutSystems UI widgets and blocks — th
 
 # OutSystems UI — Widgets & Blocks Reference
 
-The single cross-cutting reference for OS UI domain knowledge. Use this to pick the right widget / block / pattern and to validate spec composition. For deep block-by-block detail (args + placeholders + events), drop into the matching `patterns/<category>.md`.
+The single cross-cutting reference for OS UI domain knowledge. Use this to pick the right widget / block / pattern and to validate spec composition. For which block fits a requirement and how to compose it, drop into the matching `patterns/<category>.md`; a block's inputs, placeholders and events are on its official card (below).
 
 > Stack note: OutSystems UI ships more than one theme, and they read different CSS variables. The spec brands the app through `--color-primary` and styles the rest with utility and design classes — see [`styles-and-utilities.md`](styles-and-utilities.md).
 
-> Official block reference: for a block, input or placeholder these references don't cover, read https://outsystems-ui.outsystems.com/llms-blocks.txt (one card per OutSystems UI block: inputs with their defaults and allowed values, placeholders, events). It is published with OutSystems UI 3, and the block names and inputs are the same in the classic theme. The pattern pages for people: https://success.outsystems.com/documentation/outsystems_developer_cloud/building_apps/user_interface/patterns/
+> Official block reference: for a block, input or placeholder these references don't cover, read https://outsystems-ui.outsystems.com/llms-blocks.txt (one card per OutSystems UI block: inputs with their defaults and allowed values, placeholders, events). The cards describe OutSystems UI 3; on a classic-theme app, treat a card that doesn't match the app like a card you can't read (state what the block must show and do, and leave the input names to Mentor). Read it as SKILL.md Step 3.0 says. Plain-text overview with the pattern catalogue: https://outsystems-ui.outsystems.com/llms-platform.txt.
 
 ## Semantic widget hierarchy (non-negotiable)
 
@@ -81,7 +81,7 @@ When you have precise pixel values (widths, hex codes, radii, shadows, gradients
 
 - Hex color → the brand colour (`--color-primary`) or a design class in `theme_extensions`, applied via the block's `ExtendedClass`
 - Gradient → a single CSS class defined once on the theme StyleSheet, applied via `ExtendedClass="card-coral"` on the matching `Card` block — never inlined per element via `CustomStyle`
-- Radius / shadow / padding → block default args (`Card.UsePadding`) + utility classes (`border-radius-soft`, `padding-l`) + theme variable; only fall back to `CustomStyle` for the genuinely-bespoke flourish that no block expresses
+- Radius / shadow / padding → block default args (`Card.UsePadding`) + utility classes (`border-radius-soft`, `padding-l`) + a design class; only fall back to `CustomStyle` for the genuinely-bespoke flourish that no block expresses
 - Width / height → block sizing args + responsive utility classes; literal `width: 298px` is rarely justified
 
 Specifically: precise Figma values for a card-shaped, button-shaped, chart-shaped, carousel-shaped, or progress-bar-shaped region map to the corresponding block from the table above — even when the spec is exact down to the pixel.
@@ -163,7 +163,8 @@ A "valid" screen with no polish reads as a wireframe. Bake these gates into the 
 | Task | Load |
 |---|---|
 | Pick the right Layout block + understand its placeholders | [`layouts.md`](layouts.md) |
-| Pick a block by requirement / look up its arguments / placeholders / events | This file's "Need a specific pattern" + matching `patterns/<category>.md` |
+| Pick a block by requirement / how to compose it | This file's "Need a specific pattern" + matching `patterns/<category>.md` |
+| Look up a block's inputs / placeholders / events | Its official card in https://outsystems-ui.outsystems.com/llms-blocks.txt (SKILL.md Step 3.0) |
 | Pick a utility class (spacing / alignment / typography) / brand the app / restyle a block's own parts | [`styles-and-utilities.md`](styles-and-utilities.md) |
 | **Theme the app — brand recolor, dark or custom look** (the brand colours plus design classes on the THEME's StyleSheet, never on a screen's, never with invented variable names) | [`styles-and-utilities.md#the-brand-colours`](styles-and-utilities.md#the-brand-colours) |
 
