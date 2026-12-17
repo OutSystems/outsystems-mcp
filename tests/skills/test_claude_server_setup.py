@@ -338,6 +338,16 @@ def paragraph(text, opening):
     return text[starts[0] : end if end != -1 else len(text)]
 
 
+def bullet(text, opening):
+    """The one top-level list item of the text that starts with the opening, up to the next item or blank line."""
+    item = paragraph(text, opening)
+    following = re.search(r"^- ", item[len(opening) :], re.MULTILINE)
+    return item[: len(opening) + following.start()] if following else item
+
+
+SIGN_IN_CALL = re.compile(r"\bcall(?:s|ing)?\s+`(?:mcp__(?:plugin_outsystems_)?outsystems__)?authenticate`")
+
+
 def test_setup_step_4_sends_the_code_tab_to_mcp_for_sign_in():
     # Arrange
     recipe = section(SKILL.read_text(encoding="utf-8"), "### For Claude Code Users (CLI)")
@@ -358,16 +368,21 @@ def test_code_tab_signs_in_from_mcp_in_the_same_session():
     auth = section(SKILL.read_text(encoding="utf-8"), "## Authenticating")
 
     # Act
-    bullet = paragraph(auth, "- **Claude Desktop's Code tab**")
+    code_tab_bullet = bullet(auth, "- **Claude Desktop's Code tab**")
     code_tab = paragraph(auth, "**Claude Desktop's Code tab.**")
 
     # Assert
-    assert "your own instructions say you run in the Claude Desktop app" in bullet, (
+    assert "your own instructions say you run in the Claude Desktop app" in code_tab_bullet, (
         "the Code tab bullet no longer says how the agent knows it is in the Code tab"
     )
-    assert "the user signs in from `/mcp` in the session" in bullet, "the Code tab bullet no longer names /mcp"
-    assert "ask the user to type `/mcp` in this session, select `outsystems`, sign in" in code_tab, (
+    assert "the user signs in from `/mcp` in the session" in code_tab_bullet, (
+        "the Code tab bullet no longer names /mcp"
+    )
+    assert "ask the user to type `/mcp` in this session, select the OutSystems server" in code_tab, (
         "the Code tab paragraph no longer asks the user to sign in from /mcp"
+    )
+    assert "or the name it was registered under" in code_tab, (
+        "the Code tab paragraph no longer covers a server registered under another name than `outsystems`"
     )
     assert "the server's tools connect in the same session, with no restart" in code_tab, (
         "the Code tab paragraph no longer says the tools connect without a restart"
@@ -376,6 +391,26 @@ def test_code_tab_signs_in_from_mcp_in_the_same_session():
         "the Code tab paragraph no longer rules out a restart for the missing authenticate tool"
     )
     assert NAMED_TOOL.search(code_tab) is None, "the Code tab paragraph calls a sign-in tool the tab does not have"
+    assert SIGN_IN_CALL.search(code_tab) is None, "the Code tab paragraph calls a sign-in tool the tab does not have"
+
+
+@pytest.mark.parametrize(
+    "opening, label",
+    [
+        ("- **Claude Code in a terminal or an IDE**", "exposes two deferred tools for sign-in"),
+        ("- **Claude Desktop's Code tab**", "runs Claude Code inside the Claude Desktop app"),
+        ("- **Claude Desktop's Chat tab**", "exposes no agent-callable auth tool"),
+    ],
+)
+def test_each_host_bullet_keeps_its_label(opening, label):
+    # Arrange
+    auth = section(SKILL.read_text(encoding="utf-8"), "## Authenticating")
+
+    # Act
+    found = bullet(auth, opening)
+
+    # Assert
+    assert label in found, f"the {opening!r} bullet no longer says {label!r}"
 
 
 @pytest.mark.parametrize(
