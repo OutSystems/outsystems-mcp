@@ -73,6 +73,8 @@ Page-through controls for a paginated screen aggregate.
 
 - The aggregate MUST have `MaxRecords` and `StartIndex` set to local variables (not literals) so refresh repaginates correctly.
 - Place `Pagination` immediately below the data widget (`TableRecords`, `List`, `Gallery`).
+- Bind `TotalCount` to the aggregate's `Count` (the total rows, not the page), or the page count is wrong.
+- `Previous` / `Next` ship a default chevron: delete it before adding a custom glyph (see "Default children to strip" in `../ui-reference.md`).
 
 ### Styling the buttons (icon-only prev/next, custom colors)
 

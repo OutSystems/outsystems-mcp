@@ -21,7 +21,7 @@ For the widget hierarchy and reference entity values, see `../ui-reference.md`. 
 | Bottom panel that slides up | `BottomSheet` |
 | Bottom-anchored action menu (≤5 buttons) | `ActionSheet` |
 | Floating action button (FAB) with sub-actions | `FloatingActions` |
-| Toast notification (auto-dismiss) | `Notification` |
+| Pop-up notification at a screen position (Top by default; auto-close through its `OptionalConfigs`) | `Notification` |
 | Single-date picker | `DatePicker` |
 | Date-range picker | `DatePickerRange` |
 | Month/year picker | `MonthPicker` |
@@ -74,7 +74,7 @@ Speed-dial floating action button group. Shows/hides sub-actions on hover/click 
 
 Toast-style notification.
 
-Compare: **`Alert`** is inline; **`Notification`** is a corner toast; **`Popup`** is a modal.
+Compare: **`Alert`** is inline; **`Notification`** pops up at a screen position (`Position`, Top by default); **`Popup`** is a modal.
 
 ## Carousel
 
@@ -108,7 +108,7 @@ Searchable single-select dropdown bound to an aggregate. No placeholders.
 
 **Composition**
 
-- Define a Structure with `Value` and `Label` attributes (or use `ConvertList` to map an aggregate into that shape).
+- `OptionsList` is a `DropdownOption List` (OutSystems UI's own structure, with `Value` and `Label`): map the aggregate's records into it; a Structure of your own is refused (see the error below).
 - Maintain selection in a LocalVariable matching the `Value` type.
 
 ### Dropdown widget vs DropdownSearch block
@@ -143,7 +143,7 @@ Single-value slider. No placeholders.
 
 Two-handle interval slider — pick a range with `From` and `To` handles.
 
-Use `RangeSlider` for a single value; `RangeSliderInterval` for a range.
+Use `RangeSlider` for a single value; `RangeSliderInterval` for a range. Its `OnValueChange` is mandatory: assign `IntervalStart` and `IntervalEnd` to the bound variables.
 
 ## ScrollableArea
 
@@ -188,9 +188,9 @@ HTML5 video player.
 ## Cross-cutting rules
 
 1. **Overlays follow one open/close pattern** — see [Opening and closing overlays](#opening-and-closing-overlays). Don't reach into the block's internal DOM.
-2. **Pickers wrap a bound `Input`.** `DatePicker` / `DatePickerRange` (`Datepicker` placeholder), `MonthPicker` (`MonthPicker`), `TimePicker` (`Timepicker`) hold the `Input` bound to your variable; read the chosen value in `OnSelected`. `RangeSlider` and `DropdownSearch` are argument-only (`OnValueChange` / `OnChanged`).
+2. **Pickers wrap a bound `Input`.** `DatePicker` / `DatePickerRange` (`Datepicker` placeholder), `MonthPicker` (`MonthPicker`), `TimePicker` (`Timepicker`) hold the `Input` bound to your variable; read the chosen value in `OnSelected`. `RangeSlider`, `RangeSliderInterval` and `DropdownSearch` are argument-only (`OnValueChange` / `OnChanged`).
 3. **`Tooltip.Content` is the anchor, `Tooltip.Tooltip` is the popup body** — see [`content.md#tooltip`](./content.md#tooltip).
-4. **`DropdownSearch` / `DropdownTags` need an `OptionsList` shaped as a `<Structure> List`** with `Value`/`Label` attributes. Use a Structure or `ConvertList(...)` to transform entity records. `DropdownServerSide` has no `OptionsList` — its options are `DropdownServerSideItem` blocks.
+4. **`DropdownSearch` / `DropdownTags` need an `OptionsList` of type `DropdownOption List`** (OutSystems UI's structure, with `Value`/`Label`); map entity records into it. `DropdownServerSide` has no `OptionsList` — its options are `DropdownServerSideItem` blocks.
 5. **`DropdownSearch.OnChanged` is mandatory.** Without a handler the selection isn't propagated.
-6. **`RangeSlider.OnValueChange` is mandatory.** Without a handler the new value isn't propagated.
+6. **`RangeSlider.OnValueChange` and `RangeSliderInterval.OnValueChange` are mandatory.** Without a handler that assigns the payload (`Value`, or `IntervalStart` / `IntervalEnd`) to your variables, the new value isn't propagated.
 7. **`Carousel.CarouselItems` accepts a flat list or a `List`.** For dynamic data, use a `List`.

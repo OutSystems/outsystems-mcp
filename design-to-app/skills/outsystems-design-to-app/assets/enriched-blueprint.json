@@ -171,7 +171,7 @@
       "attributes": [
         { "name": "Id", "data_type": "integer", "is_primary_key": true, "is_foreign_key": false, "enum_values": null },
         { "name": "Label", "data_type": "text", "is_primary_key": false, "is_foreign_key": false, "enum_values": ["On track", "In review", "Closed"] },
-        { "name": "ColorHex", "data_type": "text", "is_primary_key": false, "is_foreign_key": false, "enum_values": null }
+        { "name": "Color", "data_type": "Color Identifier (OutSystemsUI)", "is_primary_key": false, "is_foreign_key": false, "enum_values": null }
       ]
     },
     {
@@ -210,7 +210,7 @@
 
   "sample_data": {
     "_comment": "The seed set: the design's REAL visible values, transcribed verbatim (never 'User 1'/'TBD'), one array of rows per entity, literal values only (dates included). How it is seeded is SKILL.md Step 5 / rule R3. Seed only non-static entities: a static entity (Status here) carries its records in the entity itself and has no Create action. Each seed action is named Bootstrap<Entity>, all called by one server action BootstrapData, which a Timer named BootstrapTimer runs when the app is published. FOREIGN KEYS: a FK value is the parent row's label, its first Text attribute (\"StatusId\": \"Closed\" is the Status row whose Label is \"Closed\"); every referenced label exists in the parent's rows. Seed parents before children and resolve the Id from the label. Headline KPIs that are not a count over these rows go in a single-row metric entity with ONE ATTRIBUTE PER METRIC (DashboardMetric { RecordsProcessed, ActiveCount }), never key/value rows.",
-    "Status": [ { "Label": "On track", "ColorHex": "#0F9D63" }, { "Label": "In review", "ColorHex": "#6D3BEB" }, { "Label": "Closed", "ColorHex": "#8B95A4" } ],
+    "Status": [ { "Label": "On track", "Color": "Green" }, { "Label": "In review", "Color": "Violet" }, { "Label": "Closed", "Color": "Neutral7" } ],
     "Category": [ { "Name": "Onboarding", "SharePct": 41 }, { "Name": "Renewals", "SharePct": 29 } ],
     "Record": [ { "Code": "R-111", "Title": "Renew Acme support contract", "CategoryId": "Renewals", "OwnerName": "Maria Silva", "StatusId": "Closed", "Amount": 550, "CreatedOn": "2026-08-17" } ],
     "DashboardMetric": [ { "RecordsProcessed": 135, "ActiveCount": 92 } ]
@@ -248,7 +248,7 @@
         "      <AdvancedHtml Tag=\"h3\" class=\"margin-bottom-s\">Recent records</AdvancedHtml>",
         "      <Table source=\"Record⋈Status sort=CreatedOn desc\">",
         "        <Column head=\"CODE\"><Expression class=\"console-num\" bind=\"Record.Code\"/></Column>",
-        "        <Column head=\"STATUS\"><Tag IsLight Shape=Rounded color=\"Status.ColorHex\" bind=\"Status.Label\"/></Column>",
+        "        <Column head=\"STATUS\"><Tag IsLight Shape=Rounded Color=\"Status.Color\" bind=\"Status.Label\"/></Column>",
         "        <Column head=\"AMOUNT\" class=\"text-align-right\"><Expression class=\"console-num font-bold\" bind=\"FormatCurrency(Record.Amount, '$', 2, '.', ',')\"/></Column>",
         "      </Table>",
         "    </Card>",

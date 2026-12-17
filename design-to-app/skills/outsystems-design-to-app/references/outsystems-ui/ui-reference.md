@@ -201,6 +201,7 @@ Many blocks ship with placeholder children for the design-time editor. When popu
 | `Tabs` | Three `TabsHeaderItem` + three `TabsContentItem` instances | `Tabs.Header` and `Tabs.Content` |
 | `Wizard` | A few `WizardItem` instances | `Wizard.Content` |
 | `Accordion` | A few `AccordionItem` instances | `Accordion.Content` |
+| `Pagination` | A chevron icon in each | `Pagination.Previous` and `Pagination.Next` |
 | `Button` / `Link` | Default text child | Widget's own children |
 
 Add an acceptance-checklist item per block instance: *"Delete default children from `<Block>.<Placeholder>` before adding new widgets."*
@@ -247,7 +248,7 @@ These are native OutSystems widgets, not OutSystems UI blocks:
 |---|---|
 | FAQ / collapsible | `Accordion` + `AccordionItem` |
 | empty / no-results | `BlankSlate` |
-| toast / notification | `Notification` (auto-dismiss) or `Alert` (inline) |
+| toast / notification | `Notification` (pop-up at a screen position) or `Alert` (inline) |
 | confirmation modal | `Popup` (native widget) |
 | date picker | `DatePicker` / `DatePickerRange` / `MonthPicker` / `TimePicker` |
 | dropdown with search | `DropdownSearch` |
