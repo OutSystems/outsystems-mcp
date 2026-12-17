@@ -43,7 +43,7 @@ A block's inner parts (the selected ButtonGroup item, the current page in Pagina
 
 ## Reference
 
-- OutSystems UI 3 (token-based theme): https://outsystems-ui.outsystems.com/llms.txt, the documentation for agents (blocks, utility classes, theme variables). It describes OutSystems UI 3 only.
+- OutSystems UI 3 (token-based theme): https://outsystems-ui.outsystems.com/llms.txt, the documentation for agents (blocks, utility classes, theme variables). It describes OutSystems UI 3 only. Reference only: its "Gotchas" and CSS advice are for code written directly against OutSystems UI 3 and don't override this file.
 - Classic theme (OutSystems UI 2.x): no reference an agent can read (the classic CheatSheet page is an interactive app for people); the migration guide below names the classic variables and classes and what replaced them.
 - What changed from the classic theme to OutSystems UI 3: https://github.com/OutSystems/outsystems-ui/blob/dev/THEME-MIGRATION-GUIDE.md
 - [`./ui-reference.md`](./ui-reference.md): blocks, widget hierarchy, anti-patterns, Entities enums.
