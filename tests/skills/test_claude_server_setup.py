@@ -345,9 +345,6 @@ def bullet(text, opening):
     return item[: len(opening) + following.start()] if following else item
 
 
-SIGN_IN_CALL = re.compile(r"\bcall(?:s|ing)?\s+`(?:mcp__(?:plugin_outsystems_)?outsystems__)?authenticate`")
-
-
 def test_setup_step_4_sends_the_code_tab_to_mcp_for_sign_in():
     # Arrange
     recipe = section(SKILL.read_text(encoding="utf-8"), "### For Claude Code Users (CLI)")
@@ -391,7 +388,10 @@ def test_code_tab_signs_in_from_mcp_in_the_same_session():
         "the Code tab paragraph no longer rules out a restart for the missing authenticate tool"
     )
     assert NAMED_TOOL.search(code_tab) is None, "the Code tab paragraph calls a sign-in tool the tab does not have"
-    assert SIGN_IN_CALL.search(code_tab) is None, "the Code tab paragraph calls a sign-in tool the tab does not have"
+    assert re.search(
+        r"\bcall(?:s|ing)?\s+(?:the\s+)?(?:`(?:mcp__(?:plugin_outsystems_)?outsystems__)?authenticate`|authenticate\b)",
+        code_tab,
+    ) is None, "the Code tab paragraph calls a sign-in tool the tab does not have"
 
 
 @pytest.mark.parametrize(
