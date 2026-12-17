@@ -405,6 +405,7 @@ Mentor's self-check has repeatedly reported "all items pass" on screens with vis
 - Runtime URL (markdown link)
 - The Step 6b result: screenshot path(s), defects fixed, defects left
 - The files attached to Mentor, and any that couldn't be attached and why
+- Any block whose official card you couldn't read (Step 3.0): the spec gave its intent only, so Mentor chose its inputs
 - **Sample data:** the bootstrap check's result, and that the app now contains `BootstrapData` and `BootstrapTimer`, which runs on every publish, deployment and automatic patch in whichever stage the app is in and refills any empty sample-data table. To keep those tables empty, the timer has to be removed first: offer to do it in one Mentor turn on this app, confirmed and published like any other change.
 - Working folder path, and: *"Send another prompt on the same Mentor session for refinements if it's still open, or open a new session on this app later."*
 
