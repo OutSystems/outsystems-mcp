@@ -38,8 +38,8 @@ def skill_doc(name):
     return (folder("claude", name) / "SKILL.md").read_text(encoding="utf-8")
 
 
-def test_the_six_beta_skills_are_found():
-    assert len(BETA) == 6, BETA
+def test_the_fourteen_beta_skills_are_found():
+    assert len(BETA) == 14, BETA
 
 
 @pytest.mark.parametrize("copy", sorted(COPIES))

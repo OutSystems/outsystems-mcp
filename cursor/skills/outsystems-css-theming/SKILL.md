@@ -1,16 +1,42 @@
-# OutSystems CSS & Theming — where a rule actually applies, and why it "did nothing"
-
-> Most "my CSS did nothing" / "my fix won't take" / "there are two arrows now"
-> bugs in ODC are **not on the widget you're editing** — they're a wrong style
-> input (`Style` vs `CustomStyle`), or a rule loaded from a *different* stylesheet
-> than you think (block-stylesheet spillover). This guide is the load model + the
-> consolidation fix + the corrected single-arrow recipe.
->
-> For feature wiring see **outsystems-ui-recipes**; for the general build/mentor
-> mechanics see **outsystems-app-build**; for editing a shared block's structure
-> see **outsystems-block-editing**.
-
 ---
+name: outsystems-css-theming
+description: >-
+  [Beta] Reference for diagnosing and fixing CSS and theming problems in an ODC app while you build or edit it with Mentor: 'my CSS did nothing', 'my fix will not take', the double-arrow dropdown, the ghost double card behind a popup, misaligned toolbars, fixed-width layouts that clip, and inherited shared-theme collisions. Almost every one is the wrong style input (Style = class name vs CustomStyle = inline CSS) or a shared block stylesheet spilling app-wide. Use when a style change renders with no error, a scoped fix keeps losing, the same visual bug shows on unrelated screens, or the app's CSS needs consolidating into one Theme. Not for: starting a new app from a written spec -> outsystems-spec-driven-build; starting a new app from a design -> outsystems-design-to-app; restructuring a block's widgets -> outsystems-block-editing; wiring a UI feature -> outsystems-ui-recipes; matching a design pixel for pixel -> outsystems-ui-exactness.
+license: MIT
+compatibility: Ships for Claude Code, Cursor and Kiro. Requires the `outsystems` MCP server connected and authenticated, with the session-based Mentor tools available, and builds on the main `outsystems` skill for session, polling and publish rules. Mentor must be enabled on the tenant. A browser tool helps verify the rendered result. No scripts; pure guidance.
+metadata:
+  version: "1.0.0"
+  author: outsystems-r-and-d
+  maturity: beta
+---
+
+**Beta Feature.** This skill is a Beta Feature: a non-final OutSystems capability provided to collect customer feedback. It can change significantly, including through breaking changes, or be discontinued. The first time you use this skill in a conversation, tell the user it's a Beta Feature and share <https://www.outsystems.com/legal/beta-features-agreement>.
+
+# OutSystems CSS & Theming
+
+Almost every "my CSS did nothing", "my fix won't take", or "there are two arrows
+now" bug in ODC is **not on the widget you're editing.** It's a wrong style input
+(`Style` vs `CustomStyle`, §1), or a rule loaded from a *different* stylesheet than
+you think, classically a **shared block stylesheet that renders on every screen**
+(§2–§3). This skill is the load model, the debugging move and the consolidation fix.
+
+**Session, polling, publish, confirmation and feedback rules come from the main
+`outsystems` skill**; load it first. This skill only adds what to ask Mentor for
+and how to check the result. Where the two seem to differ, the main skill wins.
+For feature wiring see **outsystems-ui-recipes**; for a shared block's structure
+see **outsystems-block-editing**.
+
+## Core rules (state both in every Mentor prompt)
+
+- **OutSystems UI first.** Use OutSystems UI widgets and patterns (native widgets,
+  OutSystems UI blocks, documented utility classes) whenever one fits. Write custom
+  markup or CSS only where none does, and then only to style an OutSystems UI
+  element. **outsystems-osui-idioms** owns the block-mapping detail.
+- **Reuse before adding.** Change what already exists before creating anything:
+  the app's existing Theme and stylesheet, blocks, screens, actions, entities,
+  structures and client variables. No new Theme, stylesheet, block or screen unless
+  the request needs it. For you: create no working files, notes or scratch copies
+  unless the task needs them; prefer editing one existing file over adding another.
 
 ## 1. `Style` vs `CustomStyle` — the #1 "my CSS did nothing" bug
 
@@ -21,7 +47,7 @@ OutSystems widgets have TWO style inputs:
 
 Put inline CSS into **`Style`** and the browser treats the whole string as a bogus
 **class name** → **silently ignored, no validation error.** This is a repeat
-cause of wasted publish/retry cycles (an active-tab pill that never highlighted;
+cause of wasted Mentor turns and publishes (an active-tab pill that never highlighted;
 header link colours that wouldn't override — both because the rule sat on `Style`).
 
 - **Rule:** inline CSS → **`CustomStyle`**; a class name (from the theme/screen
@@ -60,11 +86,15 @@ rule isn't on the screen at all.
   stylesheet** (especially a NavHeader/menu/footer that renders everywhere) with
   an **unscoped element selector**, or a rule already in the Theme.
 - **Move:** inventory ALL four locations *before* patching — the Theme + every
-  screen stylesheet + every block stylesheet + widget inline. Have Mentor dump
-  each stylesheet's char-length and grep the offending selector across all of them.
+  screen stylesheet + every block stylesheet + widget inline. Ask Mentor, in a
+  read-only turn, to list each stylesheet with its length and every place the
+  offending selector appears across all of them.
   Do **not** keep patching the screen the symptom shows on.
-- **Probe the live DOM with visibility checks on CSS selectors** (agent-browser `is visible <css-selector>`, which takes a CSS selector as well as a snapshot ref; on a Playwright MCP host, `browser_evaluate` with `document.querySelectorAll('<selector>').length` and a visibility check, since a snapshot shows roles and names, not classes) when a style fix
-  "doesn't take." You can't read computed styles, but visibility asserts on
+- **Probe the live DOM with visibility checks on CSS selectors** when a style fix
+  "doesn't take": use whatever your browser tool offers, such as a visibility
+  check that accepts a CSS selector, or evaluating
+  `document.querySelectorAll('<selector>').length` in the page (an accessibility
+  snapshot shows roles and names, not classes). Even where you can't read computed styles, visibility asserts on
   selectors (`.popup-dialog`, `.popup-content`, `.<yourclass> .popup-dialog`) tell
   you which classes EXIST and whether a scoped selector actually MATCHES — that's
   how you nail facts instead of guessing. Note: a heavy `box-shadow` can read as a
@@ -78,8 +108,8 @@ rule isn't on the screen at all.
 When styling has sprawled across screens/blocks/widgets (and especially once
 spillover has bitten):
 
-1. Create/keep a **single local Theme** (e.g. `<App>Theme`) extending
-   `OutSystemsUI`; move ALL custom CSS there, in clearly **labelled sections**
+1. Keep the app's **existing local Theme** (extending `OutSystemsUI`); create one
+   (e.g. `<App>Theme`) only if none exists. Move ALL custom CSS there, in clearly **labelled sections**
    (one per screen/block) with **class names preserved**, merging duplicate
    selectors.
 2. **Empty** every per-screen stylesheet, every block stylesheet, and clear widget
@@ -142,8 +172,8 @@ common wrong fix (`appearance: auto`) is itself the spillover culprit:
   Don't keep a redundant transparent wrapper "just for layout" either — the popup
   IS the container.
 - **Fix:** pick ONE element to be the card and strip chrome off the other(s). If
-  you make `.popup-content` the card (delete any inner card widget via
-  `Delete(preserveChildren:true)`; put layout `display:flex;flex-direction:column;
+  you make `.popup-content` the card (ask Mentor to delete any inner card widget
+  while keeping its children; put layout `display:flex;flex-direction:column;
   gap:…` + chrome + `overflow:visible !important` on `.popup-content`), you MUST
   also strip `.popup-dialog`:
   `.popup-dialog { background:transparent!important; box-shadow:none!important; border:0!important; border-radius:0!important; padding:0!important; }`.
@@ -157,14 +187,17 @@ common wrong fix (`appearance: auto`) is itself the spillover culprit:
 
 ---
 
-## 7. Model API note — reaching the Theme (hand Mentor the names)
+## 7. Reaching the Theme — hand Mentor the names
 
-To edit the local theme via the Model API, the eSpace exposes **`MobileThemes`**
-(there is **no** `IESpace.Themes` member — Mentor otherwise burns a run failing
-`CS1061: 'IESpace' does not contain a definition for 'Themes'`). A flow's theme is
-**`flow.Theme`** on `eSpaceObj.MobileFlows.Named("MainFlow")`. Put these names in
-the `mentor_start` prompt so Mentor edits the theme stylesheet directly instead of
-exploring.
+Mentor writes the Model API code itself, and it sometimes looks for the theme in
+the wrong place. In the Model API the app's themes are under **`MobileThemes`**
+(there is **no** `Themes` member on the app), and a flow's theme is
+**`flow.Theme`** on the `MainFlow` mobile flow. Put these names in the
+`mentor_prompt` message ("edit the stylesheet of the local theme, reached through
+`MobileThemes` / `flow.Theme` on MainFlow") so Mentor edits the theme stylesheet
+directly instead of exploring. If a run reports an error like
+`'IESpace' does not contain a definition for 'Themes'`, quote these names back to
+it in the next turn.
 
 ---
 
@@ -216,7 +249,11 @@ the Theme, not on the screen the symptom shows on.
 
 ---
 
-## 9. Reusable `mentor_start` skeleton — consolidate CSS into the Theme
+## 9. Reusable `mentor_prompt` message skeleton — consolidate CSS into the Theme
+
+Send this as the `message` of one `mentor_prompt` turn in the app's session (an
+editing turn; publish afterwards in a turn of its own, as the main `outsystems`
+skill describes).
 
 > Inventory ALL custom CSS across the app Theme, every screen stylesheet, the
 > `<SharedBlock>` (e.g. NavHeader) block stylesheet, and widget inline `Style`.
@@ -227,7 +264,10 @@ the Theme, not on the screen the symptom shows on.
 > `select` (it spills app-wide from the block). Achieve exactly ONE arrow on
 > dropdowns: `.dropdown::after {display:none!important;content:none!important}` in
 > the Theme and NO `appearance` anywhere. Keep the app visually identical
-> otherwise. 0 validation errors; screens stay Anonymous.
+> otherwise, and leave every screen's access settings as they are. Use OutSystems UI
+> widgets, blocks and utility classes wherever one fits; custom CSS only styles an
+> OutSystems UI element. Reuse the existing Theme, blocks and screens; create no new
+> Theme, stylesheet, block or screen. Finish with 0 validation errors.
 
 ---
 
@@ -310,8 +350,9 @@ others don't will look misaligned. Fix it in this order:
    `min-height:40px !important; max-height:40px !important; overflow:hidden !important`
    (plus `::-webkit-datetime-edit { padding:0 }` if it still sits proud).
 4. **Measure, don't eyeball.** A 2px top offset is visible to a detail-oriented
-   client and invisible in a screenshot glance — verify with the pixel-column scan
-   in **ui-exactness** (§ Agent enforcement) and require equal tops AND bottoms.
+   user and invisible in a screenshot glance — verify with the pixel-column scan
+   in **outsystems-ui-exactness** (§ Agent enforcement) and require equal tops AND
+   bottoms.
 
 ## 12. Fixed-width layout clips on narrow screens — make it fluid
 
@@ -326,7 +367,7 @@ the title block so it won't yield space; a header/toolbar flex container with **
 `flex-wrap`**, keeping everything on one line; a fixed-px content wrapper; and no
 `overflow-x` guard.
 
-**Fix at the shared Theme level** (rule 4 — one Theme, not per-screen patches):
+**Fix at the shared Theme level** (§4: one Theme, not per-screen patches):
 
 - content container fluid — `width:100%` + padding, never a fixed px;
 - `flex-wrap: wrap` on the header row **and** the toolbar, so controls flow onto a
@@ -337,12 +378,12 @@ the title block so it won't yield space; a header/toolbar flex container with **
 - `overflow-x: hidden` on `body` / main / page wrappers so nothing forces a
   horizontal scroll.
 
-**Verification is the honest part.** The preview MCP is floored at 1920px, so it
-cannot show the narrow case at all (see **outsystems-app-build**). Confirm the CSS
-landed, confirm no regression at 1920, then hand the narrow-width confirmation to
-the user — ask their approximate width and tune the breakpoint. Never call a
-responsive fix "verified" off a 1920-only check; say what you could and could not
-test.
+**Verification is the honest part.** Check the narrow case at a narrow viewport
+if your browser tool can set one. If it can't (some render only at a fixed
+desktop width), confirm the CSS landed, confirm no regression at the width you
+can render, then hand the narrow-width confirmation to the user — ask their
+approximate width and tune the breakpoint. Never call a responsive fix "verified"
+off a desktop-only check; say what you could and could not test.
 
 
 ## 13. Disabled button keeps its enabled styling — add an explicit `:disabled` rule
@@ -356,7 +397,7 @@ solid gold on a Denied order (correctly disabled in the DOM — `<button disable
 work?".
 
 **Fix — style the disabled STATE via `:disabled` / `[disabled]` on the button's
-class** (in the ONE app Theme, or the screen stylesheet), muting it and blocking
+class** (in the existing app Theme), muting it and blocking
 the pointer:
 
 ```css
@@ -374,7 +415,7 @@ rule covers every occurrence (e.g. "Place order" **and** "Deny" disabled on
 non-Queue orders) and every gold button that shares the class. Do NOT gate it
 behind an `If` in the widget — style the STATE. The a11y tree already reports
 `[disabled]`; only a **screenshot** proves the button now *looks* disabled, so
-verify in the preview.
+verify in a browser.
 
 ---
 
@@ -407,7 +448,7 @@ Field-proven on a bilingual (EN/AR) portal:
    OnClick or a block's OnRender is undone on the next screen. Run it in the shared header
    block's **OnReady** too, and re-apply with `setTimeout(apply, 0)` + `setTimeout(apply, 300)`.
 3. **Prove the JS ran.** Mentor-added JavaScript nodes were twice left **unconnected** in
-   the flow. Tell: the client variable changes (localStorage shows `…ClientVars$Lang=ar`)
+   the flow; ask Mentor to confirm each JavaScript node is wired into its flow. Tell: the client variable changes (localStorage shows `…ClientVars$Lang=ar`)
    but `<html lang>` still reads `en-US`. Add a `console.log('marker', value)` and look for it.
 4. Mirror fixed chrome explicitly (`[dir="rtl"] .rail{left:auto;right:0}`), and flip
    directional icons with `transform: scaleX(-1)`.
@@ -430,3 +471,30 @@ only while no ancestor sets `transform`, `filter`, `perspective`, `will-change` 
 those, or `contain: paint/layout`: any of them makes that ancestor the containing block, and
 the panel is placed against it instead. Walk the live ancestors' computed styles before
 relying on it.
+
+---
+
+## When to use
+
+- A style change renders **nothing** and there's no validation error.
+- A CSS fix **won't take** however tightly you scope it, or a style you never
+  authored appears on a screen, or the **same** visual bug hits multiple unrelated
+  screens.
+- A dropdown shows a **double arrow/chevron**; a modal shows a **ghost / double
+  card**.
+- A toolbar/header **clips or misaligns** — mixed control heights (dropdowns vs
+  native date inputs), or controls running past the edge on narrower screens
+  (§11–§12).
+- The user asks to **reorganize / consolidate** an app's CSS or set up a Theme.
+
+## When NOT to use
+
+- Starting a new app from a written spec → **outsystems-spec-driven-build**; from
+  a design → **outsystems-design-to-app**.
+- Wiring a UI feature (sort, pagination, filters, i18n, wizard, dropdown pre-load,
+  edit-save) → use **outsystems-ui-recipes**.
+- Restructuring a shared block's **widgets/DOM** (not its CSS) → use
+  **outsystems-block-editing**.
+- Matching a design's exact colours, sizes and spacing → **outsystems-ui-exactness**.
+- The **initial** data model, seed data and screens of an app → use
+  **outsystems-app-build**.

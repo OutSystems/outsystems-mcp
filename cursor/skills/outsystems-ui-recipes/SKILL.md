@@ -1,51 +1,78 @@
-# OutSystems UI Recipes — build these fast in ANY app
-
-> Drop-in recipes for the UI features that recur across ODC builds: reusable
-> Blocks, tables (sort + row-navigation), pagination footers, filters, i18n /
-> language switching, status badges, dynamic headers, multi-step **Wizards**,
-> **DropdownSearch** pre-load on Edit, and Edit-save that actually persists FK
-> changes. Each entry is **what to tell Mentor** + the gotcha that makes it land
-> the first time. Reuse the recipe instead of rediscovering it.
->
-> This skill covers the *feature wiring*. For the base mechanics of a build
-> (mentor sessions, publish/verify, data model, seed data) see
-> **outsystems-app-build**; for CSS/theming (`Style` vs `CustomStyle`, the
-> single-arrow dropdown, block-stylesheet spillover) see **outsystems-css-theming**.
-
 ---
+name: outsystems-ui-recipes
+description: '[Beta] Paste-ready Mentor prompts and gotchas for the UI features that recur when building or editing an ODC app: table sort and row navigation, pagination, page size, filters and search, i18n / language toggle, status badges, the signed-in-user header, OSUI Wizard, DropdownSearch pre-load on Edit, edit-save that persists FK changes, list export, honest fully-wired navigation, and a runtime ImportData screen (end-user Excel upload). A reference used while wiring one of these onto an existing screen, not an entry point for building an app. Not for: starting a new app from a written spec -> outsystems-spec-driven-build; starting from a design -> outsystems-design-to-app; the data model, seed data and build sequencing -> outsystems-app-build; shared nav/header/footer -> outsystems-block-editing; a style that will not apply -> outsystems-css-theming; login/logout or a failing deploy -> outsystems-auth-and-deploy.'
+license: MIT
+compatibility: Requires the `outsystems` MCP server connected and authenticated, with the session-based Mentor tools available, and builds on the main `outsystems` skill for session, polling, publish and confirmation rules. Mentor must be enabled on the tenant. A browser tool helps for drive-testing the running app. No scripts, pure guidance.
+metadata:
+  version: "1.0.0"
+  author: outsystems-r-and-d
+  maturity: beta
+---
+
+**Beta Feature.** This skill is a Beta Feature: a non-final OutSystems capability provided to collect customer feedback. It can change significantly, including through breaking changes, or be discontinued. The first time you use this skill in a conversation, tell the user it's a Beta Feature and share <https://www.outsystems.com/legal/beta-features-agreement>.
+
+# OutSystems UI Recipes
+
+The UI features that recur across ODC builds (reusable Blocks, sortable/paginated
+tables, filters, language switching, status badges, dynamic headers, multi-step
+Wizards, edit forms that pre-load and persist their dropdowns, export, wired
+navigation, Excel import) are the same handful of patterns every time. Each entry
+below is **what to tell Mentor** in a `mentor_prompt` message plus the gotcha that
+makes it land the first time.
+
+**Load the main `outsystems` skill first: session lifecycle, polling, publishing,
+confirmations and app creation come from it.** This skill only adds what to ask
+Mentor for; where the two seem to differ, the main skill wins. For the base build
+mechanics (data model, seed data, publish-and-verify slices) see
+**outsystems-app-build**; for CSS (`Style` vs `CustomStyle`, the single-arrow
+dropdown, block-stylesheet spillover) see **outsystems-css-theming**. Read-only
+discovery ("what screens/blocks exist?") needs no Mentor edit: use the `context_*`
+tools.
+
+## Core rules
+
+1. **OutSystems UI first.** Use OutSystems UI widgets and patterns (native widgets,
+   OutSystems UI blocks such as `Wizard`, `Breadcrumbs`, `Pagination`,
+   `DropdownSearch`, and the documented utility classes) whenever one fits. Custom
+   markup or custom CSS only where none does, and then only to style an OutSystems
+   UI element. **outsystems-osui-idioms** owns the block-mapping table.
+2. **Reuse before adding.** In the app, change what already exists first: the
+   existing Theme and stylesheet, blocks, screens, actions, entities, structures and
+   client variables. Create a new Theme, stylesheet, block or screen only when the
+   request needs one. For yourself: create no working files, notes or scratch copies
+   unless the task needs them, and prefer editing one existing file over adding another.
+3. **Hand Mentor the recipe; don't let it explore** (§0). Paste the skeleton with
+   exact names, types and expressions, scoped to one screen.
+
+Every Mentor prompt skeleton below ends with these two lines; keep them when you paste:
+
+> Use OutSystems UI widgets and patterns; custom markup/CSS only where none fits, and only to style an OutSystems UI element.
+> Reuse the existing Theme, stylesheet, blocks, screens, actions and entities; add only what this request needs.
 
 ## 0. The latency lever — hand Mentor the recipe, don't let it explore
 
 The single biggest time sink in these builds is Mentor **trial-and-erroring an
-unknown block API**. A run handed the exact recipe (input names + types +
+unknown block API**. A turn handed the exact recipe (input names + types +
 expressions, scoped to ONE screen) finishes in ~2–9 min; the same feature left to
-Mentor to *discover* burned a ~30-min **hung** run. So for any OSUI block with a
-non-obvious input, put the input names/types/wiring **in the `mentor_start`
-prompt** (the skeletons below are written for pasting).
+Mentor to *discover* burned a ~30-min **stalled** run. So for any OSUI block with a
+non-obvious input, put the input names/types/wiring **in the `mentor_prompt`
+message** (the skeletons in §13 are written for pasting).
 
-- **Mentor run hangs (and `mentor_cancel` hangs too).** A run can stall at
-  `applyModelApiCode` for 30+ min with no new events (no new events for
-  ~7–10 min means it's hung, not thinking).
-  `mentor_cancel` may itself sit in `cancelling` indefinitely.
-- **Recovery: stay on this session if you can; a new `app_key` is the
-  slot-burning fallback, not the default.** While cancel is still in flight, a
-  `fresh_context` resume of the SAME session is refused with `run_already_in_flight`
-  ("a mentor run is already in flight for this session (runId=…)"). **Wait it out**
-  — `mentor_cancel` can sit in `cancelling` for minutes. Failed/cancelled turns
-  never commit OML, so the session is still good. Once cancel is terminal,
-  `publish_start` will refuse (`not yet terminal-success`) because there is no
-  clean success to ship: stay here, run **one trivial clean turn** (theme-comment
-  bump — app-build playbook Honest-completion signals), then publish THAT. Open a
-  **new `app_key` session only** while `run_already_in_flight` still refuses resume
-  AND you cannot wait (cancel hung indefinitely). That burns a scarce slot, drops
-  unpublished in-session edits, and reloads last-published OML; the live app is
-  unaffected. (Field-proven: `fresh_context` during an ~8 min `cancelling` was
-  refused; a new session recovered it — valid, expensive. The cheap path is wait
-  → trivial turn on the same session.)
+- **A run that stops producing events is stalled, not thinking.** A run can sit
+  for 30+ min with no new events while Mentor iterates on code it can't get to
+  compile; no new events for ~7–10 min is the tell. Cancel it with
+  `mentor_cancel_prompt` and handle the cancel and the session as the main
+  `outsystems` skill says (poll the run to terminal; a failed or cancelled turn
+  ends neither the session nor its committed state, so continue in the same
+  session). Then re-send the work as a narrower, more concrete prompt — the
+  recipe from this file, scoped to one screen — rather than repeating the
+  prompt that stalled.
 - **Checkpoint by publishing every chunk** — one chunk → one publish → one
-  drive-test — so a later hang costs the current chunk, not the whole build, and
-  a failing test names the edit that caused it. `no_changes_detected:true` is
-  STILL a false alarm every publish — verify by drive-test/reload.
+  drive-test — so a later stall costs the current chunk, not the whole build, and
+  a failing test names the edit that caused it. Publishing is a confirmed
+  `mentor_prompt` turn that asks Mentor to publish; follow the main `outsystems`
+  skill for the confirmation and for reading the outcome. A publish that reports
+  no changes is not proof either way — verify by driving the running app.
 - **Verify the RESULT, not just the flow.** A happy-path click-through misses
   data-correctness bugs (§12). Drive-test the observable *data/state*, not just
   "did the button react".
@@ -54,8 +81,9 @@ prompt** (the skeletons below are written for pasting).
 
 ## 1. Reusable / embeddable Block (the ODC unit of UI reuse)
 
-- **Build the screen's main content as a Block** (`<Feature>Block`) from the
-  start; the screen just hosts the Block. This satisfies "the main component must
+- **When the content must be embeddable, host it in a Block** (`<Feature>Block`):
+  reuse an existing block if one already holds it, and create one only if none
+  exists; the screen just hosts the Block. This satisfies "the main component must
   be embeddable in other apps" for free — a Block IS the ODC reuse unit, so
   another app adds this app as a dependency and drops the Block onto its own
   screen.
@@ -73,7 +101,8 @@ prompt** (the skeletons below are written for pasting).
   - A one-screen "host" demo app is the cheapest embedding regression test.
 - Prompt skeleton: "Build the `<feature>` UI as a reusable Block `<X>Block`: move
   the aggregate + data actions inside it, keep it independent of screen variables,
-  add input params [...] and events [...], place it on `<Screen>`, set it Public."
+  add input params [...] and events [...], place it on `<Screen>`, set it Public.
+  Use OutSystems UI widgets and patterns; custom markup/CSS only where none fits, and only to style an OutSystems UI element. Reuse the existing Theme, stylesheet, blocks, screens, actions and entities; add only what this request needs."
 
 ---
 
@@ -95,17 +124,17 @@ prompt** (the skeletons below are written for pasting).
   PK; the destination loads via `Get<Entity>Detail(Id)`.
   - **Pure navigation → set the Link's `Destination`, NOT an `OnClick` to a
     screen action.** A `Destination` renders a real `<a href="/Screen">` that
-    navigates and is drive-testable in the preview. An `OnClick` that calls a
+    navigates and is drive-testable in a browser. An `OnClick` that calls a
     screen action renders `<a href="#">` and navigates only if that action
     actually runs a `Navigate` — if it doesn't, the link *looks* wired (it's a
-    real anchor with a role+name in the a11y tree) but a click in the preview is
+    real anchor with a role+name in the a11y tree) but a click in the browser is
     a silent no-op, and re-snapshotting after the click does not rescue it (the
-    `href="#"` anchor is genuinely inert). Field-proven on an order-queue row:
+    `href="#"` anchor is genuinely inert). Seen on a real build, on an order-queue row:
     the row did nothing until it was rebuilt from OnClick-to-action into a Link
-    with a real `Destination`. Watch the honest-completion signal — the first
-    "set the Destination" mentor run returned `change_applied:false` (narrated,
-    not landed); it took an explicit **"clear the OnClick, THEN set the
-    Destination"** run to persist.
+    with a real `Destination`. Read the run's per-app facts, not Mentor's
+    summary: the first "set the Destination" turn reported the change as not
+    applied (narrated, not landed); it took an explicit **"clear the OnClick,
+    THEN set the Destination"** turn to persist.
   - **Every row opening record 1 means the Id isn't the row's own.** The row's
     navigation must pass the CURRENT record of the table's own list
     (`<Aggregate>.List.Current.<Entity>.Id`), bound on the row inside the
@@ -170,7 +199,7 @@ prompt** (the skeletons below are written for pasting).
 - **Data-driven tab / segment strip — three traps when you replace hardcoded tabs
   with a `List` over a static entity or aggregate:** (1) each per-tab caption must
   be an **Expression** widget, NOT a Text widget — a Text widget whose value is the
-  binding renders the *path itself* literally on screen (field-proven: a
+  binding renders the *path itself* literally on screen (seen on a real build: a
   status-segment strip displayed the string
   `GetRequestStatuses.List.Current.RequestStatus.Label` as the button text until
   its caption was changed from a Text widget to an Expression). (2) filter on the
@@ -201,9 +230,8 @@ prompt** (the skeletons below are written for pasting).
   nothing on screen to say more rows exist. One build shipped a 10-row cap with no
   pager over 17 rows — 7 records invisible to the user, and only a row count
   compared against the table told us. So treat cap + pager + "Showing X–Y of N" as
-  one unit of work — this is the "only safe as a whole" exception to the
-  one-edit-per-chunk rule (Skill `outsystems-app-generation`, "Chunk size"),
-  because the half-shipped state is not incomplete, it is wrong — and when
+  one unit of work — this is the "only safe as a whole" exception to keeping
+  each chunk to one edit, because the half-shipped state is not incomplete, it is wrong — and when
   drive-testing a table always check the total against
   the rendered row count rather than eyeballing a full-looking first page.
 
@@ -215,15 +243,15 @@ prompt** (the skeletons below are written for pasting).
   record-count and pager where the design wants (e.g. count **left**, pager
   **right**) — `grid-template-columns:auto 1fr` / `justify-content:space-between`.
 - **Blank prev/next buttons?** The OutSystems UI Pagination prev/next can lose
-  their glyphs (an icon-library migration leaves empty boxes). Restore by dropping
+  their glyphs (an icon-library change leaves empty boxes). Restore by dropping
   a **Phosphor Icon** (`caret-left` / `caret-right`) into the Pagination block's
   prev and next placeholders — same as the sort carets — keeping the buttons'
-  navigation behaviour. Drive/verify them in the preview via `.ph-caret-right`
+  navigation behaviour. Drive/verify them in a browser via `.ph-caret-right`
   (clicking it advances a page).
 - **…and if the icon-font glyph still won't render, drop the icon and use a
   literal chevron CHARACTER.** The blank prev/next is an **icon-font rendering**
   failure in the Pagination block, and it can survive the fixes above. Two things
-  that DID NOT fix it (field-proven this run): (a) confirming the `angle-left`/
+  that DID NOT fix it (seen on a real build): (a) confirming the `angle-left`/
   `angle-right` glyph is present, and (b) forcing the icon **`Size`** from
   `FontSize` to an explicit value (`Twotimes`) — the box stayed empty. What
   reliably works: **remove the icon-font Icon and put a literal chevron character
@@ -231,10 +259,10 @@ prompt** (the skeletons below are written for pasting).
   `◀`/`▶`), styled visibly (≈18px, muted colour), kept as the Pagination block's
   prev/next content so paging behaviour is unchanged. A plain character has no
   icon-font dependency, so it always renders. Watch the honest-completion trap: a
-  Mentor `applyModelApiCode` that "sets the arrow icon" reports
-  `change_applied:true` with 0 errors while the button still shows blank — only a
-  browser screenshot proves the GLYPH is visible; snapshot/assert won't (an empty
-  icon has no accessible text). (Field-proven: two icon-based turns left blank
+  Mentor turn that "sets the arrow icon" reports the change applied with 0
+  validation errors while the button still shows blank — only a browser
+  screenshot proves the GLYPH is visible; snapshot/assert won't (an empty icon
+  has no accessible text). (Seen on a real build: two icon-based turns left blank
   boxes; the literal-character turn showed ‹ [1][2] › at last.)
 - **A bare chevron character is not an accessible name — pair it with hidden
   label text.** Once the icon is gone, `‹` *is* the button's text, so a screen
@@ -305,7 +333,7 @@ prompt** (the skeletons below are written for pasting).
     **outsystems-css-theming**.)
   - **Field note — the empty-option TEXT edit lies.** Setting the Dropdown's
     empty-option / `Prompt` **text** (e.g. to "All statuses") via Mentor can report
-    `change_applied:true` with 0 errors, yet the running `<select>` still shows the
+    the change applied with 0 validation errors, yet the running `<select>` still shows the
     raw value ("0"). The text edit does not render. Only the **data all-row** above
     (a real first option whose value equals the variable default) reliably shows the
     caption at rest. Confirmed the hard way: two empty-option-text turns landed in
@@ -320,7 +348,8 @@ prompt** (the skeletons below are written for pasting).
     snaps straight back to it; guards in `OnChange` don't help. The all-row above
     (value `""` for a Text var) is also the fix for this. Mentor may report
     `DropdownSearch` as unavailable in an app and drift into a hand-rolled
-    `<select>` + JavaScript — cancel that turn and ask for the all-row.
+    `<select>` + JavaScript — cancel that turn (`mentor_cancel_prompt`) and ask
+    for the all-row.
   - **Rebuild a dropdown's option list, never append to it.** An option list
     appended to in an `OnAfterFetch` grows a copy of every option on each refresh
     (a search or filter change re-fetches). Bind the dropdown to the aggregate
@@ -382,7 +411,8 @@ prompt** (the skeletons below are written for pasting).
   status badge) switch; entity cell values stay in their original language.
 - Title-fix prompt skeleton: "Make `<Screen>`'s page heading + breadcrumb localize
   via `Client.UILanguage` ('<a>' / '<b>'); remove the redundant always-one-language
-  subtitle beside the heading. Mirror the `<other screen>` heading fix."
+  subtitle beside the heading. Mirror the `<other screen>` heading fix.
+  Use OutSystems UI widgets and patterns; custom markup/CSS only where none fits, and only to style an OutSystems UI element. Reuse the existing Theme, stylesheet, blocks, screens, actions and entities; add only what this request needs."
 
 ---
 
@@ -399,10 +429,10 @@ prompt** (the skeletons below are written for pasting).
 
 ## 8. Dynamic header (real signed-in user name + role)
 
-- **This is a DEFAULT, not an opt-in.** Most apps ship login/logout (wired, not
-  activated — see outsystems-app-build §14) and, once signed in, the header
-  shows the user's **name + role**. Build it unless the user explicitly says
-  the app has no sign-in.
+- **Build it whenever the app has sign-in.** An app with login/logout (even
+  wired but not yet activated — see outsystems-app-build §14) should show the
+  signed-in user's **name + role** in the header; skip it only when the app has
+  no sign-in at all.
 - Shared `TopNav` block: a `GetCurrentUser` aggregate (`User.Id = GetUserId()`),
   show `Name` (fallback `Username`) + role `If(CheckAdminRole(),"Admin","User")`.
   Logged-out shows the login link.
@@ -410,7 +440,7 @@ prompt** (the skeletons below are written for pasting).
   the first letter of the LAST word, uppercased** ("Maria Silva" → "MS"; a
   single-word name → its first two letters). Do NOT use "first + last letter of
   the whole string" (`Substr(DisplayName,0,1) + Substr(DisplayName,Length-1,1)`)
-  — that yields "Ma" for "Maria Silva" (field-proven: it rendered "UR" for the
+  — that yields "Ma" for "Maria Silva" (seen on a real build: it rendered "UR" for the
   fallback "Unknown user"). Compute over a `DisplayName` local var so the
   `Username` fallback is baked in (`DisplayName = If(Name <> "", Name, Username)`),
   then `ToUpper(Substr(FirstWord, 0, 1) + Substr(LastWord, 0, 1))` where
@@ -423,17 +453,17 @@ prompt** (the skeletons below are written for pasting).
   accept its default initials; when the design specifically wants the
   first+last-letter form, render the expression in a small styled disc (an
   Expression inside a rounded Container) in place of the block's initials —
-  and drive-check what actually renders in the preview.
+  and drive-check what actually renders in a browser.
 - **Do NOT** use `GetUser(GetUserId()).User.Name` in a build-time expression — it
-  fails **deploy** validation `OS-DPL-50205` (a `GetValidationMessages`-invisible,
-  deterministic deploy-time trap; see outsystems-app-build §12). Use the aggregate.
+  fails **deploy** validation `OS-DPL-50205` (deterministic, and invisible to
+  Mentor's validation, so the turn reports 0 errors; see outsystems-app-build §12). Use the aggregate.
 - **Two sign-in cases on an Anonymous (wired-not-activated) app — choose the name
   source by which one you have.** (a) A **real platform / SSO login** (the user
   signs in through the tenant identity provider, or `(System) Login` succeeds)
   DOES create a session: `GetUserId()` is non-null and the `User` aggregate above
   resolves — *even though every screen stays Anonymous*. Read the name from that
   aggregate. Keying the header off a client var the SSO flow never sets is what
-  shows "Unknown user" (avatar "UR") right after a real login — field-proven, and
+  shows "Unknown user" (avatar "UR") right after a real login — seen on a real build, and
   fixed by reading `User.Name` on `GetUserId()`. (b) A **custom / demo roster
   login** that does NOT call `(System) Login` leaves `GetUserId()` null, so
   `User.Id = GetUserId()` matches nothing and the header stays blank — for THAT
@@ -442,8 +472,8 @@ prompt** (the skeletons below are written for pasting).
   drive the header + initials disc off that client var instead of the aggregate
   — that is the pattern that makes initials appear before activation. Add a
   **demo login** (e.g. a fixed `"demo"` password that sets the client var) so the
-  signed-in header is drive-testable in the preview without activating auth;
-  remove the demo login before activation. Field-proven: a `GetUserId()`
+  signed-in header is drive-testable in a browser without activating auth;
+  remove the demo login before activation. Seen on a real build: a `GetUserId()`
   aggregate header showed no initials after sign-in until it was rebuilt on the
   client-var-at-login pattern.
 
@@ -556,7 +586,15 @@ Always drive-test the observable data/state, not just "did the button react":
 
 ---
 
-## 13. Reusable `mentor_start` skeletons
+## 13. Reusable `mentor_prompt` message skeletons
+
+Natural-language prompts to paste into a `mentor_prompt` message, with the
+`<placeholders>` filled in. Send each as its own turn on the session you already
+hold, referencing the app's key in the prompt's asset references, then poll the
+run to terminal and read its per-app facts, all as the main `outsystems` skill
+describes. Mentor writes, validates and saves the change itself; these prompts
+only tell it exactly what to build so it doesn't explore. Publishing is a
+separate, confirmed turn.
 
 **Rebuild a form as an OSUI Wizard:**
 > On `<Screen>`, replace the hand-built progress bar with the OutSystemsUI
@@ -566,7 +604,9 @@ Always drive-test the observable data/state, not just "did the button react":
 > Entities.Steps.Next))`. Keep the existing Step1..StepN containers below
 > (Visible = CurrentStep=K) and Back/Continue→GoToStep. The Wizard is layout-only
 > (no active-step input). Keep all field wiring + summary panel.
-> GetValidationMessages = 0 errors. Screens stay Anonymous.
+> Finish with 0 validation errors. Leave screen access settings as they are.
+> Use OutSystems UI widgets and patterns; custom markup/CSS only where none fits, and only to style an OutSystems UI element.
+> Reuse the existing Theme, stylesheet, blocks, screens, actions and entities; add only what this request needs.
 
 **Pre-load DropdownSearch selections on an Edit screen:**
 > On `<EditScreen>`, make each DropdownSearch show the record's current value. For
@@ -577,7 +617,9 @@ Always drive-test the observable data/state, not just "did the button react":
 > `If(<Aggregate>.IsDataFetched, picker, disabled placeholder)`. Bind summary rows
 > directly to `<Aggregate>.List.Current` (guard `IsDataFetched and Length>0`).
 > Ensure Save calls `Update<Entity>(Rec)` so FK changes persist. Don't touch the
-> Create screen. 0 validation errors; screens stay Anonymous.
+> Create screen. 0 validation errors; leave screen access settings as they are.
+> Use OutSystems UI widgets and patterns; custom markup/CSS only where none fits, and only to style an OutSystems UI element.
+> Reuse the existing Theme, stylesheet, blocks, screens, actions and entities; add only what this request needs.
 
 ---
 
@@ -649,14 +691,14 @@ the number **doesn't change** when you filter or add/remove records.
 
 ## 17. Honest, fully-wired navigation — every control goes somewhere real
 
-A build reproduced from a design/launchpad ships a full grid of nav tabs, domain
+A build reproduced from a design or launchpad ships a full grid of nav tabs, domain
 tiles, sub-tabs, and action buttons — and most of them lead **nowhere**. Users
 read a dead control as a broken app, not an unbuilt feature. The rule: **every
 visible control either navigates to a real screen or is honestly marked
 not-built — nothing is a silent no-op.** Four moves make navigation trustworthy:
 
-- **Reconcile the control set against the SPECS, not the generic launchpad.**
-  Before wiring, list what the specs (screens doc, user journeys, business rules)
+- **Reconcile the control set against the spec, not the generic launchpad.**
+  Before wiring, list what the spec you build from (screens, user journeys, business rules)
   actually define as reachable areas, and cut controls the design invented that
   the specs don't back. A top-nav tab or domain entry that maps to no spec area
   is noise — remove it or demote it (translucent, see below). Don't wire a
@@ -667,7 +709,7 @@ not-built — nothing is a silent no-op.** Four moves make navigation trustworth
   area name as an input param and shows "*&lt;Area&gt; — not implemented yet*"
   plus a **Back** link. One placeholder screen serves every unbuilt area (pass a
   different param). Now every click lands somewhere and the app never feels
-  broken; the report/plan still tracks the area as a real gap.
+  broken; your plan or status report still tracks the area as a real gap.
 - **Design-only controls become TRANSLUCENT, not clickable.** When the user
   wants a control kept for visual completeness but it genuinely has no
   destination (e.g. extra domains in a switcher list that the specs don't
@@ -688,12 +730,12 @@ aggregate FILTERS on.** An Approve / Reject / Complete / Route button that
 "looks wired" but leaves the list unchanged is the same dead-control problem in
 disguise. The button must change the **exact attribute the list aggregate filters
 on** (not a sibling status field), then `RefreshData` — otherwise the row stays
-in the queue and the action is a silent no-op. Field-proven: an "Approve fiat"
-button set a dossier to `Active` (already `Active`) while the pending queue
-filtered on a *different* flag, so approving changed nothing on screen; the fix
-was a dedicated `PendingFiatApproval` boolean the queue actually filters on,
-cleared by the approve action. After any queue-mutating action, drive it in the
-preview and assert the row **leaves** the list.
+in the queue and the action is a silent no-op. Seen on a real build: an
+"Approve" button set a request to `Active` (already `Active`) while the pending
+queue filtered on a *different* flag, so approving changed nothing on screen; the
+fix was a dedicated `PendingApproval` boolean the queue actually filters on,
+cleared by the approve action. After any queue-mutating action, drive it in a
+browser and assert the row **leaves** the list.
 
 - **Strip the leftover hyperlink colour from wired nav.** Once a nav entry is a
   real `<a href>`, the theme's anchor colour lands on it and it reads as an
@@ -703,12 +745,11 @@ preview and assert the row **leaves** the list.
 ---
 ## 18. Runtime bulk import from Excel — the end-user Upload screen
 
-**This section is the canonical definition of how the import screen is built** — where the
-two files disagree, this one wins. It is not the only copy: `app/prompts/agent.md`,
-`planner.md` and `reporter.md` carry short summaries so the plan items and the report can be
-written without loading the recipe. **Those summaries have to stay aligned**, so a change here
-means checking them — the last drift left the prompts asking for three outcome counts while
-this section required four.
+**This section is the canonical definition of how the import screen is built.** Build it
+only when the user asks for an end-user import screen; it is a runtime feature, not the
+design-time seed data a build loads (that is **outsystems-app-build**). Each server action
+and screen piece below is something you ask Mentor to build, a few per turn (see "Keep the
+widgets boring, and split the turns").
 
 ### The shape, in one place
 
@@ -1417,10 +1458,10 @@ control, radio buttons, a list of links, cards, or any hand-rolled selector. Any
 `failed` build, not an acceptable variant** — even if it works, even if it looks cleaner. The only
 correct widget is the reactive `Dropdown` (`<select>`).
 
-If the Dropdown will not bind, the plan item is **`failed`, with the binding error as the
-reason** — never `done` with a substitute in place, and never a silent swap. A build that
-ships buttons (or any form above) has not built this screen; report it as incomplete and hand back
-the error, so the next turn fixes the binding instead of inheriting the workaround.
+If the Dropdown will not bind, the screen is **not done, with the binding error as the
+reason** — never reported done with a substitute in place, and never a silent swap. A build that
+ships buttons (or any form above) has not built this screen; report it as incomplete with the
+error, so the next turn fixes the binding instead of inheriting the workaround.
 
 **It is also the single most expensive widget here, so build it exactly as specified and do
 not explore.** Do not let Mentor discover the options binding — specify it:
@@ -1468,13 +1509,13 @@ icons, no OSUI size/variant enums. This is a utility form, not a place for styli
 
 Build one entity's server actions per Mentor turn, and land upload → import (validate, preview,
 confirmation, commit) → results before
-the template/export actions (each in its own later turn) — all within outsystems-app-build §0's
-~5-changes-per-turn ceiling.
+the template/export actions (each in its own later turn) — keeping every turn to the small
+number of changes outsystems-app-build recommends.
 
 ### Reaching it — the top menu, and nothing else
 
-The single top-menu entry to the `ImportData` screen is the only route in (see the plan
-items). Three ODC-specific constraints beyond that:
+The single top-menu entry to the `ImportData` screen is the only route in. Three
+ODC-specific constraints beyond that:
 
 - It must be a **real screen** reached from the menu — **not a modal** (a modal has nowhere
   for the rejection table; it may be an addition, never a replacement) and **not the
@@ -1488,7 +1529,7 @@ items). Three ODC-specific constraints beyond that:
   drop a `Header`, `Menu`, or any navigation block onto the `ImportData` screen itself. A second
   header block renders the entire top bar **twice** — two logos and two menus stacked — which is
   the visible tell that the screen is carrying its own copy on top of the layout's. If the menu
-  is duplicated in preview, the screen has an extra header block: remove it, don't restyle it.
+  is duplicated in the browser, the screen has an extra header block: remove it, don't restyle it.
 
 ### Access — this ONE screen is gated, nothing else changes
 
@@ -1513,9 +1554,9 @@ load.
 **The Upload widget's `accept` attribute is NOT a check** — it is only a picker display hint.
 It is bypassed by "All Files", drag-and-drop, automation, and any direct call to the server
 action, and even when applied it matches the filename suffix, not the content. Keep it as a
-convenience; never count it as the check. (This rule is easy to drop, so it is a plan item —
-`Import file checks and on-screen guidance` in the agent/planner prompts; mark it `failed` if
-any part is missing.)
+convenience; never count it as the check. (This rule is easy to drop, so track "import file
+checks and on-screen guidance" as its own item and treat it as not done if any part is
+missing.)
 
 **Why the check runs in both layers (per the table), and once:** the client one is the only
 layer that can stop an over-cap request being *made*; the server one is the backstop when the
@@ -1609,15 +1650,16 @@ Name the field by its **label** — what the user sees in their sheet.
 
 ### Verifying — you cannot upload, and "cannot upload" is NOT the end of the section
 
-**You genuinely cannot drive the upload.** The preview tools have no upload primitive and no
-JavaScript execution, so the spreadsheet→rows round trip is out of reach.
+**You may not be able to drive the upload.** When your browser tooling has no file-upload
+primitive, the spreadsheet→rows round trip is out of reach for you.
 
 **But do not stop at structural checks.** "Screen renders, Upload widget present, server action
 exists, no validation errors, entity reachable" — a build with ZERO row validation passes all
 five. So verification is two parts:
 
-**1 — Check statically what does not need a file.** All of these are readable off the tenant
-with `context_actions` / `context_screens`, and none may be skipped:
+**1 — Check statically what does not need a file.** Read these off the tenant — the context
+lookups (`context_actions`, `context_screens`) for what exists, and a read-only Mentor turn
+asking it to describe the action flows for what is inside them — and skip none:
 
 - the client action runs the file checks in the canonical order — **empty, then extension,
   then size** — and ENDS on the refusal branch (no fallthrough to the server call). An
@@ -1736,7 +1778,7 @@ downloaded template, and leave the output byte-for-byte alone — a hand-assembl
 xlsx can be rejected by the parse and read exactly like a product bug. If a probe file fails,
 re-test it unmodified before concluding anything about the platform.
 
-If a future harness gains an upload primitive or JavaScript execution, run the probes yourself
-and delete this hand-off. Until then the hand-off IS the deliverable.
+If your browser tooling can upload files, run the probes yourself instead of handing them off.
+Otherwise the hand-off IS the deliverable.
 
 Export has the mirror trap: §15 requires checking the downloaded file off disk.

@@ -142,7 +142,7 @@ Custom `Container` + CSS is only justified when (a) no block fits AND (b) no HTM
 
 Two ordered steps before you write a single widget. Skipping either is the #1 cause of "fake UI" output (custom-container scaffolds, no Cards, no Columns).
 
-**Step A — Pick the Layout, THEN delete the default before adding it.** Load [`layouts.md`](layouts.md) and pick `LayoutSideMenu`, `LayoutTopMenu`, or `LayoutBlank` based on the screen's navigation pattern. **Don't default to `LayoutBlank`** — that gives you nothing. ⚠️ **Before adding your chosen Layout, delete the default `LayoutTopMenu` that `CreateScreen` ships with** — see [`layouts.md#mandatory-delete-the-default-layouttopmenu-before-adding-your-chosen-layout`](layouts.md#mandatory-delete-the-default-layouttopmenu-before-adding-your-chosen-layout) for the inspect-delete-add code pattern. Skipping the delete is the #1 cause of "two layouts at the screen root" regressions even when the agent correctly picked a single Layout.
+**Step A — Pick the Layout, THEN delete the default before adding it.** Load [`layouts.md`](layouts.md) and pick `LayoutSideMenu`, `LayoutTopMenu`, or `LayoutBlank` based on the screen's navigation pattern. **Don't default to `LayoutBlank`** — that gives you nothing. ⚠️ **Before adding your chosen Layout, delete the default `LayoutTopMenu` that `CreateScreen` ships with** — see [`layouts.md#mandatory-delete-the-default-layouttopmenu-before-adding-your-chosen-layout`](layouts.md#mandatory-delete-the-default-layouttopmenu-before-adding-your-chosen-layout) for the inspect-delete-add rule to put in the Mentor prompt. Skipping the delete is the #1 cause of "two layouts at the screen root" regressions even when the agent correctly picked a single Layout.
 
 **Step B — Sketch the structural skeleton + commit to a block inventory.** Answer two questions for the content of each Layout placeholder: *what is the column grid?* and *what are the card surfaces?* The output is a tree of `Columns*` and `Card` family blocks with no `Container` nodes. Then complete the **block-inventory commitment** — explicit "this region → that block" mapping for EVERY visual region, BEFORE writing any widget JSON. **Do this before loading any `patterns/*.md`** — pattern files only help once the skeleton is in place AND the block inventory is committed. Without the inventory, design pressure pushes the agent into "Container + custom CSS class" mode.
 
@@ -328,7 +328,7 @@ These are native OutSystems widgets, not OutSystems UI blocks:
 ## Token budget shape
 
 ```
-top-level SKILL.md                ← pipeline + 4-part spec format
+the skill you build with          ← its own flow (e.g. outsystems-design-to-app's spec format)
   ↓
 this ui-reference.md                   ← OS UI cross-cutting reference (load here for hierarchy / anti-patterns / Quick lookup)
   ↓

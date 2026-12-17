@@ -66,7 +66,7 @@ For patterns not covered by utility classes, define custom CSS classes in the th
 
 ### Style Property Escaping Reminder
 
-Style and ExtendedClass are expression properties — string literals need escaped quotes in C#:
+Style and ExtendedClass are expression properties — string literals need escaped quotes. Mentor writes the Model API code itself; if a turn sets a class without the inner quotes, or reports an invalid expression on `Style`, quote this shape back to it in the next prompt:
 
 ```csharp
 // Correct — escaped quotes for the expression string
