@@ -24,7 +24,7 @@ For the widget hierarchy, anti-patterns and `Entities` values, see `../ui-refere
 | Image-on-side card | `CardSectioned` (horizontal) |
 | Collapsible sections (FAQ, settings groups) | `Accordion` + `AccordionItem` |
 | Titled grouped section | `Section` |
-| Multiple `Section`s with sticky index | `SectionGroup` |
+| Multiple `Section`s with sticky titles | `SectionGroup` (for a side index use `SectionIndex` + `SectionIndexItem`, navigation.md) |
 | Inline contextual feedback | `Alert` |
 | Empty state ("no results") | `BlankSlate` |
 | Hover/focus tooltip | `Tooltip` |
@@ -48,7 +48,7 @@ Vertically stacked collapsible sections.
 
 Inline contextual feedback (success/warning/error/info).
 
-**Use Alert vs `Notification` vs `Popup`:** Alert sits inline in the page (use for "your password is too short"); Notification toasts in the corner and auto-dismisses; Popup is modal (blocks the page).
+**Use Alert vs `Notification` vs `Popup`:** Alert sits inline in the page (use for "your password is too short"); Notification pops up at a screen position (Top by default) and can auto-close through its `OptionalConfigs`; Popup is modal (blocks the page).
 
 ## BlankSlate
 
@@ -95,7 +95,7 @@ Titled grouping container.
 
 ## SectionGroup
 
-Groups multiple `Section` blocks; can render a sticky index.
+Groups multiple `Section` blocks (in its `Sections` placeholder) and keeps their titles sticky; the index is `SectionIndex`.
 
 ## Tag
 
@@ -117,7 +117,7 @@ User photo with initials fallback. No placeholders — entirely argument-driven.
 
 ## Cross-cutting rules
 
-1. **`*.Content` is the usual placeholder name** for the main slot of single-slot blocks — exceptions: `Alert.MessageText`, `Tag.Tag`.
+1. **`*.Content` is the usual placeholder name** for the main slot of single-slot blocks — exceptions: `Alert.MessageText`, `Tag.Tag`, `SectionGroup.Sections`.
 2. **Card variants are not interchangeable.** `CardItem` and `ListItemContent` look similar but `CardItem` is standalone, `ListItemContent` only goes inside a `List`.
 3. **Don't put a card inside a card.** Pick one variant.
 4. **Tag and Badge are inline.** Place them inside table cells, list rows, or beside text — not as block-level page sections.

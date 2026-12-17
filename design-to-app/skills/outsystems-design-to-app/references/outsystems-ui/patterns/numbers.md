@@ -70,11 +70,11 @@ Circular/radial progress indicator (0–100).
 
 Star-based rating display or input.
 
-**Event** `Rating.OnSelect` — payload `RatingValue` (Integer). Fires only when `IsEdit = True`.
+**Event** `Rating.OnSelect` — payload `RatingId` (Text), `Value` (Decimal). Fires only when `IsEdit = True`.
 
 ## Cross-cutting rules
 
 1. **`Counter` has one placeholder** — see [Counter](#counter).
 2. **`ProgressBar` / `ProgressCircle` `Content` and the `Rating` state placeholders are optional** — the blocks render fully from their arguments.
 3. **Don't bind `Progress` to values outside 0–100.** Clamp upstream if needed.
-4. **`Badge.Number` is Integer only.** For non-numeric labels ("Active", "Beta"), use `Tag`. Badges are always the `Badge` / `Tag` / `IconBadge` block — never a styled `Container`.
+4. **`Badge.Number` is a number only (Long Integer).** For non-numeric labels ("Active", "Beta"), use `Tag`. Badges are always the `Badge` / `Tag` / `IconBadge` block — never a styled `Container`.

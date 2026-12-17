@@ -130,7 +130,7 @@ Worked example (Console / Overview), shown here as plain text:
           </Card>
           <Card class="padding-m">
             <AdvancedHtml Tag="h3">Activity</AdvancedHtml>
-            <List source="Activity sort=CreatedOn desc"><TimelineItem color="Status.ColorHex" title="Activity.Note" content="Activity.CreatedByName + ' · ' + CreatedOn"/></List>
+            <List source="Activity sort=CreatedOn desc"><TimelineItem Color="Status.Color" title="Activity.Note" content="Activity.CreatedByName + ' · ' + CreatedOn"/></List>
           </Card></>}
     />
   </MainContent>

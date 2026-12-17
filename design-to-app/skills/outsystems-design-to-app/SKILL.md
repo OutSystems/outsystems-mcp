@@ -161,7 +161,7 @@ Plus the rest:
 - Card-shaped surface: `Card` / `CardItem` / `CardSectioned` block
 - Inline chip / numeric pill: `Tag` / `Badge` block
 
-**Source-name to block (non-negotiable):** if a Figma frame / layer is named `Carousel` / `Carrousel` / `Slider`, use the `Carousel` block. **Do NOT** substitute `Columns3` because the screenshot shows all 3 cards side-by-side. Same for `Gallery`, `Tabs`, `Wizard`, `Accordion`, `Sidebar`, `Stepper`. Look up the block's args / placeholders in `outsystems-ui/ui-reference.md` (Quick lookup) and the matching `outsystems-ui/patterns/*.md` before writing the spec section.
+**Source-name to block (non-negotiable):** if a Figma frame / layer is named `Carousel` / `Carrousel` / `Slider`, use the `Carousel` block. **Do NOT** substitute `Columns3` because the screenshot shows all 3 cards side-by-side. Same for `Gallery`, `Tabs`, `Wizard` (a frame named `Stepper` is a `Wizard`), `Accordion`, `Sidebar`. Look up the block's args / placeholders in `outsystems-ui/ui-reference.md` (Quick lookup) and the matching `outsystems-ui/patterns/*.md` before writing the spec section.
 
 #### Step 3b: Author behavior + the rest of the spec (the anatomy already carries structure/style/data)
 
@@ -186,7 +186,7 @@ Before saving `spec.json`, verify the `anatomy`:
 - **Every visible region of the design is in it** (a line at region level, a node at node level, plus `app_chrome` for shared chrome); nothing dropped.
 - **Every data node has a `bind`/`source`** (a value, never a literal path); **every chart node has an explicit `series`**.
 - **No CSS-layout leak:** no node uses `display-flex` / `display-grid` / `grid-template-columns` / `repeat(N,` / `flex:` as **section-level layout**. Any region with 2+ children side-by-side or in a grid MUST be an Adaptive block (`Columns2`–`Columns6` / `ColumnsMediumLeft` / `ColumnsMediumRight` / `ColumnsSmallLeft` / `ColumnsSmallRight` / `Gallery` / `MasterDetail` / `DisplayOnDevice`). (The two Step 3a exceptions: inline alignment inside one placeholder, and a named exact-ratio class defined in `theme_extensions`.)
-- **Source-name to block:** a frame named `Carousel` / `Gallery` / `Tabs` / `Wizard` / `Accordion` / `Sidebar` / `Stepper` maps to that block, not a `Columns` substitute.
+- **Source-name to block:** a frame named `Carousel` / `Gallery` / `Tabs` / `Wizard` (or `Stepper`) / `Accordion` / `Sidebar` maps to that block, not a `Columns` substitute.
 - **Real block names** (from `references/outsystems-ui/`) at every node; no prose where a block name belongs.
 - **Custom classes resolve:** every class the anatomy references is either a stock OS utility or defined in `design_system.theme_extensions`.
 - **Source rules exist:** every `from` names a selector the attached source has.
@@ -388,7 +388,7 @@ Mentor's self-check has repeatedly reported "all items pass" on screens with vis
    - **Screens that need login:** don't change the screen's access to get a screenshot. Ask the user to sign in, in a headed browser session you can then use, or to send a screenshot.
 2. **Compare it with the design, region by region:** structure and placement; typography hierarchy; colours and surfaces; real data values (dates, numbers and their formats); charts actually drawn (lines, bars, no stray axes); default block content replaced (breadcrumbs, tabs); no wrapping, overflow or clipped columns; no chrome the design doesn't have.
 3. **Check the structure too, read-only.** A screenshot can't show which block built a region. On the same session (or a new one on the same app if it has ended), ask Mentor to change nothing and list each built screen's widget tree: each widget's block or type, its placeholder, its classes and what it binds. Compare that with the anatomy. Each of these is a defect, listed with the visual ones:
-   - a region built from a Container, Links or plain text where the anatomy names an OutSystems UI block (Card, Tag, UserAvatar, Search, ButtonGroup, Dropdown, …)
+   - a region built from a Container, Links or plain text where the anatomy names an OutSystems UI block or a platform widget (Card, Tag, UserAvatar, Search; ButtonGroup, Dropdown, …)
    - a missing binding or event
    - a fixed value where the anatomy binds one
    This read-back changes nothing in the app, so it needs no confirmation.
