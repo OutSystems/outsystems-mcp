@@ -9,17 +9,17 @@ The spec says **what** the design needs; Mentor writes the CSS against the OutSy
 
 ## Utility classes
 
-Utility classes have the same names in every theme. Use them in the anatomy for spacing, alignment and visibility; anything else the design needs is a design class.
+Utility classes have the same names in every theme (their values come from the app's theme). Use them for spacing, alignment, display, typography, borders, shadows and the theme's colours. When the design needs an exact value, use a design class.
 
 - **Grammar:** `<property>[-<side>][-<value>]`, long form: `margin-top-base`, `padding-x-m`, `display-flex`, `align-items-center`, `justify-content-space-between`, `gap-s`, `text-align-right`, `white-space-nowrap`. Short names (`p-4`, `mt-2`) don't exist.
 - **Size scale:** `none` `xs` `s` `base` `m` `l` `xl` `xxl` (0, 4, 8, 16, 24, 32, 40, 48 px).
 - **Sides:** `top` `bottom` `left` `right`, `x` (left and right), `y` (top and bottom).
 - **Text:** `heading1`–`heading6` for real headings; `font-size-h1`–`h6` for size only (a KPI value); `text-uppercase`, `text-ellipsis`.
-- A class you're not sure exists is a design class: define it in `theme_extensions`. The official list is in the OutSystems UI documentation (see below).
+- A class you're not sure exists is a design class: define it in `theme_extensions`. The official list: https://outsystems-ui.outsystems.com/llms-utilities.txt (plain text).
 
 ## The brand colours
 
-`--color-primary` (and `--color-secondary` when the design has one) in `design_system.theme_extensions.css_variables` rebrands the app: every theme reads them. Not every theme derives all its brand-coloured states from that one variable (hover and pressed states, links, the active menu item), so the spec asks Mentor to carry the brand colour to those states the way the app's OutSystems UI defines them (the `[screen]` theme item of `acceptance_checklist`). Name no other OutSystems UI variable in the spec. Other app-wide looks (the page background, the header or side menu colour, rounder corners, a dark design) are design values like any other: put them in a design class on the element that shows them (the page background on the screen root) or state them in the class's `add`, and Mentor maps them onto the app's theme.
+`--color-primary` (and `--color-secondary` when the design has one) in `design_system.theme_extensions.css_variables` rebrands the app: every theme reads them. Not every theme derives all its brand-coloured states from that one variable (hover and pressed states, links, the active menu item), so the spec asks Mentor to carry the brand colour to those states the way the app's OutSystems UI defines them (the batch prompt's THEME CLASSES paragraph and the `[screen]` theme item of `acceptance_checklist`). When the design styles the active menu item itself (`app_chrome.navigation.active_style`, or a class with that `part`), the design's value wins there. Name no other OutSystems UI variable in the spec. Other app-wide looks (the page background, the header or side menu colour, rounder corners, a dark design) are design values like any other: put them in a design class on the element that shows them (the page background on the screen root) or state them in the class's `add`, and Mentor maps them onto the app's theme. A fully dark design is the same: give each surface (the screen root, cards, tables, inputs) its colour through design classes, and don't switch on a theme's own dark mode unless the user asks for one.
 
 ## Design classes
 
@@ -30,7 +30,7 @@ Everything else comes from the design as classes in `design_system.theme_extensi
 A block's inner parts (the selected ButtonGroup item, the current page in Pagination, a breadcrumb's separator, a table's header row, a Tag's colours) are named differently in each theme. Say which part in words and let Mentor reach it:
 
 - A class that styles a part of the block it sits on names the part in `part` (`"part": "the selected item"`), never an OutSystems UI class or markup selector. Mentor writes it as a rule for that part inside the block, never on the block itself, so it needs to see the widgets: build the theme in the same turn as the screen that uses it.
-- When the design's value must win over the block's own (a Tag's colour, a Card's padding, an avatar's size), say so in `add` ("over the Tag's own colours"), not how: Mentor uses the block's own CSS variables where its theme has them, and a stronger rule where it doesn't.
+- When the design's value must win over the block's own (a Tag's colour, a Card's padding, an avatar's size), say so in `add` ("over the Tag's own colours"), not how: Mentor uses the block's own CSS variables where its theme has them, and a stronger rule where it doesn't. This holds for every class, a written-out `rule` class included, not only one that takes its values `from` a source.
 - `selector` is only for the app's own markup (a pseudo-element of a design class: `.orders-accent::before`).
 
 ## Anti-patterns
