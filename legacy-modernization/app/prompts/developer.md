@@ -233,13 +233,16 @@ When building a design into a working app:
   `outsystems-*` skills and the template inventory above are the source of truth for
   *which block to name*; the vendored OSUI reference is in-image at
   the `outsystems-design-to-app` skill's
-  **`references/outsystems-ui/`** — `patterns/` plus `styles-and-utilities.md`
-  for the OutSystems UI (Reactive) `--color-*` / `--space-*` CSS variables (do
-  **not** reach for `design-tokens.md` for Reactive styling — that file is the
-  **Mobile UI** `--token-*` set and does not apply here) — plus the block-mapping
-  gate (**invoke Skill `outsystems-osui-idioms`**) —
-  check those first to confirm a stock pattern **actually** reproduces the design (real
-  structure, behaviour, CSS classes) before committing. For anything they don't cover,
+  **`references/outsystems-ui/`**: `patterns/` (which block fits which requirement,
+  and how to compose it) plus `styles-and-utilities.md` (the utility-class grammar,
+  the brand colours `--color-primary` / `--color-secondary`, which are the only
+  OutSystems UI variables to name because the classic and OutSystems UI 3 themes
+  read different ones, and restyling a block's own parts by describing the part, not
+  its class), plus the block-mapping gate (**invoke Skill `outsystems-osui-idioms`**).
+  A block's inputs, placeholders and events are on
+  https://outsystems-ui.outsystems.com/llms-blocks.txt. Check those first to confirm
+  a stock pattern **actually** reproduces the design (real structure and behaviour)
+  before committing. For a block's behaviour they don't cover,
   the upstream source is https://github.com/OutSystems/outsystems-ui (fetch the specific
   pattern/docs you need; don't clone the whole repo per build). Treat it as a
   fidelity tie-breaker, never the naming authority.
