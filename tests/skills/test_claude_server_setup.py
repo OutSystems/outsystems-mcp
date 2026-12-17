@@ -330,6 +330,125 @@ def test_claude_desktop_section_sets_nothing_up_and_points_at_no_setup():
     assert writes_config is None, f"the Desktop section writes a server entry again: {writes_config.group(0)!r}"
 
 
+def paragraph(text, opening):
+    """The one paragraph of the text that starts with the opening, up to the next blank line."""
+    starts = [m.start() for m in re.finditer(r"^" + re.escape(opening), text, re.MULTILINE)]
+    assert len(starts) == 1, f"expected one paragraph opening with {opening!r}, found {len(starts)}"
+    end = text.find("\n\n", starts[0])
+    return text[starts[0] : end if end != -1 else len(text)]
+
+
+def bullet(text, opening):
+    """The one top-level list item of the text that starts with the opening, up to the next item or blank line."""
+    item = paragraph(text, opening)
+    following = re.search(r"^- ", item[len(opening) :], re.MULTILINE)
+    return item[: len(opening) + following.start()] if following else item
+
+
+def test_setup_step_4_sends_the_code_tab_to_mcp_for_sign_in():
+    # Arrange
+    recipe = section(SKILL.read_text(encoding="utf-8"), "### For Claude Code Users (CLI)")
+
+    # Act
+    step = paragraph(recipe, "4. **Authenticate.**")
+
+    # Assert
+    assert "In a terminal or an IDE, the agent drives auth via tool calls" in step, (
+        "step 4 no longer limits tool-driven sign-in to a terminal or an IDE"
+    )
+    assert "In Claude Desktop's Code tab" in step, "step 4 no longer names the Code tab"
+    assert "the user signs in from `/mcp` there" in step, "step 4 no longer sends the Code tab user to /mcp"
+
+
+def test_code_tab_signs_in_from_mcp_in_the_same_session():
+    # Arrange
+    auth = section(SKILL.read_text(encoding="utf-8"), "## Authenticating")
+
+    # Act
+    code_tab_bullet = bullet(auth, "- **Claude Desktop's Code tab**")
+    code_tab = paragraph(auth, "**Claude Desktop's Code tab.**")
+
+    # Assert
+    assert "your own instructions say you run in the Claude Desktop app" in code_tab_bullet, (
+        "the Code tab bullet no longer says how the agent knows it is in the Code tab"
+    )
+    assert "the user signs in from `/mcp` in the session" in code_tab_bullet, (
+        "the Code tab bullet no longer names /mcp"
+    )
+    assert "ask the user to type `/mcp` in this session, select the OutSystems server" in code_tab, (
+        "the Code tab paragraph no longer asks the user to sign in from /mcp"
+    )
+    assert "or the name it was registered under" in code_tab, (
+        "the Code tab paragraph no longer covers a server registered under another name than `outsystems`"
+    )
+    assert "the server's tools connect in the same session, with no restart" in code_tab, (
+        "the Code tab paragraph no longer says the tools connect without a restart"
+    )
+    assert "don't tell the user to restart because it is missing" in code_tab, (
+        "the Code tab paragraph no longer rules out a restart for the missing authenticate tool"
+    )
+    assert NAMED_TOOL.search(code_tab) is None, "the Code tab paragraph calls a sign-in tool the tab does not have"
+    assert re.search(
+        r"\bcall(?:s|ing)?\s+(?:the\s+)?(?:`(?:mcp__(?:plugin_outsystems_)?outsystems__)?authenticate`|authenticate\b)",
+        code_tab,
+    ) is None, "the Code tab paragraph calls a sign-in tool the tab does not have"
+
+
+@pytest.mark.parametrize(
+    "opening, label",
+    [
+        ("- **Claude Code in a terminal or an IDE**", "exposes two deferred tools for sign-in"),
+        ("- **Claude Desktop's Code tab**", "runs Claude Code inside the Claude Desktop app"),
+        ("- **Claude Desktop's Chat tab**", "exposes no agent-callable auth tool"),
+    ],
+)
+def test_each_host_bullet_keeps_its_label(opening, label):
+    # Arrange
+    auth = section(SKILL.read_text(encoding="utf-8"), "## Authenticating")
+
+    # Act
+    found = bullet(auth, opening)
+
+    # Assert
+    assert label in found, f"the {opening!r} bullet no longer says {label!r}"
+
+
+@pytest.mark.parametrize(
+    "opening, scoped",
+    [
+        ("**Lazy.**", "**Lazy.** **Claude Code in a terminal or an IDE:** Before the first OutSystems tool call"),
+        ("**Reactive.**", "**Claude Code** in a terminal or an IDE calls `mcp__outsystems__authenticate` again"),
+        ("**On Claude Code in a terminal or an IDE**", "the session predates that change"),
+    ],
+)
+def test_authenticate_tool_and_restart_advice_hold_only_in_a_terminal_or_an_ide(opening, scoped):
+    # Arrange
+    auth = section(SKILL.read_text(encoding="utf-8"), "## Authenticating")
+
+    # Act
+    found = paragraph(auth, opening)
+
+    # Assert
+    assert scoped in found, f"{opening} no longer limits the authenticate tool to a terminal or an IDE"
+
+
+def test_code_tab_is_kept_out_of_the_restart_advice_and_sent_to_mcp_on_an_expired_sign_in():
+    # Arrange
+    auth = section(SKILL.read_text(encoding="utf-8"), "## Authenticating")
+
+    # Act
+    restart = paragraph(auth, "**On Claude Code in a terminal or an IDE**")
+    reactive = paragraph(auth, "**Reactive.**")
+
+    # Assert
+    assert "Neither applies in Claude Desktop's Code tab" in restart, (
+        "the restart advice for a missing authenticate tool no longer excludes the Code tab"
+    )
+    assert "In the Code tab, ask the user to sign in again from `/mcp`" in reactive, (
+        "Reactive no longer sends a Code tab user back to /mcp when the sign-in expires"
+    )
+
+
 def test_readme_lists_every_tool_the_plugin_names():
     # Arrange
     tools = section(README.read_text(encoding="utf-8"), "## The server's tools")
