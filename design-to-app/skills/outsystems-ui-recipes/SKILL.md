@@ -161,10 +161,10 @@ message** (the skeletons in §13 are written for pasting).
     background — otherwise the affordance is invisible and users still hunt for
     the link. Keep the key-cell styled (bold, brand accent, no underline) as the
     visual anchor, but it is no longer the only hit target.
-  - **Keep it keyboard-reachable:** a `div` with an `OnClick` is not focusable, so
-    give the row `tabindex="0"` (Extended Properties) and a `role="button"`/`"link"`
-    so it can be tabbed to and activated — mouse-only row nav is an accessibility
-    regression over the plain link it replaced.
+  - **Keep it keyboard-usable:** keep the key cell's native Link to the destination,
+    so keyboard users tab to it and press Enter. If the row itself must be focusable
+    (`tabindex="0"`, `role="link"`), focus alone does nothing: it also needs an
+    Enter/Space handler, and a keyboard test that opens the record.
   - **Guard nested controls:** when the row also carries its own buttons (delete,
     a toggle, a dropdown), those must NOT trigger the row navigation — stop the
     event on the child, or the user deletes a record while trying to open it.
@@ -1591,7 +1591,7 @@ deliberately out — do not silently widen the whitelist.
 |---|---|---|
 | Wrong file type | the text **after** the last dot of `FileName`, lower-cased, not in the **bare** tokens `xls`/`xlsx`/`xlsb` (no dot on either side) — checked in the client action AND again in the server action | "Only .xls, .xlsx and .xlsb files are supported — save your file as .xlsx and try again." |
 | Empty or missing file | `UploadedFile` is null or zero length | "That file appears to be empty — check the file and try again." |
-| Over-size | Measure the binary against a pinned constant — **10 MB = `10485760` bytes**, the number written next to the message so the boundary cannot drift from the words. Check it in **BOTH** layers, like the extension check: in the CLIENT action **before** calling the server (so an over-cap request is never even sent), **and again in the server action** as the backstop — because the client is not a trust boundary and, when the tenant request limit is higher than the cap, a direct caller can otherwise slip a file between the cap and that limit straight through. There is **ONE effective cap and one number for it**: default it to 10 MB and confirm the tenant's request limit is at least that — if the tenant's limit is lower, that becomes the cap, and the constant, both checks, the on-screen help line and the message all carry the same new number. Never state one number and enforce another. If the size cannot be measured in a client action on this tenant, keep the server-side check **and** say on screen that files near the cap may be refused by the platform with a generic error — never promise a friendly message for a case you cannot detect. | "That file is larger than the 10 MB limit — split it and import in parts." |
+| Over-size | Measure the binary against a pinned constant — **10 MB = `10485760` bytes**, the number written next to the message so the boundary cannot drift from the words. Check it in **BOTH** layers, like the extension check: in the CLIENT action **before** calling the server (so an over-cap request is never even sent), **and again in the server action** as the backstop — because the client is not a trust boundary and, when the tenant request limit is higher than the cap, a direct caller can otherwise slip a file between the cap and that limit straight through. There is **ONE effective cap and one number for it**: default it to 10 MB and confirm the tenant's request limit is at least that — if the tenant's limit is lower, that becomes the cap, and the constant, both checks, the on-screen help line and the message all carry the same new number. Never state one number and enforce another. If the size cannot be measured in a client action on this tenant, keep the server-side check **and** say on screen that files near the cap may be refused by the platform with a generic error — never promise a friendly message for a case you cannot detect. | "That file is larger than the 10 MB limit. To import it in parts, choose Add and update: in Replace, each part deletes the rows the previous parts added." |
 | Empty sheet | `StagedRows` is empty | "No data rows found. The first row must be the column names; data starts on row 2." |
 | Unparseable sheet | `ParseImportSheet<Entity>` returned `IsReadable = False` | "Couldn't read that sheet — it may be corrupted or not a real Excel file. Download the template from this page and try again." |
 

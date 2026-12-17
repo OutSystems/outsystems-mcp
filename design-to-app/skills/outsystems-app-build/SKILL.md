@@ -1,6 +1,6 @@
 ---
 name: outsystems-app-build
-description: '[Beta] The playbook for building a substantial OutSystems app, or a large new feature area, through Mentor: how to spend Mentor turns and publishes well, slicing so the first publish is already a screen the user can open, getting the data model and attribute types right, per-entity sample data, screens, publish discipline, and verifying by driving the running app. The flows that build an app (outsystems-spec-driven-build, outsystems-design-to-app) and any agent building or extending an app consult it; it is a reference, not an entry point. Not for: starting a new app from a written spec -> outsystems-spec-driven-build; from a design, mockup or front-end code -> outsystems-design-to-app; one UI feature on an existing screen -> outsystems-ui-recipes; shared header, menu or footer -> outsystems-block-editing; CSS that will not apply -> outsystems-css-theming; sign-in, logout or deploy-time OS-DPL errors -> outsystems-auth-and-deploy. Not for OutSystems 11 (O11) or Service Studio.'
+description: '[Beta] The playbook for building a substantial OutSystems app, or a large new feature area, through Mentor: how to spend Mentor turns and publishes well, slicing so the first chunk ends in a screen the user can open, getting the data model and attribute types right, per-entity sample data, screens, publish discipline, and verifying by driving the running app. The flows that build an app (outsystems-spec-driven-build, outsystems-design-to-app) and any agent building or extending an app consult it; it is a reference, not an entry point. Not for: starting a new app from a written spec -> outsystems-spec-driven-build; from a design, mockup or front-end code -> outsystems-design-to-app; one UI feature on an existing screen -> outsystems-ui-recipes; shared header, menu or footer -> outsystems-block-editing; CSS that will not apply -> outsystems-css-theming; sign-in, logout or deploy-time OS-DPL errors -> outsystems-auth-and-deploy. Not for OutSystems 11 (O11) or Service Studio.'
 license: MIT
 compatibility: Ships for Claude Code, Cursor and Kiro. Requires the `outsystems` MCP server connected and authenticated, with the session-based Mentor tools available, and builds on the main `outsystems` skill for session, polling, publish and confirmation rules. Mentor must be enabled on the tenant. Verifying by driving the app needs a browser automation tool in the harness.
 metadata:
@@ -89,9 +89,10 @@ publish is still confirmed.
      (`context_entities` / `context_screens`), then send only what is missing, smaller.
      On one large build, 44% of active time was waiting on Mentor: turn sizing is the
      biggest lever you have.
-3. **First screen first: build down, not across.** The **first publish lands a screen
-   the user can open**: the app, the one entity that screen reads, its sample rows, the
-   screen, publish, as **one chunk**, because none of them can be proven alone. Built in
+3. **First screen first: build down, not across.** The **first chunk ends in a screen
+   the user can open**: the app, the one entity that screen reads and its sample rows,
+   then a confirmed publish of that data model (the main skill publishes the data model
+   before any screen turn), then the screen and its own publish. Built in
    layers instead (every entity, then every seed, then the screens), nothing is
    navigable until the end. Report **time to first screen** and which screen it was. The
    data does not wait for a design; only the theme and the screens need its values, and
@@ -171,7 +172,9 @@ time while the first may exist (main skill).
 
 - **A web app created WITHOUT its template, failing with no publication key**: the
   platform never accepted it and never saved the app. Create it again naming the
-  template (confirmed), once the name is confirmed free.
+  template (confirmed) only when the run's per-app facts show no app was created; if
+  they don't settle it, ask the user to check ODC Studio first (a new app isn't listed
+  until its first publish, main skill).
 - **There IS a publication key**: the build failed and the reason is readable
   (`publish_status` for the `OS-*` code, `publish_logs` for messages). Ask Mentor to fix
   it in the same session.

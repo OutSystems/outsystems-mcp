@@ -256,7 +256,7 @@ Sticky side-anchor navigation that scrolls the page to a target widget.
 
 | Parameter | Type | Purpose |
 |---|---|---|
-| `SectionIndexItem.ScrollToWidgetId` | Text | The `Name` of the target widget on the page. |
+| `SectionIndexItem.ScrollToWidgetId` | Text | The target widget's runtime id, e.g. `Profile.Id` (not the literal name). |
 | `SectionIndexItem.ExtendedClass` | Text | Extra CSS. |
 
 | Placeholder | Contents |
@@ -323,7 +323,7 @@ A single tab in a mobile bottom navigation bar. There is no `BottomBar` parent b
 2. **`Pagination` has `Previous` and `Next` placeholders that only swap the icon glyph** — they do NOT let you restyle the button chrome. To recolor / reshape the buttons, target `.pagination-button` via CSS (and hide `.pagination-input` / `.pagination-counter` if the design omits them). See "Styling the buttons" above.
 3. **`Pagination` requires aggregate-level binding.** The aggregate's `StartIndex`/`MaxRecords` must be LocalVariables, and `OnNavigate` must update both and refresh.
 4. **Wizard is visual only.** It doesn't render or hide step content — gate that yourself with `IfWidget(CurrentStep = N)`.
-5. **`SectionIndex` requires `Name` on each target widget.** The `ScrollToWidgetId` matches the widget's `Name` exactly.
+5. **`SectionIndex` targets need a `Name`, and `ScrollToWidgetId` takes its runtime id.** Name each target widget, then bind `<Name>.Id` (e.g. `Profile.Id`); a quoted name string never matches.
 6. **Event parameters use FULL PATH format too** — e.g. `Parameter: "Tabs.OnTabChange.ActiveTab"`, `Parameter: "Pagination.OnNavigate.NewStartIndex"`.
 
 ## Accessibility notes

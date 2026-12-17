@@ -114,7 +114,7 @@ Invisible event listener that detects swipe gestures on a target widget.
 
 | Parameter | Type | Purpose |
 |---|---|---|
-| `SwipeEvents.WidgetId` | Text | The `Name` of the target widget on the page. |
+| `SwipeEvents.WidgetId` | Text | The target widget's runtime id, e.g. `SwipeArea.Id`. |
 
 **Events**
 
@@ -133,7 +133,7 @@ Continuous touch-drag detection.
 
 | Parameter | Type | Purpose |
 |---|---|---|
-| `TouchEvents.WidgetId` | Text | Target widget `Name`. |
+| `TouchEvents.WidgetId` | Text | Target widget's runtime id, e.g. `TouchArea.Id`. |
 | `TouchEvents.PreventDefaults` | Boolean | Prevent default browser scroll behavior. |
 
 Event `TouchEvents.Move` — payload `OffsetX`, `OffsetY`.
@@ -144,14 +144,14 @@ Continuous mouse-drag detection (desktop equivalent of `TouchEvents`).
 
 | Parameter | Type | Purpose |
 |---|---|---|
-| `MouseEvents.WidgetId` | Text | Target widget `Name`. |
+| `MouseEvents.WidgetId` | Text | Target widget's runtime id, e.g. `MouseArea.Id`. |
 
 Event `MouseEvents.Move` — payload `OffsetX`, `OffsetY`.
 
 ## Cross-cutting rules
 
 1. **Gesture event blocks (`SwipeEvents`, `TouchEvents`, `MouseEvents`) are invisible.** Don't try to style them — they emit no DOM beyond a script handle.
-2. **`WidgetId` must match an existing widget's `Name` exactly.** If the name is misspelled, the event handler never fires.
+2. **`WidgetId` takes the target's runtime id (`<Name>.Id`), not its name.** A quoted name string leaves the listeners unattached and the handler never fires.
 3. **`Separator` and `InlineSVG` have no placeholders.** They're entirely argument-driven.
 4. **`AlignCenter` is one-axis only.** For both-axis centering, use `CenterContent` (with header/footer empty if not needed).
 5. **`MarginContainer` has a placeholder named `MarginContainer`** — the placeholder name matches the block name. This is unusual; double-check when writing the patch.

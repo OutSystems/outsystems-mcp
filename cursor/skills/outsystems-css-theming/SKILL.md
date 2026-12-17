@@ -111,9 +111,11 @@ spillover has bitten):
 1. Keep the app's **existing local Theme** (extending `OutSystemsUI`); create one
    (e.g. `<App>Theme`) only if none exists. Move ALL custom CSS there, in clearly **labelled sections**
    (one per screen/block) with **class names preserved**, merging duplicate
-   selectors.
-2. **Empty** every per-screen stylesheet, every block stylesheet, and clear widget
-   inline `Style`/`CustomStyle`.
+   selectors. A rule written for one screen gets that screen's wrapper class as a
+   prefix, so it keeps its scope in the global Theme.
+2. **Empty** every per-screen stylesheet and every block stylesheet. Move each widget's
+   inline `CustomStyle` declarations into a class and clear `CustomStyle`; keep every
+   widget's `Style` / `ExtendedClass` (those are class bindings, not CSS).
 3. Result: nothing spills — there is exactly one stylesheet and it's *meant* to be
    global. Visual output is unchanged (same rules, same classes). **Verify** by
    screenshotting the main screens + one popup before/after; the only intended
@@ -256,11 +258,13 @@ editing turn; publish afterwards in a turn of its own, as the main `outsystems`
 skill describes).
 
 > Inventory ALL custom CSS across the app Theme, every screen stylesheet, the
-> `<SharedBlock>` (e.g. NavHeader) block stylesheet, and widget inline `Style`.
+> `<SharedBlock>` (e.g. NavHeader) block stylesheet, and widget inline `CustomStyle`.
 > Move it ALL into the app Theme's stylesheet (the local theme extending
 > OutSystemsUI, reached via `MobileThemes` / `flow.Theme`) in labelled sections,
-> class names preserved, duplicates merged. Then EMPTY every screen stylesheet, the
-> block stylesheet, and clear widget inline styles. Remove any `appearance` rule on
+> class names preserved, duplicates merged; prefix a rule written for one screen
+> with that screen's wrapper class so it keeps its scope. Then EMPTY every screen
+> stylesheet and the block stylesheet; move widget `CustomStyle` declarations into
+> classes and clear `CustomStyle`, keeping every widget's `Style` classes. Remove any `appearance` rule on
 > `select` (it spills app-wide from the block). Achieve exactly ONE arrow on
 > dropdowns: `.dropdown::after {display:none!important;content:none!important}` in
 > the Theme and NO `appearance` anywhere. Keep the app visually identical

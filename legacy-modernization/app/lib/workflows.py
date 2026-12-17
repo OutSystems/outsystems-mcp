@@ -199,9 +199,9 @@ def _migration_nodes(source: str) -> list[dict]:
             "(spec/coverage compliance, UX principles + visual QA) and fix it BEFORE you build, "
             "then build via the OutSystems Mentor flow following the "
             "outsystems-app-build skill — FIRST SCREEN FIRST (that skill's rule "
-            "6): order the work so the first publish is already a screen the user "
-            "can open and navigate (the app, the one entity it reads, its seed "
-            "rows, that screen), then extend, ONE CHUNK → ONE PUBLISH → ONE "
+            "3): order the work so the first chunk ends in a screen the user "
+            "can open and navigate (the app, the one entity it reads and its seed "
+            "rows, published, then that screen, published), then extend, ONE CHUNK → ONE PUBLISH → ONE "
             "DRIVE-TEST, instead of building every entity and every screen and "
             "publishing once at the end. Report the published URL as soon as that "
             "first screen is live, and again on every later publish — the user "
@@ -240,7 +240,7 @@ def _migration_nodes(source: str) -> list[dict]:
                 "The pre-build design gate is mandatory — the picked design is spec-checked and visually QA'd before the screen it describes is built",
                 "You pick from a representative set of screens, not a full set — the rest of the chosen design is drawn while the build is already running",
                 "Creates the app, the data model and the seed data straight away, in parallel with the design — none of it depends on the look",
-                "First screen first: the first publish is a screen you can open and navigate, not an empty data model",
+                "First screen first: after the data model's publish, the next publish is a screen you can open and navigate",
                 "Builds the remaining screens and logic via the OutSystems Mentor flow, one chunk → one publish → one drive-test",
                 "When Figma is in scope: Skill outsystems-ui-exactness (CLAIMS + claim tables) before Mentor UI/Theme",
                 "Publishes on the tenant continuously and posts the URL, so you can open the app while the run is still going",

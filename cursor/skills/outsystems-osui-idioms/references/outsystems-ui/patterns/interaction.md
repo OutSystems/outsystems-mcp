@@ -225,7 +225,7 @@ Searchable single-select dropdown bound to an aggregate. No placeholders.
 | Parameter | Type | Purpose |
 |---|---|---|
 | `DropdownSearch.OptionsList` | Record List | Options to display — typed as `<Structure> List` (e.g. a custom `StatusOption` Structure with `Value`/`Label` attributes), or `ConvertList(<Aggregate>.List, { Value: "<Id>", Label: "<DisplayText>" })`. |
-| `DropdownSearch.StartingSelection` | Text or Identifier | Initial value (matches an option's `Value`). |
+| `DropdownSearch.StartingSelection` | DropdownOption List | Options selected at init: records whose `Value` and `Label` match the saved value (see `outsystems-ui-recipes` §10). Read once, when the block initializes. |
 | `DropdownSearch.Prompt` | Text | Placeholder text, e.g. `"\"Select…\""`. |
 | `DropdownSearch.OptionalConfigs` | Record | `{ NoResultsText, SearchPrompt, IsDisabled, … }`. |
 | `DropdownSearch.ExtendedClass` | Text | Extra CSS. |

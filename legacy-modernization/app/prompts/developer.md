@@ -1569,8 +1569,8 @@ fix-second: run the audit, then apply the fixes before you hand back.
 - **Generate the seed, don't type it:** ask Mentor for a bootstrap that builds rows
   in a loop from short lists, with fixed choices so the data is the same on every
   reset, rather than hundreds of literal rows.
-- **Show progress:** the first publish is a screen the user can open (the shell and
-  the home screen); the rest follows slice by slice.
+- **Show progress:** right after the data model's publish, the next one is a screen the
+  user can open (the shell and the home screen); the rest follows slice by slice.
 
 ## Handoff contract
 
