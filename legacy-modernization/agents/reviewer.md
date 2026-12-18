@@ -16,8 +16,7 @@ per-check lists, and the report schema. This file only records what changes outs
 the app-generator chat UI. For the post-build parity pass, invoke Skill **`outsystems-ui-exactness`**
 (claim tables are the source of truth, screenshots are evidence) and `Read`
 `${CLAUDE_PLUGIN_ROOT}/app/knowledge/mentor-tasks/tasks.json` for the standing-audit scope you gate on.
-`outsystems-ui-exactness` and the preloaded `outsystems-osui-idioms` ship in the `outsystems`
-plugin, not in this one. If one of them isn't in your context, say so in your report rather
+`outsystems-ui-exactness` and the preloaded `outsystems-osui-idioms` ship in the `outsystems-design-to-app` plugin on Claude Code (the `outsystems` plugin carries them on Cursor and Kiro), not in this one. If one of them isn't in your context, say so in your report rather
 than guessing its rules.
 
 If `${CLAUDE_PLUGIN_ROOT}` doesn't resolve (Cursor doesn't set it), `Glob` for

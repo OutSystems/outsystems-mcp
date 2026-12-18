@@ -199,9 +199,9 @@ def _migration_nodes(source: str) -> list[dict]:
             "(spec/coverage compliance, UX principles + visual QA) and fix it BEFORE you build, "
             "then build via the OutSystems Mentor flow following the "
             "outsystems-app-build skill — FIRST SCREEN FIRST (that skill's rule "
-            "6): order the work so the first publish is already a screen the user "
-            "can open and navigate (the app, the one entity it reads, its seed "
-            "rows, that screen), then extend, ONE CHUNK → ONE PUBLISH → ONE "
+            "3): order the work so the first chunk ends in a screen the user "
+            "can open and navigate (the app, the one entity it reads and its seed "
+            "rows, published, then that screen, published), then extend, ONE CHUNK → ONE PUBLISH → ONE "
             "DRIVE-TEST, instead of building every entity and every screen and "
             "publishing once at the end. Report the published URL as soon as that "
             "first screen is live, and again on every later publish — the user "
@@ -209,7 +209,7 @@ def _migration_nodes(source: str) -> list[dict]:
             "IS IN SCOPE, also invoke Skill `outsystems-ui-exactness` before any Mentor "
             "UI / Theme turn: literal hex/px CLAIMS, design-pack or DesignBrief "
             "claim tables (same shape as "
-            "the `outsystems-ui-exactness` skill's `design-pack-templates.md`), "
+            "the `outsystems-ui-exactness` skill's Design pack), "
             "DOM-before-CSS on OSUI chrome, one publish then claim verify — "
             "no soft 'closer to Figma' remold loops. This step owns ALL the work: do your "
             "own smoke checks and fix everything you find BEFORE marking the "
@@ -240,7 +240,7 @@ def _migration_nodes(source: str) -> list[dict]:
                 "The pre-build design gate is mandatory — the picked design is spec-checked and visually QA'd before the screen it describes is built",
                 "You pick from a representative set of screens, not a full set — the rest of the chosen design is drawn while the build is already running",
                 "Creates the app, the data model and the seed data straight away, in parallel with the design — none of it depends on the look",
-                "First screen first: the first publish is a screen you can open and navigate, not an empty data model",
+                "First screen first: after the data model's publish, the next publish is a screen you can open and navigate",
                 "Builds the remaining screens and logic via the OutSystems Mentor flow, one chunk → one publish → one drive-test",
                 "When Figma is in scope: Skill outsystems-ui-exactness (CLAIMS + claim tables) before Mentor UI/Theme",
                 "Publishes on the tenant continuously and posts the URL, so you can open the app while the run is still going",
@@ -416,7 +416,7 @@ def _migration_nodes(source: str) -> list[dict]:
             "Score how faithfully each built screen matches its Figma frame — "
             f"gate passes at ≥{DESIGN_PASS_THRESHOLD_PCT}% of screens PASS",
             "Design QA: READ-ONLY scorer for Skill `outsystems-ui-exactness` "
-            "(the `outsystems-ui-exactness` skill's `UI-Exactness.md`, in the `outsystems` plugin) — the single "
+            "(the `outsystems-ui-exactness` skill, in the `outsystems-design-to-app` plugin) — the single "
             "screen design-parity law. NEVER fixes, edits, or publishes; "
             "deviations are screen FAILs for the design-fidelity gate (fixes "
             "belong to the agent/developer re-run). Delegate to the reviewer "

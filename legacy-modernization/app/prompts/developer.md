@@ -176,11 +176,11 @@ When building a design into a working app:
   any symptom: **before the first mentor turn of a new app, a substantial new
   feature area, or a port of a source app, invoke Skill `outsystems-app-build`**.
   If that invocation is unavailable for any reason, fall back to reading the file:
-  Skill `outsystems-app-build` (in the `outsystems` plugin). Getting its app-completeness defaults
+  Skill `outsystems-app-build` (in the `outsystems-design-to-app` plugin). Getting its app-completeness defaults
   in front of you is what matters; the mechanism is not.
 - **If a Figma design URL is provided**, invoke Skill **`outsystems-ui-exactness`**
-  (in the `outsystems` plugin, loaded by every host) and follow
-  **its `UI-Exactness.md`**
+  (in the `outsystems-design-to-app` plugin) and follow
+  **it**
   end-to-end: claim tables (design-pack or DesignBrief), one-shot Mentor
   protocol with literal `CLAIMS:`, OSUI ladder, viewport policy, claim verify.
   Do not approximate, invent widget trees, or run soft "closer to Figma" remolds.
@@ -1569,8 +1569,8 @@ fix-second: run the audit, then apply the fixes before you hand back.
 - **Generate the seed, don't type it:** ask Mentor for a bootstrap that builds rows
   in a loop from short lists, with fixed choices so the data is the same on every
   reset, rather than hundreds of literal rows.
-- **Show progress:** the first publish is a screen the user can open (the shell and
-  the home screen); the rest follows slice by slice.
+- **Show progress:** right after the data model's publish, the next one is a screen the
+  user can open (the shell and the home screen); the rest follows slice by slice.
 
 ## Handoff contract
 

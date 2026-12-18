@@ -300,7 +300,7 @@ what makes a long build followable.
 write the detailed plan yourself instead of delegating to the `planner` — which is
 allowed, and is the normal path for a small app — you are the one deciding what
 gets built, so the defaults are yours to include. `Read`
-Skill `outsystems-app-build` (it ships in the `outsystems` plugin) and put each of its
+Skill `outsystems-app-build` (it ships in the `outsystems-design-to-app` plugin) and put each of its
 app-completeness defaults in the plan as its own item: ER diagram, login/logout
 wired, seed data per entity, and the rest.
 They ship **whether or not the user asked** — "it wasn't in the request" is not a
