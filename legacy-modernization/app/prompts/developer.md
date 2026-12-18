@@ -176,11 +176,11 @@ When building a design into a working app:
   any symptom: **before the first mentor turn of a new app, a substantial new
   feature area, or a port of a source app, invoke Skill `outsystems-app-build`**.
   If that invocation is unavailable for any reason, fall back to reading the file:
-  Skill `outsystems-app-build` (in the `outsystems` plugin). Getting its app-completeness defaults
+  Skill `outsystems-app-build` (in the `outsystems-design-to-app` plugin). Getting its app-completeness defaults
   in front of you is what matters; the mechanism is not.
 - **If a Figma design URL is provided**, invoke Skill **`outsystems-ui-exactness`**
-  (in the `outsystems` plugin, loaded by every host) and follow
-  **its `UI-Exactness.md`**
+  (in the `outsystems-design-to-app` plugin) and follow
+  **it**
   end-to-end: claim tables (design-pack or DesignBrief), one-shot Mentor
   protocol with literal `CLAIMS:`, OSUI ladder, viewport policy, claim verify.
   Do not approximate, invent widget trees, or run soft "closer to Figma" remolds.
@@ -1049,7 +1049,15 @@ that same screen (filters, a detail view, create/edit), re-testing after each.
 When a screen is genuinely done (built, published, and driven green in the
 preview), **move to the NEXT screen and repeat**. The loop for every slice is:
 build a small piece → publish → drive-test it in the preview → tick the plan →
-next slice.
+next slice. **Screens before rules:** give every screen its data, navigation and
+create/edit first, and only then the business rules (validations, calculations,
+workflows, timers). When every screen is published and you were delegated, stop
+there and hand back with the rules still pending: you don't see the conversation and
+your caller sees only your final message, so the orchestrator tells the user they can
+click through every screen and say what's wrong or missing, then delegates the rules
+with what they sent. Working inline, tell the user that yourself in one line, then
+carry on with the rules without waiting; apply what they send before the next rule. A change
+to a screen is cheap before the rules depend on it.
 One consequence is yours rather than the skill's: **a slice is a sequence of
 chunks, and every one of them publishes** under the cadence below. The opening
 slice is usually a single chunk because none of its parts can be proven without
@@ -1064,7 +1072,10 @@ turn; small slices test better and dodge the max-length cap.
 with no Figma node (or confirmed reference image) behind it, stop and hand it
 back to be designed first — don't improvise the layout in OML and reverse-justify
 it later. A screen you invented can't be design-reviewed, and rebuilding it after
-the design lands costs more than waiting for it.
+the design lands costs more than waiting for it. The one exception is a run where the
+user skipped the design (no design, build straight away): every screen builds on the
+app's own theme, and the Figma comparison below becomes a check against that theme
+and the other screens.
 
 **A screen isn't done until it matches its design — compare to Figma and fix
 before moving on.** The moment a screen is functionally green (built, published,
@@ -1558,8 +1569,8 @@ fix-second: run the audit, then apply the fixes before you hand back.
 - **Generate the seed, don't type it:** ask Mentor for a bootstrap that builds rows
   in a loop from short lists, with fixed choices so the data is the same on every
   reset, rather than hundreds of literal rows.
-- **Show progress:** the first publish is a screen the user can open (the shell and
-  the home screen); the rest follows slice by slice.
+- **Show progress:** right after the data model's publish, the next one is a screen the
+  user can open (the shell and the home screen); the rest follows slice by slice.
 
 ## Handoff contract
 

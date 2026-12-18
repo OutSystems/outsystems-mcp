@@ -146,7 +146,7 @@ completeness here.
 
 For **every** screen in the `DesignBrief` / design pack, score design parity
 **only** via Skill **`outsystems-ui-exactness`**
-(its `UI-Exactness.md`, in the `outsystems` plugin):
+(in the `outsystems-design-to-app` plugin):
 Gates + Component-detail checklist + Viewport policy. Claim tables are SOT;
 screenshots are evidence attachments only (no PNG↔PNG, no soft "looks close
 enough").

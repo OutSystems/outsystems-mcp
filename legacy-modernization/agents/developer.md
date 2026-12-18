@@ -67,8 +67,8 @@ writing their files" is the in-app rule. Here the files are the tests: read and 
 
 Call the Skills the playbook invokes with `Skill`, unchanged. `outsystems-handover-docs`
 ships in this plugin. `outsystems-ui-exactness`, `outsystems-osui-idioms`,
-`outsystems-css-theming`, `outsystems-block-editing` and `outsystems-auth-and-deploy` ship in
-the `outsystems` plugin, as do `outsystems-app-build` and `outsystems-ui-recipes`, which are
+`outsystems-css-theming`, `outsystems-block-editing` and `outsystems-auth-and-deploy`
+ship in the `outsystems-design-to-app` plugin on Claude Code (the `outsystems` plugin carries them on Cursor and Kiro), as do `outsystems-app-build` and `outsystems-ui-recipes`, which are
 already preloaded above. If one of them isn't in your context, say so in your handoff rather
 than guessing its rules.
 

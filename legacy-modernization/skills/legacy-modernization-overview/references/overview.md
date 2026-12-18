@@ -94,7 +94,8 @@ checked and resumed.
 - An OutSystems Developer Cloud tenant with Mentor available to the AI agent,
   reached through the OutSystems MCP server.
 - The `outsystems` plugin installed beside this one: its MCP server reaches the
-  tenant, and the Design, Build and Fix skills under "Which skill" ship in it.
+  tenant. The `outsystems-design-to-app` plugin carries the Design, Build and Fix
+  skills under "Which skill".
 - Access on that tenant: legacy modernization is in limited availability, and
   access is per tenant, requested from OutSystems. Once a tenant has it, Lotus
   Notes is on by default; other languages are enabled on request.
@@ -133,20 +134,20 @@ Either way, the agent runs that workflow with the skills below.
 Each skill is a playbook the agent loads when the work calls for it,
 including the traps that pass every visible check and still break.
 
-The Design, Build and Fix skills ship in the `outsystems` plugin; the others
+The Design, Build and Fix skills ship in the `outsystems-design-to-app` plugin; the others
 ship in this one.
 
 | Stage | Skill | Ships in | What it covers |
 |---|---|---|---|
 | Extract | `legacy-requirements-extraction` | legacy-modernization | legacy source into requirements and a Business Specification |
-| Design | `outsystems-figma-design-source` | outsystems | colours, spacing and geometry from Figma |
-| Design | `outsystems-ui-exactness` | outsystems | built screens measurably faithful to the design |
-| Design | `outsystems-osui-idioms` | outsystems | standard OutSystems UI blocks before custom styling |
-| Build | `outsystems-app-build` | outsystems | data, seed, screens, publish and verify |
-| Build | `outsystems-ui-recipes` | outsystems | sorting, paging, filters, wizards, languages |
-| Fix | `outsystems-block-editing` | outsystems | shared navigation, header and footer |
-| Fix | `outsystems-css-theming` | outsystems | why a style shows nothing, fixed at the cause |
-| Fix | `outsystems-auth-and-deploy` | outsystems | real sign-in and deploy failures with no visible cause |
+| Design | `outsystems-figma-design-source` | outsystems-design-to-app | colours, spacing and geometry from Figma |
+| Design | `outsystems-ui-exactness` | outsystems-design-to-app | built screens measurably faithful to the design |
+| Design | `outsystems-osui-idioms` | outsystems-design-to-app | standard OutSystems UI blocks before custom styling |
+| Build | `outsystems-app-build` | outsystems-design-to-app | data, seed, screens, publish and verify |
+| Build | `outsystems-ui-recipes` | outsystems-design-to-app | sorting, paging, filters, wizards, languages |
+| Fix | `outsystems-block-editing` | outsystems-design-to-app | shared navigation, header and footer |
+| Fix | `outsystems-css-theming` | outsystems-design-to-app | why a style shows nothing, fixed at the cause |
+| Fix | `outsystems-auth-and-deploy` | outsystems-design-to-app | real sign-in and deploy failures with no visible cause |
 | Prove | `outsystems-test-evidence-pack` | legacy-modernization | the re-runnable test toolkit: one browser test per requirement |
 | Prove | `outsystems-handover-docs` | legacy-modernization | Business Specification and Implementation Report |
 

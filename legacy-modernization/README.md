@@ -52,7 +52,7 @@ Extraction needs your tenant enabled for it. On an enabled tenant it currently r
 | `legacy-modernization-overview` | the Legacy Modernization overview page behind `/how-it-works` |
 
 The roles also use the general Mentor build skills, which aren't specific to legacy
-modernization and ship in the `outsystems` plugin: `outsystems-app-build`,
+modernization and ship in the `outsystems-design-to-app` plugin: `outsystems-app-build`,
 `outsystems-ui-recipes`, `outsystems-block-editing`, `outsystems-css-theming`,
 `outsystems-osui-idioms`, `outsystems-ui-exactness`, `outsystems-figma-design-source` and
 `outsystems-auth-and-deploy`. The `designer`, `developer` and `reviewer` roles preload
@@ -73,8 +73,9 @@ from the same marketplace:
 claude plugin install legacy-modernization@outsystems
 ```
 
-The `developer` role reads the OutSystems UI references of the `outsystems-design-to-app`
-plugin, so install that one too:
+The `designer`, `developer` and `reviewer` roles preload the Mentor build skills of the
+`outsystems-design-to-app` plugin, and the `developer` role reads its OutSystems UI
+references, so install that one too:
 
 ```bash
 claude plugin install outsystems-design-to-app@outsystems
@@ -96,7 +97,7 @@ In your Team Marketplace, import `OutSystems/outsystems-mcp` and enable the
 The folder follows the [agent-plugins.org 1.0.0](https://agent-plugins.org/specification)
 layout for skills. Hosts that load skills from a folder, such as
 Codex or Kiro, can copy `skills/*` into their skills directory. They get the skills,
-but not the commands or the subagent roles. Copy the `outsystems` plugin's skills the same way.
+but not the commands or the subagent roles. Copy the `outsystems` and `outsystems-design-to-app` plugins' skills the same way.
 
 ## Dependencies
 

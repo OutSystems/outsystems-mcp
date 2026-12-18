@@ -28,6 +28,11 @@ GOOD = """# Northwind Orders — Implementation Report
 
 REQ-001 and REQ-002 are built; RULE-012 is Changed.
 
+### What is missing and why
+
+- **Approvals by region (1, REQ-002):** approvers see their pending orders, but only one region was driven, because the test data has a single region.
+- **Page speed (1, NFR-03):** pages are built, but load time can't be measured here, because this environment has no load-testing tool.
+
 ## 5. Requirements list
 
 | Req ID | Type | Source id | Description | Status | Tested | Built as | Evidence |
@@ -1870,3 +1875,341 @@ class PinnedInventoryTest(unittest.TestCase):
                     with self.subTest(file=name, at=m.group(0)):
                         self.assertIn("pinned_requirements.json", flat)
         self.assertGreaterEqual(found, 5)  # positive control: the matcher still finds the invocations
+
+
+# The report states only its own revision, and explains every open id by reason.
+# Each failing case below fails on the checker before these two rules existed.
+_MISSING_BLOCK = GOOD[GOOD.index("### What is missing and why"):GOOD.index("## 5. Requirements list")]
+_NO_BLOCK = GOOD.replace(_MISSING_BLOCK, "")
+_META = "| Item | Value |\n|---|---|\n| Environment | Development, revision 107 |\n\n"
+
+
+def _at_107(text: str) -> str:
+    """GOOD with the revision-107 meta row and one more line of section-0 prose."""
+    return GOOD.replace("## 0. Cover and summary\n\n", "## 0. Cover and summary\n\n" + _META).replace(
+        "RULE-012 is Changed.\n", "RULE-012 is Changed.\n\n" + text + "\n")
+
+
+class ClientTextTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.requirements = self.dir / "requirements.json"
+        rows = [{"id": i, "tier": "functional", "text": i, "source_slug": "06"} for i in SPEC_IDS]
+        self.requirements.write_text(json.dumps({"schema": "spec_projection.v1", "requirements": rows}),
+                                     encoding="utf-8")
+
+    def run_check(self, report: str, name: str = "report.md"):
+        path = self.dir / name
+        path.write_text(report, encoding="utf-8")
+        return check_report_ids.check(self.requirements, path)[0]
+
+    def named(self, report: str, name: str = "Orders-r107-report.md"):
+        return self.run_check(report, name)
+
+    def assertHas(self, problems, needle: str) -> None:
+        self.assertTrue(any(needle in p for p in problems), "{!r} not in {}".format(needle, problems))
+
+    def test_the_current_revision_may_be_stated(self) -> None:
+        report = _at_107("The Test Evidence Pack has 31 tests, 30 passing on revision 107 (rev 107, r107).")
+        self.assertEqual(self.named(report), [])
+
+    def test_another_revision_or_a_changelog_line_fails(self) -> None:
+        for line, needle in (
+            ("Why the tested figure rose since revision 97: three journeys were re-driven.", "revision 97"),
+            ("Revisions 98 to 107: the approval screen was fixed.", "Revisions 98 to 107"),
+            ("Assumption (rev 97): approvers see one region.", "rev 97"),
+            ("Approval route (rev 22) passed.", "rev 22"),
+            ("REQ-002 stays PARTIAL (recheck r52).", "r52"),
+            ("Revision 105: the export was re-driven.", "Revision 105"),
+            ("The gate passed on loop 2.", "loop 2"),
+            ("Nothing in the build changed since the last report.", "since the last report"),
+        ):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), needle)
+
+    def test_a_changed_in_rev_column_fails(self) -> None:
+        report = _at_107("| Screen | Changed in rev |\n|---|---|\n| Approvals | 104 |")
+        self.assertHas(self.named(report), "'Changed in rev'")
+
+    def test_a_business_term_with_revision_in_it_passes(self) -> None:
+        # CAE is the spec's own acronym (appendix A quotes it), so its revision is the record's.
+        report = _at_107("Each claim keeps its CAE revision 2 form and the CAE revision history the spec asks for; "
+                         "the revision of a claim is set by the clerk.").replace(
+            "| NFR-03 | none | spec 09 |", "| NFR-03 | none | spec 09, CAE form |")
+        self.assertEqual(self.named(report), [])
+
+    def test_appendix_a_quotes_the_spec_verbatim_whatever_revision_it_names(self) -> None:
+        report = _at_107("").replace("| NFR-03 | none | spec 09 |", "| NFR-03 | none | spec 09, revision 3 |")
+        self.assertEqual(self.named(report), [])
+
+    def test_revision_history_needs_the_users_request(self) -> None:
+        history = "### Revision history\n\n- Revision 98: the approval screen was fixed."
+        self.assertHas(self.named(_at_107(history)), "a `Revision history` section")
+        marked = _at_107("<!-- revision-history: requested by the user -->\n\n" + history)
+        self.assertEqual(self.named(marked), [])
+
+    def test_a_requested_history_section_still_keeps_history_out_of_the_rest(self) -> None:
+        report = _at_107("<!-- revision-history: requested by the user -->\n\nThe figure rose since revision 97.\n\n"
+                         "### Revision history\n\n- Revision 98: the approval screen was fixed.")
+        self.assertHas(self.named(report), "revision 97")
+
+    def test_the_intermediate_title_names_its_validator_loop(self) -> None:
+        report = _at_107("").replace("# Northwind Orders — Implementation Report",
+                                     "# Northwind Orders — Implementation Report (intermediate, validator loop 2)")
+        self.assertEqual(self.named(report, "Orders-r107-intermediate-report.md"), [])
+
+    def test_without_a_revision_in_the_name_the_first_one_stated_is_the_reports_own(self) -> None:
+        self.assertHas(self.run_check(_at_107("The figure rose after revision 97.")), "revision 97")
+        self.assertEqual(self.run_check(_at_107("")), [])
+
+    def test_open_ids_without_a_reason_list_fail(self) -> None:
+        problems = self.run_check(_NO_BLOCK)
+        self.assertHas(problems, "2 spec ids are not implemented and validated (REQ-002, NFR-03)")
+        self.assertHas(problems, "### What is missing and why")
+
+    def test_an_open_id_in_no_group_fails(self) -> None:
+        report = GOOD.replace("- **Page speed (1, NFR-03):** pages are built, but load time can't be measured here, "
+                              "because this environment has no load-testing tool.\n", "")
+        self.assertHas(self.run_check(report), "1 open spec id is in no reason group: NFR-03")
+
+    def test_an_open_id_in_two_groups_fails(self) -> None:
+        report = GOOD.replace("- **Page speed (1, NFR-03):**", "- **Page speed (2, NFR-03, REQ-002):**")
+        self.assertHas(self.run_check(report), "REQ-002 is already explained at line")
+
+    def test_a_passing_id_listed_as_open_fails(self) -> None:
+        report = GOOD.replace("- **Page speed (1, NFR-03):**", "- **Page speed (2, NFR-03, REQ-001):**")
+        self.assertHas(self.run_check(report), "REQ-001 is implemented and validated; list only the open ids")
+
+    def test_a_group_without_a_reason_fails(self) -> None:
+        report = re.sub(r"(?m)^(- \*\*Page speed \(1, NFR-03\):\*\*).*$", r"\1", GOOD)
+        self.assertHas(self.run_check(report), "the group has no reason")
+
+    def test_a_group_whose_count_is_wrong_fails(self) -> None:
+        report = GOOD.replace("- **Page speed (1, NFR-03):**", "- **Page speed (3, NFR-03):**")
+        self.assertHas(self.run_check(report), "the group says 3 but lists 1 id")
+
+    def test_a_group_without_a_count_fails(self) -> None:
+        report = GOOD.replace("- **Page speed (1, NFR-03):**", "- **Page speed, NFR-03:**")
+        self.assertHas(self.run_check(report), "has no `(<n>, ...)` count")
+
+    def test_a_group_may_list_its_ids_on_continuation_lines(self) -> None:
+        report = GOOD.replace("- **Page speed (1, NFR-03):** pages", "- **Page speed (1):**\n  NFR-03: pages")
+        self.assertEqual(self.run_check(report), [])
+
+    def test_the_gate_figure_doesnt_wait_on_the_client_text(self) -> None:
+        path = self.dir / "Orders-r107-intermediate-report.md"
+        path.write_text(_NO_BLOCK.replace("RULE-012 is Changed.", "RULE-012 is Changed since revision 97."),
+                        encoding="utf-8")
+        self.assertEqual(check_report_ids.implemented_and_tested_figure(self.requirements, path), ((3, 5), []))
+
+
+# Copilot review on the first round: each failing case fails on that round's checker.
+_APPS = ("| App | Built as |\n|---|---|\n| Orders | Orders, revision 107 |\n| OrdersData | OrdersData, revision 12 |\n\n")
+
+
+class ClientTextReviewTest(unittest.TestCase):
+    setUp = ClientTextTest.setUp
+    run_check = ClientTextTest.run_check
+    named = ClientTextTest.named
+    assertHas = ClientTextTest.assertHas
+
+    def test_the_report_is_read_once_inside_the_guard(self) -> None:
+        path = self.dir / "Orders-r107-report.md"
+        path.write_text(GOOD, encoding="utf-8")
+        real, reads = check_report_ids.read, []
+
+        def read_once(p: Path) -> str:
+            if p == path:
+                reads.append(p)
+                if len(reads) > 1:
+                    raise ValueError("report.md: can't be read (gone)")
+            return real(p)
+
+        check_report_ids.read = read_once
+        self.addCleanup(setattr, check_report_ids, "read", real)
+        self.assertEqual(check_report_ids.check(self.requirements, path)[0], [])
+
+    def test_another_apps_current_revision_named_after_it_passes(self) -> None:
+        report = _at_107(_APPS + "OrdersData revision 12 holds the customer records; OrdersData is at revision 12.")
+        self.assertEqual(self.named(report), [])
+
+    def test_an_earlier_revision_of_another_app_still_fails(self) -> None:
+        self.assertHas(self.named(_at_107(_APPS + "OrdersData revision 11 had no customer records.")),
+                       "'revision 11'")
+
+    def test_a_number_after_the_revision_is_not_a_second_revision(self) -> None:
+        self.assertEqual(self.named(_at_107("The run covers revision 107 and 31 browser tests.")), [])
+
+    def test_a_list_of_revisions_still_fails(self) -> None:
+        for line in ("Revision 98 and revision 99 fixed the export.", "Revisions 98 and 107 fixed it.",
+                     "Revision 98 to 107 fixed it."):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), "cites a revision other than the report's own")
+
+    def test_a_soft_wrapped_revision_is_still_read(self) -> None:
+        report = _at_107("Approval route (rev\n22) passed.")
+        line = report.splitlines().index("Approval route (rev") + 1
+        self.assertHas(self.named(report), "Orders-r107-report.md:{}: 'rev 22'".format(line))
+
+    def test_a_soft_wrapped_revision_in_appendix_a_is_still_the_spec_text(self) -> None:
+        report = _at_107("").replace("| NFR-03 | none | spec 09 |",
+                                     "| NFR-03 | none | spec 09 |\n\nThe spec text is from\nrevision 3 of the form.")
+        self.assertEqual(self.named(report), [])
+
+    def test_the_reason_list_outside_section_0_fails(self) -> None:
+        report = _NO_BLOCK.replace("## A. Traceability", _MISSING_BLOCK + "## A. Traceability")
+        self.assertHas(self.run_check(report), "belongs under section 0 as a `###` heading")
+
+    def test_the_reason_list_at_another_level_fails(self) -> None:
+        report = GOOD.replace("### What is missing and why", "#### What is missing and why")
+        self.assertHas(self.run_check(report), "belongs under section 0 as a `###` heading")
+
+    def test_an_id_the_spec_doesnt_have_in_a_reason_group_fails(self) -> None:
+        problems = self.run_check(GOOD.replace("- **Page speed (1, NFR-03):**",
+                                               "- **Page speed (1, NFR-03, REQ-999):**"))
+        self.assertHas(problems, "REQ-999 is not an open spec id")
+        self.assertHas(problems, "the group says 1 but lists 2 ids")
+
+    def test_an_encoding_or_standard_in_a_reason_is_not_an_id(self) -> None:
+        report = GOOD.replace("no load-testing tool.", "no load-testing tool; logs are UTF-8 with ISO-8601 dates.")
+        self.assertEqual(self.run_check(report), [])
+
+    def test_a_hash_before_the_number_still_names_a_revision(self) -> None:
+        for line in ("Fixed in revision #97.", "Fixed in rev. #97."):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), "97")
+
+    def test_a_stale_revision_in_the_meta_table_fails(self) -> None:
+        report = _at_107("").replace("| Environment | Development, revision 107 |",
+                                     "| Environment | Development |\n| Build revision | 97 (published 2026-10-18) |")
+        self.assertHas(self.named(report), "'revision 97'")
+
+    def test_the_current_revision_in_the_meta_table_passes(self) -> None:
+        report = _at_107("").replace("| Environment | Development, revision 107 |",
+                                     "| Environment | Development |\n| Build revision | 107 (published 2026-10-18) |")
+        self.assertEqual(self.named(report), [])
+
+    def test_an_unversioned_report_infers_its_revision_beside_the_packs(self) -> None:
+        text = _at_107("")
+        problems = check_report_ids.revision_history("report.md", "report.md",
+                                                     check_report_ids.strip_fences(text.splitlines()), text, [106])
+        self.assertEqual(problems, [])
+
+    def test_an_unversioned_reports_first_revision_may_be_a_tag(self) -> None:
+        report = GOOD.replace("REQ-001 and REQ-002 are built", "At r107, REQ-001 and REQ-002 are built")
+        problems = self.run_check(report.replace("RULE-012 is Changed.", "RULE-012 is Changed on revision 108."))
+        self.assertHas(problems, "'revision 108'")
+        self.assertFalse(any("'r107'" in p for p in problems), problems)
+
+    def test_a_reason_list_in_an_html_comment_doesnt_count(self) -> None:
+        report = _NO_BLOCK.replace("## 5. Requirements list",
+                                   "<!--\n" + _MISSING_BLOCK + "-->\n\n## 5. Requirements list")
+        self.assertHas(self.run_check(report), "section 0 has no `### What is missing and why` list")
+
+    def test_a_short_reason_is_still_a_reason(self) -> None:
+        report = re.sub(r"(?m)^(- \*\*Page speed \(1, NFR-03\):\*\*).*$", r"\1 SMTP unavailable.", GOOD)
+        self.assertEqual(self.run_check(report), [])
+
+    def test_a_revision_label_prefix_fails_even_with_the_reports_own(self) -> None:
+        for line, label in (("Revision 107: the approval screen was fixed.", "Revision 107"),
+                            ("- Rev 107: the approval screen was fixed.", "Rev 107"),
+                            ("- **r107** — re-driven the export.", "r107"),
+                            ("| Approvals | Revision 107: fixed |", "Revision 107")):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), "{!r} labels a line with a revision".format(label))
+
+    def test_current_state_wording_with_the_revision_mid_sentence_passes(self) -> None:
+        report = _at_107("Tested on revision 107: 97 of 97 pass.\n\n- 30 passing on revision 107.")
+        self.assertEqual(self.named(report), [])
+
+    def test_an_uppercase_requirement_id_opening_a_line_is_not_a_revision(self) -> None:
+        for line in ("- **R12** — Users can export the ledger.", "### R3 — Reporting\n\nThe reports.",
+                     "| R7 | Ledger export |\n|---|---|\n| R8 | Audit trail |"):
+            with self.subTest(line=line):
+                self.assertEqual(self.named(_at_107(line)), [])
+
+    def test_a_lowercase_tag_or_revision_word_as_a_label_still_fails(self) -> None:
+        for line, label in (("- **r107** — re-driven the export.", "r107"),
+                            ("Revision 107: the approval screen was fixed.", "Revision 107"),
+                            ("REV 107: the approval screen was fixed.", "REV 107")):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), "{!r} labels a line with a revision".format(label))
+
+    # A business record's own revision is not the app's (an OS-pavandontha review on the mcp copy).
+    BUSINESS_LINES = (
+        "Each part stores its drawing revision 4 value in the Drawing entity.",
+        "The legacy invoice form (Form 22, revision 3) is rebuilt as the Invoice screen.",
+        # A record that has a screen keeps its own revision: `screen` comes after the number, not before.
+        "The Document Revision 2 screen lists changes.",
+        "The quality rule follows ISO 9001 revision 2015.",
+        "The legacy screen ORD100 rev 3 is rebuilt.",
+        "Tariff code r22 applies to refrigerants.",
+        "The picking route covers loop 2 of the conveyor.",
+        "The batch retries each order in a loop 3 times.",
+        "An order is flagged when no shipment was logged since the last report from the warehouse.",
+        "Each part keeps its `revision 4` value.",
+    )
+
+    def test_a_business_records_own_revision_passes(self) -> None:
+        for line in self.BUSINESS_LINES:
+            with self.subTest(line=line):
+                self.assertEqual(self.named(_at_107(line)), [])
+
+    def test_a_description_cell_repeats_the_spec_whatever_revision_it_names(self) -> None:
+        report = _at_107("").replace("| Credit limit needs approval |", "| A new document starts at revision 1 |")
+        report = report.replace("| Orders over the credit limit need approval |",
+                                "| A new document starts at revision 1 |")
+        self.assertEqual(self.named(report), [])
+
+    def test_build_history_after_a_platform_word_or_an_id_still_fails(self) -> None:
+        for line, needle in (("The app was published in ODC revision 97.", "'revision 97'"),
+                             ("REQ-002 was PASS revision 97.", "'revision 97'"),
+                             ("REQ-002 revision 97 fixed the filter.", "'revision 97'"),
+                             ("The gate passed on loop 2.", "'loop 2' is build history"),
+                             ("The validator re-ran since the last report.", "'since the last report' is build "
+                                                                             "history")):
+            with self.subTest(line=line):
+                problems = self.named(_at_107(line))
+                self.assertHas(problems, needle)
+                self.assertHas(problems, "code span")
+
+    def test_history_after_a_history_word_or_an_app_screen_fails(self) -> None:
+        for line in ("Previously revision 98 dropped the approval step.",
+                     "The Orders screen revision 98 lost its filter.",
+                     "Bugfix revision 98 restored the export.",
+                     "Formerly revision 98 had no export."):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), "'revision 98'")
+
+    def test_build_context_is_read_in_the_same_sentence_only(self) -> None:
+        for line in ("The app retries each order in a loop 3 times.",
+                     "The app is live. The picking route covers loop 2 of the conveyor.",
+                     "The report lists the routes. The picking route covers loop 2 of the conveyor."):
+            with self.subTest(line=line):
+                self.assertEqual(self.named(_at_107(line)), [])
+        self.assertHas(self.named(_at_107("The app is live. The gate passed on loop 2.")), "'loop 2' is build history")
+
+    def test_build_words_need_a_whole_word(self) -> None:
+        for line in ("Since reporting is read-only, approvers can't edit it.",
+                     "Since publishing needs a role, only admins see the button.",
+                     "The document follows loop 2 of the revision process."):
+            with self.subTest(line=line):
+                self.assertEqual(self.named(_at_107(line)), [])
+
+    def test_a_build_environment_acronym_makes_the_revision_the_apps(self) -> None:
+        for line in ("REQ-002 was re-driven on UAT revision 97.", "Design QA revision 97 scored every screen."):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), "'revision 97'")
+
+    def test_an_acronym_the_spec_doesnt_use_is_not_a_business_term(self) -> None:
+        self.assertHas(self.named(_at_107("Each claim keeps its CAE revision 2 form.")), "'revision 2'")
+
+    def test_plural_revisions_and_ing_build_words_are_still_history(self) -> None:
+        for line, needle in (("All checks have passed since the previous revisions were published.", "since"),
+                             ("The export has been available since previous revisions.", "since"),
+                             ("Publishing succeeded on loop 2.", "'loop 2' is build history"),
+                             ("Rebuilding completed on loop 2.", "'loop 2' is build history")):
+            with self.subTest(line=line):
+                self.assertHas(self.named(_at_107(line)), needle)
+        self.assertEqual(self.named(_at_107("Since publishing needs a role, only admins see the button.")), [])

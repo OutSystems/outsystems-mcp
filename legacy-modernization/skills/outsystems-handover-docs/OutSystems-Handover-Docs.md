@@ -159,6 +159,29 @@ revision nobody can read: name it `<AppName>-r<last verified revision>-at-expiry
   number unless asked.
 - **Implementation Report** = *what was built and drive-tested*, at one specific
   revision: screens, coverage tables, drive verdicts, live screenshots, diagrams.
+  It names **only that revision** (the meta row, and "30 passing on revision 107"
+  style statements of the current run; the revision the Test Evidence Pack's run
+  tested, its `summary.json` `revision`, which the checker allows when it is given
+  the pack with `--matrix`; in a multi-app report, each built app's
+  current revision, stated in section 0's apps table and named right after the app,
+  `OrdersData revision 12`): no other revision number, no per-revision
+  fix lists, no "(rev 22)" tags, no validator or design-QA loop numbers ("loop 2"),
+  no "Changed in rev" column, and no revision used as a label at the start of a
+  line, list item, heading or table cell ("Revision 107: …", "- **r107** — …"),
+  even the report's own. A business record's own revision is not the app's: name
+  the thing it belongs to ("drawing revision 4", "Form 22, revision 3", "ISO 9001
+  revision 2015", an acronym the spec uses such as "CAE revision 2") or write it as a
+  code span (`` `revision 4` ``). A history word, an app UI element or a build
+  environment right before a revision makes it the app's, so these fail: "Previously
+  revision 98 …", "Bugfix revision 98 …", "the Orders screen revision 98 …",
+  "re-driven on UAT revision 97", "Design QA revision 97". A loop of the business
+  ("loop 2 of the conveyor") is not a validator loop. History goes
+  in only when the user asks for it, under a `Revision history` heading with
+  `<!-- revision-history: requested by the user -->` in the report. And it explains
+  every spec id that is not implemented and validated in section 0's
+  `### What is missing and why`: one item per reason,
+  `- **<what> (<n>, <ids>):** <why, in plain words>`, each open id in exactly one
+  item. `scripts/check_report_ids.py` fails a report that breaks either rule.
 
 ### One skeleton, two sides
 
@@ -257,5 +280,6 @@ its own homework.
 A pure CSS/cosmetic publish still bumps the revision, so a rev-stamped Report goes
 stale on a change that altered nothing it describes. Write the new `-r<revision>-`
 file anyway (a new revision means a new file — never rewrite the previous one in
-place) and say in its meta table that the content is unchanged from `r<previous>`.
+place), as a full snapshot of this revision: don't name the previous revision or
+say what changed since it.
 The Business Brief is normally revision-agnostic and does not re-stamp.
