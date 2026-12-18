@@ -1,11 +1,13 @@
 """The bundled skills ship once per harness folder (Claude, Cursor, Kiro).
 The Claude copy is the source: `claude/skills/`, or `design-to-app/skills/`
-for design-to-app, which is a Claude plugin of its own. The other two must be
+for design-to-app and the eight Mentor build skills it carries, a Claude plugin of its own. The other two must be
 byte-identical copies, so a fix can never land on one harness only. To sync
 after an edit:
 
-    for s in tenant-architecture app-architecture dependency-impact design-to-app spec-driven-build custom-code; do
-      src=claude/skills; [ "$s" = design-to-app ] && src=design-to-app/skills
+    for s in tenant-architecture app-architecture dependency-impact spec-driven-build custom-code \
+             design-to-app app-build ui-recipes block-editing css-theming osui-idioms ui-exactness \
+             figma-design-source auth-and-deploy; do
+      src=claude/skills; [ -d "design-to-app/skills/outsystems-$s" ] && src=design-to-app/skills
       for dst in cursor/skills kiro/outsystems/skills; do
         rm -rf "$dst/outsystems-$s" && cp -r "$src/outsystems-$s" "$dst/"
       done
@@ -18,11 +20,16 @@ import pytest
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = REPO / "claude" / "skills"
 # design-to-app is the Claude plugin `outsystems-design-to-app`, outside claude/.
-SOURCES = {"outsystems-design-to-app": REPO / "design-to-app" / "skills"}
+# It also carries the eight Mentor build skills.
+DESIGN_TO_APP = REPO / "design-to-app" / "skills"
+BUILD_SKILLS = ["outsystems-app-build", "outsystems-ui-recipes", "outsystems-block-editing",
+                "outsystems-css-theming", "outsystems-osui-idioms", "outsystems-ui-exactness",
+                "outsystems-figma-design-source", "outsystems-auth-and-deploy"]
+SOURCES = {s: DESIGN_TO_APP for s in ["outsystems-design-to-app", *BUILD_SKILLS]}
 COPIES = [REPO / "cursor" / "skills", REPO / "kiro" / "outsystems" / "skills"]
 SKILLS = ["outsystems-tenant-architecture", "outsystems-app-architecture",
           "outsystems-dependency-impact", "outsystems-design-to-app",
-          "outsystems-spec-driven-build", "outsystems-custom-code"]
+          "outsystems-spec-driven-build", "outsystems-custom-code", *BUILD_SKILLS]
 
 
 def _files(root: pathlib.Path):
