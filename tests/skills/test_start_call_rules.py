@@ -21,6 +21,7 @@ BULLETS = {
     "Long-running tools return an id": [
         "Every start call can start a new operation, even with the same arguments",
         "never repeat it to check progress",
+        "A start call that times out, or fails with `UpstreamError` or `InternalError`, may still have started: don't repeat it",
         "load the status tool in the same step as the start tool",
     ],
     "Wait on a long-running operation from a fresh context": ["never the start call"],
@@ -49,11 +50,10 @@ def test_bullet_is_byte_identical_in_all_five_docs(title):
     assert differing == [], f"the {title!r} bullet differs from {rel(DOCS[0])} in: " + ", ".join(differing)
 
 
-@pytest.mark.parametrize("path", DOCS, ids=rel)
 @pytest.mark.parametrize("title", BULLETS)
-def test_bullet_forbids_repeating_a_start_call(path, title):
+def test_bullet_forbids_repeating_a_start_call(title):
     # Act
-    missing = [phrase for phrase in BULLETS[title] if phrase not in bullet(path, title)]
+    missing = [phrase for phrase in BULLETS[title] if phrase not in bullet(DOCS[0], title)]
 
     # Assert
-    assert missing == [], f"{rel(path)}: the {title!r} bullet lost: {missing}"
+    assert missing == [], f"{rel(DOCS[0])}: the {title!r} bullet lost: {missing}"

@@ -353,12 +353,31 @@ def test_mid_session_sign_in_follows_the_setup_md_steps():
 
     # Assert
     assert len(reactive) == 1, "SKILL.md's Authenticating section lost its Reactive paragraph"
-    assert "`setup.md`" in reactive[0], "a mid-session AuthError no longer leads to setup.md's sign-in steps"
+    assert "signs in again by the Lazy steps of that `setup.md` section" in reactive[0], (
+        "a mid-session AuthError no longer leads to setup.md's Lazy sign-in steps"
+    )
     lazy = [p for p in SETUP.read_text(encoding="utf-8").split("\n\n") if p.startswith("**Lazy.**")]
     assert len(lazy) == 1, "setup.md lost its Lazy paragraph"
-    assert "mid-session, even in a session that authenticated earlier." in lazy[0], (
-        "setup.md's Lazy step no longer says a mid-session AuthError signs in again despite an earlier sign-in"
-    )
+    assert (
+        'Do the same whenever a call returns `data.category: "AuthError"` mid-session, '
+        "even in a session that authenticated earlier."
+    ) in lazy[0], "setup.md's Lazy step no longer says a mid-session AuthError signs in again despite an earlier sign-in"
+
+
+def test_claude_desktop_never_repeats_a_start_call_that_failed():
+    # Arrange
+    setup = SETUP.read_text(encoding="utf-8")
+
+    # Act
+    found = re.findall(r"^- \*\*Anything else that errors, or doesn't return\*\*.*$", setup, re.MULTILINE)
+
+    # Assert
+    assert len(found) == 1, "setup.md lost its Claude Desktop 'Anything else that errors' bullet"
+    for phrase in (
+        'is the exception unless it was rejected with `data.category: "AuthError"`',
+        "it may have started, so never call it again, here or in the retries below",
+    ):
+        assert phrase in found[0], f"setup.md's Claude Desktop retry bullet no longer bars repeating a start call: {phrase!r}"
 
 
 def test_readme_lists_every_tool_the_plugin_names():

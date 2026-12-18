@@ -57,12 +57,12 @@ After any skill-doc change, grep for two distinctive phrases from the change acr
 
 ```bash
 PHRASE="<a distinctive substring from your change>"
-for f in claude/skills/outsystems/SKILL.md kiro/outsystems/skills/outsystems/SKILL.md copilot/skill.md cursor/skills/outsystems/SKILL.md SKILL.md; do
+for f in claude/skills/outsystems/SKILL.md claude/skills/outsystems/setup.md kiro/outsystems/skills/outsystems/SKILL.md copilot/skill.md cursor/skills/outsystems/SKILL.md SKILL.md; do
   printf '%s  %s\n' "$(grep -c "$PHRASE" "$f")" "$f"
 done
 ```
 
-All five counts must be equal for a phrase in `## Rules` or in any other lockstepped section, except the main Claude skill's two Design to App lines, which count 1/5 (see "The design-to-app plugin"). If they aren't, the change is incomplete and the PR will create a host-specific drift. A phrase that also appears in a host-specific setup or install section legitimately differs, per the setup-flow exception below. Pick one phrase unique to the lockstepped text and expect 5/5, and a second unique to the setup clause and expect 4/5 with root `SKILL.md` at 0 because it has no setup section. Setup-clause phrases can appear more than once within a single doc when it carries more than one recipe (e.g. `claude/skills/outsystems/setup.md` has both a Claude Code and a Claude Desktop setup section); for the Claude column, count `claude/skills/outsystems/SKILL.md` and `claude/skills/outsystems/setup.md` together — 4/5-with-root-0 is the common case, not a guarantee. Count what your own phrase actually returns in each file and state the real numbers, rather than assuming the pattern. State both counts in the PR.
+The loop prints the Claude skill's `SKILL.md` and `setup.md` on two lines: add them together for its count. All five counts must be equal for a phrase in `## Rules` or in any other lockstepped section, except the main Claude skill's two Design to App lines, which count 1/5 (see "The design-to-app plugin"). If they aren't, the change is incomplete and the PR will create a host-specific drift. A phrase that also appears in a host-specific setup or install section legitimately differs, per the setup-flow exception below. Pick one phrase unique to the lockstepped text and expect 5/5, and a second unique to the setup clause and expect 4/5 with root `SKILL.md` at 0 because it has no setup section. Setup-clause phrases can appear more than once within a single doc when it carries more than one recipe (e.g. `claude/skills/outsystems/setup.md` has both a Claude Code and a Claude Desktop setup section); 4/5-with-root-0 is the common case, not a guarantee. Count what your own phrase actually returns in each file and state the real numbers, rather than assuming the pattern. State both counts in the PR.
 
 ### Exception: setup / installation flows
 
