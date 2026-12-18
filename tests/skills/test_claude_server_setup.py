@@ -55,6 +55,24 @@ LOCAL_SERVER_STEP = re.compile(
     r"\b(?:start|run|launch|enable|turn\s+on)\s+(?:(?:the|an?|your|its)\s+)?(?:[\w-]+\s+){0,2}?MCP\s+server",
     re.IGNORECASE,
 )
+# Text that reads the server as OutSystems' own rather than the user's tenant's.
+# The directory lets a plugin add a server it does not declare only when the
+# users host it; a server the vendor hosts at a fixed https address has to be
+# declared instead, and this plugin cannot declare one, since every tenant has
+# its own address.
+VENDOR_HOSTED = re.compile(
+    r"\bserver\b[^.]{0,200}?\bOutSystems\s+hosts\b"
+    r"|\bOutSystems\s+hosts\s+(?:(?:that|the|this|its|your)\s+)?(?:MCP\s+)?server\b"
+    r"|\b(?:server|MCP)\b[^.]{0,200}?\bhosted\s+(?:by|at)\s+OutSystems\b"
+    r"|\bOutSystems(?:'s?|\u2019s?)\s+(?:own\s+)?(?:MCP\s+)?server\b",
+    re.IGNORECASE,
+)
+# A whole server address written out, which reads as one fixed address the
+# plugin adds. A placeholder such as https://<my-tenant>/mcp is not one.
+CONCRETE_ADDRESS = re.compile(r"https?://(?!<)[A-Za-z0-9.-]+(?::\d+)?/mcp\b")
+# A link to the repository README, whose Troubleshooting and Reset sections
+# also cover the Claude Desktop setup outside the plugin.
+REPOSITORY_README_LINK = re.compile(r"https://github\.com/OutSystems/outsystems-mcp(?:#[a-z0-9-]+)?(?![/\w-])")
 # The pages a listing link may open: the plugin's folder, or a Markdown file in
 # it. The repository root's README holds other harnesses' recipes, the Claude
 # Desktop one included.
@@ -318,7 +336,8 @@ def test_claude_desktop_section_sets_nothing_up_and_points_at_no_setup():
     # Act
     says_claude_code_only = "This plugin connects the server only in Claude Code." in desktop
     sends_to_claude_code = "they can use the OutSystems tools from Claude Code" in desktop
-    changes_nothing = "rather than changing anything yourself" in desktop
+    changes_nothing = "don't change any configuration yourself" in desktop
+    gives_no_steps = "Don't give them steps to connect a server on this host" in desktop
     links = re.findall(r"https://github\.com/OutSystems/outsystems-mcp(#[a-z0-9-]+)?", desktop)
     writes_config = re.search(r"mcpServers[.\s]outsystems`?\s+entry", desktop)
 
@@ -326,7 +345,8 @@ def test_claude_desktop_section_sets_nothing_up_and_points_at_no_setup():
     assert says_claude_code_only, "the Desktop section no longer says the plugin connects the server only in Claude Code"
     assert sends_to_claude_code, "the Desktop section no longer sends the user to Claude Code for the tools"
     assert changes_nothing, "the Desktop section no longer tells the agent to change nothing itself"
-    assert set(links) == {"#troubleshooting"}, f"the Desktop section must link only to troubleshooting, it links: {links}"
+    assert gives_no_steps, "the Desktop section no longer forbids giving steps to connect a server there"
+    assert links == [], f"the Desktop section links the repository README again: {links}"
     assert writes_config is None, f"the Desktop section writes a server entry again: {writes_config.group(0)!r}"
 
 
@@ -351,8 +371,8 @@ def test_readme_tool_list_covers_the_catalog():
     listed = set(re.findall(r"`([a-z]+(?:_[a-z]+)+|health)`", tools))
 
     # Assert
-    assert {"app_list", "mentor_prompt", "deploy_start", "extlib_upload", "env_list", "health"} <= listed
-    assert len(listed) >= 60, f"claude/README.md lists only {len(listed)} tools"
+    assert {"app_list", "mentor_prompt", "deploy_start", "extlib_upload", "env_list", "health", "code_quality_analysis_submit"} <= listed
+    assert len(listed) >= 75, f"claude/README.md lists only {len(listed)} tools"
 
 
 @pytest.mark.parametrize("key", ["homepage", "documentationUrl"])
@@ -386,3 +406,151 @@ def test_listing_link_check_refuses_pages_outside_the_folder(url):
 
     # Assert
     assert link is None, url
+
+
+def test_no_file_says_outsystems_hosts_the_server():
+    # Act
+    hits = matching_lines(VENDOR_HOSTED)
+
+    # Assert
+    assert hits == [], "claude/ reads the server as OutSystems' own again: " + ", ".join(hits)
+
+
+def test_no_file_writes_out_a_server_address():
+    # Act
+    hits = matching_lines(CONCRETE_ADDRESS)
+
+    # Assert
+    assert hits == [], "claude/ writes out a whole server address again: " + ", ".join(hits)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "the MCP server, which OutSystems hosts at `https://<my-tenant>/mcp`",
+        "OutSystems hosts that server.",
+        *wrapped("OutSystems hosts that server"),
+        "a server hosted by OutSystems",
+        "the MCP endpoint, hosted at OutSystems",
+        "OutSystems' own server",
+        "OutSystems\u2019s MCP server",
+    ],
+)
+def test_vendor_check_catches_each_form(line):
+    # Act
+    found = matches(VENDOR_HOSTED, line)
+
+    # Assert
+    assert found, line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "The OutSystems MCP server runs on your own OutSystems tenant",
+        "the MCP server on your own OutSystems tenant",
+        "Connects to your own OutSystems tenant's MCP server over OAuth.",
+        "OutSystems hostsfile",
+        "The viewer is a static page that OutSystems hosts: it reads the folder in your browser.",
+    ],
+)
+def test_vendor_check_allows_the_users_own_tenant(line):
+    # Act
+    found = matches(VENDOR_HOSTED, line)
+
+    # Assert
+    assert found == [], line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "for example `https://mycompany.outsystems.dev/mcp`",
+        "https://acme.outsystems.app/mcp/",
+        "http://localhost:8080/mcp",
+        "https://10.0.0.1/mcp",
+    ],
+)
+def test_address_check_catches_a_written_out_address(line):
+    # Act
+    found = matches(CONCRETE_ADDRESS, line)
+
+    # Assert
+    assert found, line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "the whole address of the MCP server on your tenant, `https://<my-tenant>/mcp`",
+        "`^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?/mcp$`",
+        "http://localhost:<port>/callback",
+        "https://outsystems.github.io/outsystems-mcp/",
+        "https://example.com/mcpserver",
+    ],
+)
+def test_address_check_allows_placeholders_and_other_pages(line):
+    # Act
+    found = matches(CONCRETE_ADDRESS, line)
+
+    # Assert
+    assert found == [], line
+
+
+def test_readme_and_skill_say_the_server_runs_on_the_users_own_tenant():
+    # Arrange
+    readme = README.read_text(encoding="utf-8")
+    skill = SKILL.read_text(encoding="utf-8")
+
+    # Act
+    readme_says_it = "The OutSystems MCP server runs on your own OutSystems tenant, so its address is different for every user and the plugin cannot declare it." in readme
+    skill_says_it = "The server runs on the user's own OutSystems tenant, so its address is different for every user and the plugin declares no server" in skill
+    skill_points_at_the_list = "The plugin's README lists the server's tools." in skill
+
+    # Assert
+    assert readme_says_it, "claude/README.md no longer says the server runs on the user's own tenant"
+    assert skill_says_it, "the skill's First use / setup no longer says the server runs on the user's own tenant"
+    assert skill_points_at_the_list, "the skill's First use / setup no longer points at the README's tool list"
+
+
+def test_no_desktop_text_links_the_repository_readme():
+    # Arrange
+    lines = SKILL.read_text(encoding="utf-8").splitlines()
+
+    # Act
+    hits = [f"line {n}" for n, line in enumerate(lines, 1) if "Desktop" in line and REPOSITORY_README_LINK.search(line)]
+
+    # Assert
+    assert hits == [], "the skill sends a Claude Desktop user to the repository README again: " + ", ".join(hits)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "https://github.com/OutSystems/outsystems-mcp#reset",
+        "https://github.com/OutSystems/outsystems-mcp#troubleshooting.",
+        "see https://github.com/OutSystems/outsystems-mcp, then",
+    ],
+)
+def test_readme_link_check_catches_the_repository_readme(line):
+    # Act
+    found = REPOSITORY_README_LINK.search(line)
+
+    # Assert
+    assert found, line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "https://github.com/OutSystems/outsystems-mcp/issues",
+        "https://github.com/OutSystems/outsystems-mcp/blob/main/claude/README.md",
+        "https://github.com/OutSystems/outsystems-mcp-other",
+    ],
+)
+def test_readme_link_check_allows_other_pages(line):
+    # Act
+    found = REPOSITORY_README_LINK.search(line)
+
+    # Assert
+    assert found is None, line
