@@ -1571,6 +1571,16 @@ handoff on an ODC build (each loop of the `agent` step included):
    says what the pattern checks and how to solve it: call it once per pattern, not
    per finding, and use only the fix it describes. Then publish, and analyse the new
    revision the same way to confirm they are gone.
+
+   **Except the findings the public screens cause.** While authentication is
+   wired-not-activated (see "Authentication: wire it, keep screens public, let the user
+   activate"), every screen open to everyone raises `AvoidAnonymousScreens` (High), and
+   each server call those screens make can raise
+   `ServerCallExposedOnScreenAccessibleToEveryone` (Critical). Don't close the screens to
+   clear them: that breaks the validator, which drives the app signed out. List them
+   under `open_high_or_critical` with the reason "screens public until the user
+   activates sign-in"; they clear when the user activates it. Any other Critical or
+   High finding on those screens is still yours to fix.
 4. **Medium and Low findings** are fixed when the fix is small and safe (an unused
    variable, a missing record limit, `List.Empty` instead of a count). Leave the rest
    and list them by pattern.
