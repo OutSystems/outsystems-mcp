@@ -1553,6 +1553,35 @@ so these are yours to run. `Read` the file and use each task's `prompt` verbatim
 Skip the audits only for a trivial single-screen tweak. They're read-first,
 fix-second: run the audit, then apply the fixes before you hand back.
 
+### Code Quality before handoff
+
+ODC Code Quality scores every app, and a customer opening the Portal sees that score.
+Analyse the revision you are about to hand back, and fix what it flags, before every
+handoff on an ODC build (each loop of the `agent` step included):
+
+1. **Start the analysis** with `mcp__outsystems__code_quality_analysis_submit` on the
+   app's `asset_key` and the `revision` after your last successful publish (the one you
+   put in the `BuildReport`). Polls of other work can run meanwhile.
+2. **Read it** with `mcp__outsystems__code_quality_analysis_request_status` until it is
+   `Completed`. A Pending analysis shows score 0 and no findings: that is not a result.
+   Page through every finding (`limit` 25, then `offset`) before you count anything:
+   `summary` counts only the page it returns.
+3. **Fix every Critical and High finding** in Mentor turns, as you fix a failing
+   check. `mcp__outsystems__code_quality_pattern_info` on a finding's `patternId`
+   says what the pattern checks and how to solve it: call it once per pattern, not
+   per finding, and use only the fix it describes. Then publish, and analyse the new
+   revision the same way to confirm they are gone.
+4. **Medium and Low findings** are fixed when the fix is small and safe (an unused
+   variable, a missing record limit, `List.Empty` instead of a count). Leave the rest
+   and list them by pattern.
+
+A Critical or High finding you cannot fix goes in `pending` with the pattern, the
+element and why. When the tools are missing, the analysis fails twice, or the service
+answers 403 (`code_quality_forbidden`: the user lacks the `CodeQualityManage`
+permission), say so in the `BuildReport` and carry on: never report a score you did
+not read. Mind the limit of 10 submits a minute per organization: one submit per
+revision, and a rate-limit answer means wait and repeat, not a failure.
+
 ## Work fast: every model call re-reads the whole conversation
 
 - **Read the spec by section**, not whole files: `grep -n` for the ids or headings
@@ -1593,6 +1622,7 @@ still needs attention. Emit it LAST:
   "auth": "wired-not-activated",
   "ao_inventory": {"screens": 3, "entities": 2, "api_methods": 0, "odc_events": 0},
   "screen_tests": "Screen tests: 6/6 PASS after revision 42",
+  "code_quality": {"revision": 42, "status": "Completed", "score": 88, "critical": 0, "high": 0, "medium": 4, "low": 2, "open_high_or_critical": [], "note": ""},
   "app_landscape": [
     {"app": "Item Management", "app_key": "abc123", "kind": "app", "built": true, "references": ["Inventory Data"], "build_references": ["Brand Theme"], "refs": {"source": "context-service", "indexedKinds": ["entities"], "coverage": "unknown"}},
     {"app": "Inventory Data", "app_key": "def456", "kind": "app", "built": true, "references": [], "build_references": [], "refs": {"source": "stored-xre", "indexedKinds": [], "coverage": "complete"}},
@@ -1625,7 +1655,12 @@ still needs attention. Emit it LAST:
   running. `screen_tests` is the verdict line of the last regression check (`Screen tests: P/T
   PASS, N FAIL.`, from the last successful publish's `publish_status` answer) and the
   revision it ran on; any `FAIL` still open goes in `pending` too. Omit it for a standalone /
-  non-ODC build.
+  non-ODC build. `code_quality` is the last Code Quality analysis of `revision`
+  (see "Code Quality before handoff"): its status, score and finding counts by
+  severity, counted across every page, and each Critical or High finding still open
+  (`patternId`, element, reason). When no analysis completed, set `status` to what
+  happened (`not run`, `Failed`, `forbidden`) with the reason in `note`, and leave
+  the score and counts out. Omit it for a standalone / non-ODC build.
 - **`mentor_conversations` lists every distinct `conversation_id` + `app_key` pair from
   this delegation.** A session holds several conversations (each `fresh_context` chunk
   starts one), and a run that touched two apps gives two pairs. `conversation_id` is the
