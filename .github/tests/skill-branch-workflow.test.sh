@@ -33,6 +33,8 @@ TOOLS=(
   branch_merge branch_discard publish_revision
 )
 
+HOTFIX_STEP='9. A branch whose label isn'"'"'t `DevIsolation` is a hotfix branch, ODC Studio'"'"'s Hotfix Mode'"'"'s (it names its own `hotfix-r` and a number): Mentor refuses it, it has no sandbox, and it is never updated from main, so steps 2 to 5 don'"'"'t apply to it. List it, read it, or discard it once the user confirms. Merge it only while it'"'"'s in sync with main: restate the merge as in step 6, naming the branch'"'"'s latest revision, read from the branch, and pass that revision; on `branch_changed`, read the latest again and confirm it with the user. When it'"'"'s behind main, or the merge answers `branch_is_hotfix`, nothing was merged: the user merges it back from the ODC Portal'"'"'s Merge. Its revisions ship as main'"'"'s do, deployed from ODC Studio'"'"'s Hotfix Mode.'
+
 name_regex() { # tool names -> an ERE that finds them, host-prefixed forms included
   local IFS='|'
   printf '(^|[^a-z0-9_]|__)(%s)([^a-z0-9_]|$)' "$*"
@@ -131,8 +133,10 @@ for doc in "${DOCS[@]}"; do
     '`branch_closed`: the branch was merged or discarded, and nothing more can change on it\.$'
   check_match "branch_not_found: lists again, never guesses" "$(code_line "$body" branch_not_found)" \
     '`branch_not_found`: list the branches again; never guess a key\.$'
-  check_match "branch_not_dev_isolation: leaves it to ODC Studio" "$(code_line "$body" branch_not_dev_isolation)" \
-    '`branch_not_dev_isolation`: the branch isn.t a developer-isolation branch \(a hotfix branch, for example\); leave it to ODC Studio\.$'
+  check_match "branch_is_main: works on main" "$(code_line "$body" branch_is_main)" \
+    '`branch_is_main`: the key is main.s, and these calls change only branches; work on main as usual\.$'
+  check_match "branch_is_hotfix: points at the hotfix step" "$(code_line "$body" branch_is_hotfix)" \
+    '`branch_is_hotfix`: the branch.s label isn.t `DevIsolation`, so it.s a hotfix branch, ODC Studio.s Hotfix Mode.s; see Work on a branch, step 9\.$'
   check_match "branch_revision_not_allowed: uses a revision of main" "$(code_line "$body" branch_revision_not_allowed)" \
     '`branch_revision_not_allowed`: a call that takes main.s revisions \(a deployment, rollback, impact analysis, release, publish to Development or model-graph read\) was given a branch revision or a sandbox build; use a revision of main, and see Never promote a branch\.$'
   check_match "asset_not_branchable: points at Web and mobile apps only" "$(code_line "$body" asset_not_branchable)" \
@@ -152,11 +156,11 @@ for doc in "${DOCS[@]}"; do
   check_match "publish_start_unconfirmed: waits for the build, never publishes again blindly" "$body" \
     '^  - `publish_start_unconfirmed`: a publish to the sandbox or to Development may have started, since its start timed out or its answer couldn.t be read\. Don.t publish again now: tell the user its build may be running, and when they ask you to check, read the app in the sandbox or in Development\. Offer to publish again only when it doesn.t run that revision\.$'
   check "lists 16 code lines under the errors bullet" \
-    "$(sub_bullets "$body" 'Branch errors carry a `data.code`.' | grep -cE '^  - `')" 16
+    "$(sub_bullets "$body" 'Branch errors carry a `data.code`.' | grep -cE '^  - `')" 17
   mentor_codes=$(sub_bullets "$body" "Mentor's branch refusals carry an \`errorCode\` in the result's structured content")
   check "lists 7 Mentor codes under their bullet" "$(grep -cE '^  - `OS-IDE-' <<<"$mentor_codes")" 7
   check_match "OS-IDE-ALM-40917: acts as for the unusable-branch codes" "$mentor_codes" \
-    '^  - `OS-IDE-ALM-40917`: the branch can.t be used; its message says why: not found, merged, cancelled, not a developer-isolation branch, or not made from main\. Act as for `branch_not_found`, `branch_closed` or `branch_not_dev_isolation`; a branch not made from main is for ODC Studio, as for `branch_not_dev_isolation`\.$'
+    '^  - `OS-IDE-ALM-40917`: the branch can.t be used; its message says why: not found, merged, cancelled, not a developer-isolation branch, or not made from main\. Act as for `branch_not_found`, `branch_closed` or `branch_is_hotfix`; a branch not made from main is for ODC Studio\.$'
   check_match "OS-IDE-CONVERSATIONAL-40309: tells the user, as for feature_not_enabled" "$mentor_codes" \
     '^  - `OS-IDE-CONVERSATIONAL-40309`: as for `feature_not_enabled`\.$'
   check_match "OS-IDE-CONVERSATIONAL-40056: as for asset_not_branchable" "$mentor_codes" \
@@ -180,11 +184,13 @@ for doc in "${DOCS[@]}"; do
     "The sandbox shares the Development environment's data"
   check_match "never promotes a branch" "$body" \
     'A branch revision or a sandbox build is never deployed, rolled back, analysed for deployment impact or released'
+  check_match "ships a hotfix branch's revisions only from ODC Studio's Hotfix Mode" "$body" \
+    'A hotfix branch.s revisions are the exception: they ship as main.s do \(Work on a branch, step 9\)\.$'
   check_match "confirms each branch write in a turn of its own" "$body" \
     'Confirm each branch write in a turn of its own\*\*: creating, discarding, updating from main, merging into main, and the publish of main after a merge'
 
-  check "numbers the workflow steps 1 to 8" \
-    "$(printf '%s\n' "$block" | grep -oE '^[0-9]+\.' | tr -d '\n')" "1.2.3.4.5.6.7.8."
+  check "numbers the workflow steps 1 to 9" \
+    "$(printf '%s\n' "$block" | grep -oE '^[0-9]+\.' | tr -d '\n')" "1.2.3.4.5.6.7.8.9."
   check "keeps the workflow right after Edit an existing app and ship it" \
     "$(workflow_before "$doc")" '**Edit an existing app and ship it:**'
   check_no_match "names capabilities, not tools, in the workflow" "$block" \
@@ -270,6 +276,7 @@ for doc in "${DOCS[@]}"; do
   check_match "reads alreadyCancelled on a discard" "$block" \
     '`alreadyCancelled` in the result means it was discarded before, and only its sandbox went now\.$'
   check_match "says the merge deploys nothing" "$block" 'The merge lands on main and deploys nothing\.'
+  check "pins the hotfix step whole" "$(grep -cxF "$HOTFIX_STEP" <<<"$block")" 1
   check_match "publishes main's merged revision to Development, confirmed" "$block" \
     "^7\. Publish main's revision that the merge returned to Development, once the user confirms"
   check_match "never re-publishes main on an indeterminate failure" "$block" \
@@ -358,7 +365,7 @@ pointers() { # skill -> one line per file and phrase: "<file under the skill>	<p
         SKILL.md '`mainRevision` and each row'"'"'s `isMain` tell main'"'"'s apart.' ;;
     outsystems-tenant-architecture)
       printf '%s\t%s\n' \
-        SKILL.md 'A branch'"'"'s revisions and its sandbox are not deployments and never count here (main `outsystems` skill, Branches), but the latest revision can be a branch'"'"'s, so on an app with branches drift can mean unmerged branch work' ;;
+        SKILL.md 'A development branch'"'"'s revisions and its sandbox are not deployments and never count here (a hotfix branch'"'"'s are, as main'"'"'s are; main `outsystems` skill, Branches), but the latest revision can be a branch'"'"'s, so on an app with branches drift can mean unmerged branch work' ;;
     outsystems-dependency-impact)
       printf '%s\t%s\n' SKILL.md '**Only main and the environments count.** The analysis reads what the environments run, never a branch or its sandbox' ;;
     outsystems-custom-code)
