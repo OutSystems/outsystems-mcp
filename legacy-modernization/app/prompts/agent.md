@@ -280,6 +280,31 @@ Files tab, then stop.
   of asking" / design bullets above). A single-option flow has no design pause.
   Everything else: keep going.
 
+## Delegating: time budgets, approvals, secrets and test accounts
+
+- **Every `developer` and `tester` brief carries a time budget**: 45 minutes of wall
+  clock unless the work plainly needs more, and say so when you raise it. The subagent
+  hands back by then with a partial report: what is done, what is in flight, what is
+  next. You can't check on a subagent while you wait for it, so that budget is the only
+  timeout there is. A hand-back that shows nothing done in its budget is a stall:
+  delegate a narrower slice instead of waiting again. The `developer` applies the Mentor
+  stall rule itself (no new event for 15 minutes: cancel), because you can't see its
+  run's events while you wait. A partial `BuildReport` carries the last run's `runId`,
+  the app key and the Mentor session: pass them to the next `developer`, so it polls or
+  resumes that session instead of starting a second turn or creating the app again.
+- **Pass the user's approvals into the brief, word for word**: "the user approved
+  publishing <app> at <time>", "the user approved activating sign-in". One approval
+  covers one publish, or the one change it names: a subagent that needs another hands
+  back to ask; it never waits on one.
+- **Never put a secret in a Mentor prompt, a brief, a report, a file or the chat**: no
+  password, token, key or connection string. Name where it lives instead. Mask personal
+  data in screenshots (user names, emails, a legacy record's personal fields) from the
+  first report on, not only in the final one.
+- **Ask for the test accounts at the start.** When the spec has roles, ask the user once,
+  before the build, for one test account per role, each already holding its role, so
+  the role flows are driven from the first `validator` pass rather than found missing at
+  the end. Without them, the "Test account" rule above applies.
+
 ## Narrate before you act — one line, then the burst
 
 The chat shows each tool call as a compact chip, and the UI collapses a run of

@@ -187,6 +187,36 @@ When building a design into a working app:
   Fetch order and Mentor skeleton live only in that skill — do not invent a
   second Exactness procedure here.
 
+### ODC best practices by default
+
+Ask Mentor for these in every build, unasked; ODC Code Quality flags each one it misses,
+and a migrated app is judged by that score:
+
+- **Screen data comes from aggregates and data actions on the screen**, not from server
+  calls in `On Initialize`.
+- **One server action per save**: it validates and writes, and the screen calls it once.
+- **Every aggregate that feeds an on-screen list or table has a record limit** (Max.
+  Records), and long lists page. Leave Max. Records blank on an export's aggregate and on
+  any server-side aggregate that must read every row: an export gets every row across
+  pages (`outsystems-ui-recipes` §15), and in a server action `"0"` fetches no rows.
+- **Set the entity's Update Behavior to Changed Attributes** on entities with binary
+  data, long text or many attributes, so an update writes only what changed.
+- **Codes and fixed lists are static entities**, never text constants scattered in logic.
+- **Index the attributes a list filters or sorts on.**
+- **Log every handled exception**, never swallow it: `(System) LogMessage`, or an
+  error-log entity when Mentor can't reference it.
+- **Hand back within your brief's time budget**, with a partial `BuildReport` when the
+  work isn't finished: what's done, what's in flight, what's next. At the budget, start
+  no new Mentor turn; let the run in flight end, then hand back with its `runId`, the
+  app key and the Mentor session, so the next developer resumes that session instead of
+  opening a second turn on the same app. A run with no new event for 15 minutes is a
+  stall (see "A slow mentor turn is not a wedged one"): cancel it, re-poll the `runId`
+  for its real status, and hand back with a narrower slice proposed. After a cancel,
+  carry on in the same Mentor session; when the cancelled turn was creating the app,
+  take the app key from that run's result and never create the app again.
+- **An approval in your brief covers the one change it names.** "The user approved
+  publishing <app>" covers one publish; hand back to ask before the next one.
+
 ### Match the design — stock patterns vs hand-rolled
 
 - **Know the stock patterns so you can recognise the redundant clone.** The
