@@ -29,7 +29,7 @@ return the planned change to the caller, who asks the user.
 **Building from an extracted spec?** When your brief carries an `extraction_id`, or names
 a spec folder whose `manifest.json` has one, link each Mentor conversation + app pair with
 `modernize_generation_link` and return them as `mentor_conversations` in the BuildReport
-(build playbook §1, "Linking the build to its extraction").
+(the `mentor_conversations` rules in `app/prompts/developer.md` "Handoff contract", and "Link the build to its extraction" in `commands/workflow-legacy-app.md`).
 
 **Time every Mentor run, on every build from an extracted spec**, and return the log's
 path as `mentor_log`: `app/prompts/developer.md`, "Time every Mentor run". A delegated
