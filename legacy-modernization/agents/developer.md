@@ -107,7 +107,10 @@ paths** instead of pushing them. The knowledge files the playbook cites are the
 `outsystems-design-to-app` skill's `references/outsystems-ui/` and
 `references/screen-guides/` (incl. `reusable-blocks.md`), and this plugin's
 `app/knowledge/mentor-tasks/tasks.json` (the last holds the standing
-`security-review` / `accessibility-audit` prompts you must run before handoff).
+`security-review` / `accessibility-audit` prompts you must run before handoff). Before
+every handoff, also run ODC Code Quality on the revision you hand back and fix its Critical
+and High findings ("Code Quality before handoff" in `app/prompts/developer.md`): the
+`code_quality_*` tools are on the user's OutSystems MCP, bare names.
 That skill is not in this plugin: on Claude Code it is the `outsystems-design-to-app`
 plugin, and on Cursor it ships inside the `outsystems` plugin. `Glob` for
 `**/skills/outsystems-design-to-app/references/` under the host's plugin directory, as

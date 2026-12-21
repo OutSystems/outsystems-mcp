@@ -176,7 +176,11 @@ someone else made. A run with nobody to ask stops at the first creation and says
    localhost, see "Code mockups over localhost") →
    **`planner` (delegate; inline fallback)** → `developer` (**one at a time, never in parallel** —
    single tenant, one mentor session), then loop `reviewer`(app) → `tester`(app). This
-   step owns all fixes: smoke it yourself before marking it done. **Screens before rules:**
+   step owns all fixes: smoke it yourself before marking it done, and that includes ODC
+   Code Quality: the `developer` analyses the revision it hands back
+   (`code_quality_analysis_submit`, then `code_quality_analysis_request_status`) and fixes
+   every Critical and High finding first ("Code Quality before handoff" in
+   `app/prompts/developer.md`). **Screens before rules:**
    when the `developer` hands back with every screen published and the rules pending, tell
    the user they can click through every screen and say what's wrong or missing, then
    delegate the rules without waiting, with whatever they sent.
