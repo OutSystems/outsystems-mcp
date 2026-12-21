@@ -41,7 +41,7 @@ Two files in this folder help:
 
    | Fact on the page | Read it from |
    |---|---|
-   | Skills and what each does | every `skills/*/SKILL.md` except the presenter tool below: its `name` and the job in its `description`. The Design, Build and Fix skills the roles use ship in the `outsystems` plugin, not here: take them from `overview.md`'s "Which skill" table (the rows it marks `outsystems`), and keep one only when it's available in this session |
+   | Skills and what each does | every `skills/*/SKILL.md` except the presenter tool below: its `name` and the job in its `description`. The Design, Build and Fix skills the roles use ship in the `outsystems-design-to-app` plugin, not here: take them from `overview.md`'s "Which skill" table (the rows it marks `outsystems-design-to-app`), and keep one only when it's available in this session |
    | Commands and what each does | every `commands/*.md` except the presenter tool below: the file name and its `description` |
    | Specialist roles and their count | every `agents/*.md` |
    | Stages, human pauses and loops | `app/lib/workflows.py` (the legacy-app workflow's nodes and gates) and the `/workflow-legacy-app` command file in `commands/` |
@@ -250,7 +250,7 @@ its script; the template already wires it.
   from the template.
 - The skills and commands on the page are exactly the ones that ship: the
   same count as `skills/*/SKILL.md` (minus this skill and every skill whose
-  name ends with `-demo`) plus the `outsystems` plugin skills kept in step 2,
+  name ends with `-demo`) plus the `outsystems-design-to-app` plugin skills kept in step 2,
   and `commands/*.md` (minus every command whose name ends with `-demo`).
   In a skills-only install, the skills are the ones `overview.md` lists that
   are present, and the commands are the ones `overview.md` lists.

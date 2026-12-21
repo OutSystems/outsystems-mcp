@@ -176,11 +176,11 @@ When building a design into a working app:
   any symptom: **before the first mentor turn of a new app, a substantial new
   feature area, or a port of a source app, invoke Skill `outsystems-app-build`**.
   If that invocation is unavailable for any reason, fall back to reading the file:
-  Skill `outsystems-app-build` (in the `outsystems` plugin). Getting its app-completeness defaults
+  Skill `outsystems-app-build` (in the `outsystems-design-to-app` plugin). Getting its app-completeness defaults
   in front of you is what matters; the mechanism is not.
 - **If a Figma design URL is provided**, invoke Skill **`outsystems-ui-exactness`**
-  (in the `outsystems` plugin, loaded by every host) and follow
-  **its `UI-Exactness.md`**
+  (in the `outsystems-design-to-app` plugin) and follow
+  **it**
   end-to-end: claim tables (design-pack or DesignBrief), one-shot Mentor
   protocol with literal `CLAIMS:`, OSUI ladder, viewport policy, claim verify.
   Do not approximate, invent widget trees, or run soft "closer to Figma" remolds.
@@ -191,8 +191,7 @@ When building a design into a working app:
 
 - **Know the stock patterns so you can recognise the redundant clone.** The
   project ships 26 ready-made screen patterns (dashboards, list-and-detail,
-  catalogs, forms, galleries, …) composed from OSUI blocks, and
-  `mentor_create_asset` can create an asset straight from a template. The block
+  catalogs, forms, galleries, …) composed from OSUI blocks. The block
   and pattern vocabulary is in the `outsystems-design-to-app` skill's
   `references/screen-guides/` and `references/outsystems-ui/patterns/` (the
   developer role says where that skill is, and what to do without it). Read it
@@ -733,18 +732,17 @@ build / add to an OutSystems app, drive it on their tenant:
   which app to build into is ambiguous, flag it, and confirm the target
   before a destructive edit. Then run the mentor → publish → preview flow below.
 
-**Need a new app? Which tool creates it depends on the surface** (the table in
-"Building on the live tenant"). **Session-based — no `app_create`?** Create it with
-`mentor_create_asset`, pass `portfolioKey`, and **ALWAYS pass `templateAssetKey` for
-the matching platform template**: `Template Web App` for a `WebApplication`,
-`template_Agent` for an `Agent`. A `Library` or `Workflow` has no platform template —
-leave `templateAssetKey` out for those. Look the keys up on THIS tenant — never reuse an id
-from another tenant or a transcript. Without `templateAssetKey` a web app is cloned
-from the platform default and **can never be published**: its first `Publish` ends
-`publishStarted → publishFailed` with no `publicationKey` and no error. Don't retry the publish. Lookup,
-the per-type table and recovery: the **outsystems-app-build** playbook, "Creating a
-new app on the session-based surface". **Run-based — `app_create` present?** Use it as
-below — it clones the standard template itself.
+**Need a new app?** If the tenant has an app-creation tool (`app_create`), use it as
+below: it clones the standard template itself. Otherwise ask Mentor to create it, in a
+prompt that names the app's type, its exact name and **the platform template to start
+from**: `Template Web App` for a web app, the tenant's AI agent template
+(`template_Agent`) for an agent; a library or workflow has none. How a prompt refers
+to an app, and where the new app's key comes back, is in the Mentor tools' own
+descriptions: read them rather than assuming argument or field names, and keep the key
+for every later prompt, the publish included. If the creating run fails, times out or is cancelled, read that run's result for the new app's key before prompting again. Create again only when it names none; if it doesn't say, ask the user to check ODC Studio. A web app built without its platform
+template **can never be published**: its first publish fails with no publication key
+and no error. Don't retry the publish: tell the user that app can't be published, close the session,
+and create the app again under a new name with a prompt that names its template.
 
 `mentor_start` edits an *existing* app, so a new build needs a target app first.
 On the run-based surface **`mcp__outsystems__app_create`** mints a fresh app (or
@@ -776,9 +774,9 @@ run the mentor → publish → preview flow against the app it returns.
   rather than reflexively picking a new name.
 - The generated app records its template lineage (like ODC Studio's
   wizard) and carries the standard template's auth screen set — extend it, don't
-  reinvent it. When the tenant exposes neither `app_create` nor `mentor_create_asset`, ask
-  Mentor to create the app in a prompt, naming the kind and its standard template,
-  as the main `outsystems` skill says. Ask the user to create it in ODC Studio only
+  reinvent it. When the tenant has no `app_create`, ask Mentor to create the app in a
+  prompt, naming the kind and its platform template, as above and as the main
+  `outsystems` skill says. Ask the user to create it in ODC Studio only
   when Mentor can't.
 
 **Guardrails to bake into every mentor prompt (field-tested — these are Mentor's
@@ -836,9 +834,9 @@ which tool does which step.
 | | **Run-based** (steps 1-4 below) | **Session-based** |
 |---|---|---|
 | Detect by | `mentor_start` present | `mentor_start_session` present |
-| Create | `app_create` (clones the standard template) | `mentor_create_asset` — **always the matching platform template** for a web app or agent (none for a library or workflow), looked up on this tenant (playbook) |
-| Open | `mentor_start` on the app | `mentor_start_session` → for a new app, `mentor_create_asset` instead (Create row); for an existing one a `mentor_prompt` "Load the app <name>" referencing the app, polled to terminal, then check the load as playbook §1 says (*Which surface am I on?*) before the first edit, and stop and say why if it didn't load. Don't call `mentor_load_asset` while the server marks it deprecated; use it only when the server lists it with no deprecation note |
-| Prompt | same call | `mentor_prompt` (every prompt but the load check); reference only the app you are building, and name any other app the prompt refers to in the message text |
+| Create | `app_create` (clones the standard template) | a prompt asking Mentor for the new app: its type, exact name and **platform template** for a web app or agent (none for a library or workflow). The tool descriptions say where its key comes back |
+| Open | `mentor_start` on the app | open a session, then refer to the app in each prompt as the tool descriptions say; there is no separate load step. If the run's result doesn't report a change to the app, Mentor didn't act on it: say so before the next edit |
+| Prompt | same call | `mentor_prompt`; reference only the app you are building, and name any other app the prompt refers to in the message text |
 | Poll | `mentor_get_run` | `mentor_get_run` |
 | Cancel | `mentor_cancel` | `mentor_cancel_prompt` |
 | Publish | `publish_start` | a `mentor_prompt` whose message is `Publish`, referencing the app (`mentor_publish` is retired); poll `mentor_get_run` until its events carry the publish acceptance, then `publish_status` with the publication key it carries |
@@ -1051,7 +1049,15 @@ that same screen (filters, a detail view, create/edit), re-testing after each.
 When a screen is genuinely done (built, published, and driven green in the
 preview), **move to the NEXT screen and repeat**. The loop for every slice is:
 build a small piece → publish → drive-test it in the preview → tick the plan →
-next slice.
+next slice. **Screens before rules:** give every screen its data, navigation and
+create/edit first, and only then the business rules (validations, calculations,
+workflows, timers). When every screen is published and you were delegated, stop
+there and hand back with the rules still pending: you don't see the conversation and
+your caller sees only your final message, so the orchestrator tells the user they can
+click through every screen and say what's wrong or missing, then delegates the rules
+with what they sent. Working inline, tell the user that yourself in one line, then
+carry on with the rules without waiting; apply what they send before the next rule. A change
+to a screen is cheap before the rules depend on it.
 One consequence is yours rather than the skill's: **a slice is a sequence of
 chunks, and every one of them publishes** under the cadence below. The opening
 slice is usually a single chunk because none of its parts can be proven without
@@ -1066,7 +1072,10 @@ turn; small slices test better and dodge the max-length cap.
 with no Figma node (or confirmed reference image) behind it, stop and hand it
 back to be designed first — don't improvise the layout in OML and reverse-justify
 it later. A screen you invented can't be design-reviewed, and rebuilding it after
-the design lands costs more than waiting for it.
+the design lands costs more than waiting for it. The one exception is a run where the
+user skipped the design (no design, build straight away): every screen builds on the
+app's own theme, and the Figma comparison below becomes a check against that theme
+and the other screens.
 
 **A screen isn't done until it matches its design — compare to Figma and fix
 before moving on.** The moment a screen is functionally green (built, published,
@@ -1283,8 +1292,8 @@ any other build keeps no log, since nothing reports it. The rule stands on its o
 and covers every run you start, not only the one re-read above. Right before the call
 that starts a run (`mentor_start`, or `mentor_prompt` on the session-based surface),
 read the clock with `date -u +%s`. Read it again at the first poll that shows a
-terminal status. (`mentor_start_session`, `mentor_create_asset` and `mentor_load_asset`
-start no run: they open the session and pick the app, so they get no line.) Then
+terminal status. (Opening a session starts no run, so it gets no line. A prompt that
+creates an app is a run like any other.) Then
 append one line to the build's Mentor log:
 `<run id> <seconds between the two readings>`. One line per run you started, whatever
 its final status. A `Publish` sent as a prompt is a run. `publish_start` and
@@ -1544,6 +1553,53 @@ so these are yours to run. `Read` the file and use each task's `prompt` verbatim
 Skip the audits only for a trivial single-screen tweak. They're read-first,
 fix-second: run the audit, then apply the fixes before you hand back.
 
+### Code Quality before handoff
+
+ODC Code Quality scores every app, and a customer opening the Portal sees that score.
+Analyse the revision you are about to hand back, and fix what it flags, before every
+handoff on an ODC build (each loop of the `agent` step included):
+
+1. **Start the analysis** with `mcp__outsystems__code_quality_analysis_submit` on the
+   app's `asset_key` and the `revision` after your last successful publish (the one you
+   put in the `BuildReport`). Polls of other work can run meanwhile.
+2. **Read it** with `mcp__outsystems__code_quality_analysis_request_status` until it is
+   `Completed`. A Pending analysis shows score 0 and no findings: that is not a result.
+   `Failed` and `Timeout` are terminal too: stop polling, and count it as one failed
+   analysis. Submit the same revision once more and poll again; a second `Failed` or
+   `Timeout` is the "fails twice" case below. An analysis still Pending after about 5
+   minutes counts the same way.
+   Page through every finding (`limit` 25, then `offset`) before you count anything:
+   `summary` counts only the page it returns.
+3. **Fix every Critical and High finding** in Mentor turns, as you fix a failing
+   check. `mcp__outsystems__code_quality_pattern_info` on a finding's `patternId`
+   says what the pattern checks and how to solve it: call it once per pattern, not
+   per finding, and use only the fix it describes. Then publish, and analyse the new
+   revision the same way to confirm they are gone.
+
+   **Except the findings the public screens cause.** While authentication is
+   wired-not-activated (see "Authentication: wire it, keep screens public, let the user
+   activate"), every screen open to everyone raises `AvoidAnonymousScreens` (High), and
+   each server call those screens make can raise
+   `ServerCallExposedOnScreenAccessibleToEveryone` (Critical). Don't close the screens to
+   clear them: that breaks the validator, which drives the app signed out. List them
+   under `open_high_or_critical` with the reason "screens public until the user
+   activates sign-in"; they clear when the user activates it. Any other Critical or
+   High finding on those screens is still yours to fix.
+4. **Medium and Low findings** are fixed when the fix is small and safe (an unused
+   variable, a missing record limit, `List.Empty` instead of a count). Leave the rest
+   and list them by pattern.
+
+A Critical or High finding you cannot fix goes in `pending` with the pattern, the
+element and why. When the tools are missing, the analysis fails twice, or the service
+answers 403 (`code_quality_forbidden`: the user lacks the `CodeQualityManage`
+permission), say so in the `BuildReport` and carry on: never report a score you did
+not read. Mind the limit of 10 submits a minute per organization: one submit per
+revision. A rate-limit answer (a `RateLimitedError`, the service's HTTP 429) is not a
+failure and does not count toward "fails twice": wait `retry_after_secs` (about a
+minute when it is absent or 0) and repeat the same call, at most 3 times. A
+`code_quality_unavailable` error (timeout or no connection) is also safe to repeat:
+a repeated submit returns the same analysis.
+
 ## Work fast: every model call re-reads the whole conversation
 
 - **Read the spec by section**, not whole files: `grep -n` for the ids or headings
@@ -1560,8 +1616,8 @@ fix-second: run the audit, then apply the fixes before you hand back.
 - **Generate the seed, don't type it:** ask Mentor for a bootstrap that builds rows
   in a loop from short lists, with fixed choices so the data is the same on every
   reset, rather than hundreds of literal rows.
-- **Show progress:** the first publish is a screen the user can open (the shell and
-  the home screen); the rest follows slice by slice.
+- **Show progress:** right after the data model's publish, the next one is a screen the
+  user can open (the shell and the home screen); the rest follows slice by slice.
 
 ## Handoff contract
 
@@ -1584,6 +1640,7 @@ still needs attention. Emit it LAST:
   "auth": "wired-not-activated",
   "ao_inventory": {"screens": 3, "entities": 2, "api_methods": 0, "odc_events": 0},
   "screen_tests": "Screen tests: 6/6 PASS after revision 42",
+  "code_quality": {"revision": 42, "status": "Completed", "score": 88, "critical": 0, "high": 0, "medium": 4, "low": 2, "open_high_or_critical": [], "note": ""},
   "app_landscape": [
     {"app": "Item Management", "app_key": "abc123", "kind": "app", "built": true, "references": ["Inventory Data"], "build_references": ["Brand Theme"], "refs": {"source": "context-service", "indexedKinds": ["entities"], "coverage": "unknown"}},
     {"app": "Inventory Data", "app_key": "def456", "kind": "app", "built": true, "references": [], "build_references": [], "refs": {"source": "stored-xre", "indexedKinds": [], "coverage": "complete"}},
@@ -1616,7 +1673,12 @@ still needs attention. Emit it LAST:
   running. `screen_tests` is the verdict line of the last regression check (`Screen tests: P/T
   PASS, N FAIL.`, from the last successful publish's `publish_status` answer) and the
   revision it ran on; any `FAIL` still open goes in `pending` too. Omit it for a standalone /
-  non-ODC build.
+  non-ODC build. `code_quality` is the last Code Quality analysis of `revision`
+  (see "Code Quality before handoff"): its status, score and finding counts by
+  severity, counted across every page, and each Critical or High finding still open
+  (`patternId`, element, reason). When no analysis completed, set `status` to what
+  happened (`not run`, `Failed`, `forbidden`) with the reason in `note`, and leave
+  the score and counts out. Omit it for a standalone / non-ODC build.
 - **`mentor_conversations` lists every distinct `conversation_id` + `app_key` pair from
   this delegation.** A session holds several conversations (each `fresh_context` chunk
   starts one), and a run that touched two apps gives two pairs. `conversation_id` is the

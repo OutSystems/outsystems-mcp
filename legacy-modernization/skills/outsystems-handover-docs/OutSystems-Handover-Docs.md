@@ -43,10 +43,19 @@ capability. Re-frame each one, and keep the trace back to its source:
   extractions already number their own capabilities (`CAP-001`, ...): then reuse
   those ids and mint no `CAP-nn` of your own, so one capability never carries two
   ids. Before rendering the Report, run `scripts/check_report_ids.py` from this
-  skill's folder on `requirements.json` and the Report (add `--business-spec`
+  skill's folder on `requirements.json` (`pinned_requirements.json` when one is
+  pinned, the same inventory the Test Evidence Pack is built from, so the
+  `--matrix` below must cover every pinned id; the pin may sit outside the spec
+  collection, and each `--business-spec` is read against its own; the check fails,
+  naming the ids to re-pin, when that extraction words a pinned id differently from
+  the pin; an id it could compare only with a differently worded Business Spec row
+  is named in the OK line as not compared, which is not a failure) and the Report (add `--business-spec`
   with the extractor's Business Spec, and `--spec` with the
   Business Brief whenever there is one) and fix every `FAIL` line
-  in the Report, never in `requirements.json` or the Brief.
+  in the Report, never in `requirements.json` or the Brief. The exception is a
+  `FAIL` line that names the Brief's own section 5 (missing, or its Req ID or
+  Type numbering is wrong): number the Brief's rows there, and never add spec ids
+  to it.
 - **Cite the Test Evidence Pack's run as the evidence.** When the app has a pack
   (Skill `outsystems-test-evidence-pack`), its full run's `<pack>/evidence/summary.json`
   is the record behind every Tested cell. Each section-5 row cites, in its evidence
@@ -79,7 +88,8 @@ capability. Re-frame each one, and keep the trace back to its source:
   fails when the matrix and the spec list different requirements, when a section-5 row
   doesn't link its matrix row, when a covered requirement's row leaves out a test id
   the run proves it with or cites one the run doesn't tag with it, when the report
-  cites a test id the run doesn't have (or respells one, `TEST-07`), when a test in
+  cites a test id the run doesn't have (or respells one, `TEST-07`, or writes
+  something that isn't a test id, `TEST-12`), when a test in
   the run has no test id, or when a Tested cell says PASS where the run failed (or
   FAIL where it passed). Never cite a subset run (`evidence/subset/`); the checker
   refuses one. `--matrix` takes one pack's `summary.json` and reads bare test ids,
@@ -93,9 +103,17 @@ capability. Re-frame each one, and keep the trace back to its source:
   spec id (report-local `IN-nn` / `CAP-nn` rows don't count), P rounded down. A
   NOT OBSERVABLE, FAIL, PARTIAL, NOT TESTED, not built or deferred row stays in the
   denominator as not passing. It is the page-1
-  `**P% REQs implemented and tested** X of N expected spec ids` card, and the check
-  fails a card that says otherwise or keeps the old `REQs implemented` label. It
-  holds the Gaps card beside it, `**G Open** a not built · b failing · c not
+  `**P% REQs validated** X of N expected spec ids` card, and the check
+  fails a card that says otherwise or keeps the old `REQs implemented and tested`
+  label. The first card, directly left of it, is
+  `**P% REQs implemented** X of N expected spec ids`: the spec ids whose
+  appendix-Z row answers Implemented Yes, tested or not, over the same N, held to
+  those rows the same way. When the two differ, the line right under the card
+  list starts `**Why implemented and validated can differ:**` and says why (see
+  `reporter.md`: steps a build can't take, and failing or untested requirements
+  listed in the Gaps card); the check fails a report that leaves it out, or puts
+  anything between the last card and the note. It
+  holds the Gaps card beside them, `**G Open** a not built · b failing · c not
   observable · d untested`, to the same rows too: G must be N − X, and its parts
   must match the spec-id rows by kind and add up to G. Both cards are read where
   the PDF renders them, the cover (the bold-number list in the front matter or
@@ -145,6 +163,29 @@ revision nobody can read: name it `<AppName>-r<last verified revision>-at-expiry
   number unless asked.
 - **Implementation Report** = *what was built and drive-tested*, at one specific
   revision: screens, coverage tables, drive verdicts, live screenshots, diagrams.
+  It names **only that revision** (the meta row, and "30 passing on revision 107"
+  style statements of the current run; the revision the Test Evidence Pack's run
+  tested, its `summary.json` `revision`, which the checker allows when it is given
+  the pack with `--matrix`; in a multi-app report, each built app's
+  current revision, stated in section 0's apps table and named right after the app,
+  `OrdersData revision 12`): no other revision number, no per-revision
+  fix lists, no "(rev 22)" tags, no validator or design-QA loop numbers ("loop 2"),
+  no "Changed in rev" column, and no revision used as a label at the start of a
+  line, list item, heading or table cell ("Revision 107: …", "- **r107** — …"),
+  even the report's own. A business record's own revision is not the app's: name
+  the thing it belongs to ("drawing revision 4", "Form 22, revision 3", "ISO 9001
+  revision 2015", an acronym the spec uses such as "CAE revision 2") or write it as a
+  code span (`` `revision 4` ``). A history word, an app UI element or a build
+  environment right before a revision makes it the app's, so these fail: "Previously
+  revision 98 …", "Bugfix revision 98 …", "the Orders screen revision 98 …",
+  "re-driven on UAT revision 97", "Design QA revision 97". A loop of the business
+  ("loop 2 of the conveyor") is not a validator loop. History goes
+  in only when the user asks for it, under a `Revision history` heading with
+  `<!-- revision-history: requested by the user -->` in the report. And it explains
+  every spec id that is not implemented and validated in section 0's
+  `### What is missing and why`: one item per reason,
+  `- **<what> (<n>, <ids>):** <why, in plain words>`, each open id in exactly one
+  item. `scripts/check_report_ids.py` fails a report that breaks either rule.
 
 ### One skeleton, two sides
 
@@ -243,5 +284,6 @@ its own homework.
 A pure CSS/cosmetic publish still bumps the revision, so a rev-stamped Report goes
 stale on a change that altered nothing it describes. Write the new `-r<revision>-`
 file anyway (a new revision means a new file — never rewrite the previous one in
-place) and say in its meta table that the content is unchanged from `r<previous>`.
+place), as a full snapshot of this revision: don't name the previous revision or
+say what changed since it.
 The Business Brief is normally revision-agnostic and does not re-stamp.

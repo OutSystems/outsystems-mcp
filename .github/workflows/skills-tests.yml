@@ -3,16 +3,22 @@ name: skills-tests
 # Offline checks of the bundled Beta skills' folders and shipped text
 # (tests/skills), the hosted viewer pages that replaced the architecture
 # skills' scripts (viewer/, tested by tests/viewer), plus the check that the
-# Cursor and Kiro copies match the Claude source, the
+# Cursor and Kiro copies match the Claude source, how claude/ sets up the
+# MCP server it does not declare (tests/skills/test_claude_server_setup.py), the
 # legacy-modernization plugin's script suites (tests/legacy-modernization),
 # and the platform-check suite from .github/tests (the O11 exclusions in the
-# skill docs and the README troubleshooting row). Needs no tenant and no
-# secrets.
+# skill docs and the README troubleshooting row). tests/skills also checks
+# every SKILL.md frontmatter against the Agent Skills limits (claude.ai
+# refused 2.2.0 over one), and fails on a SKILL.md in a folder it does not
+# list, so **/SKILL.md below starts it for a skill doc anywhere, a new plugin
+# folder's included. It also scans every .md, .txt, .json, .yaml or .yml file
+# under claude/ (claude/** below) for a local server recipe or a pointer to
+# one. Needs no tenant and no secrets.
 
 on:
   pull_request:
     paths:
-      - "claude/skills/outsystems-*/**"
+      - "claude/**"
       - "cursor/skills/outsystems-*/**"
       - "kiro/outsystems/skills/outsystems-*/**"
       - "design-to-app/skills/**"
@@ -22,18 +28,15 @@ on:
       - "legacy-modernization/skills/**"
       - "tests/legacy-modernization/**"
       - ".github/workflows/skills-tests.yml"
-      - "SKILL.md"
-      - "claude/skills/outsystems/SKILL.md"
-      - "cursor/skills/outsystems/SKILL.md"
-      - "kiro/outsystems/skills/outsystems/SKILL.md"
       - "copilot/skill.md"
       - "README.md"
       - ".github/tests/lib.sh"
       - ".github/tests/skill-platform-check.test.sh"
+      - "**/SKILL.md"
   push:
     branches: [main]
     paths:
-      - "claude/skills/outsystems-*/**"
+      - "claude/**"
       - "cursor/skills/outsystems-*/**"
       - "kiro/outsystems/skills/outsystems-*/**"
       - "design-to-app/skills/**"
@@ -43,14 +46,11 @@ on:
       - "legacy-modernization/skills/**"
       - "tests/legacy-modernization/**"
       - ".github/workflows/skills-tests.yml"
-      - "SKILL.md"
-      - "claude/skills/outsystems/SKILL.md"
-      - "cursor/skills/outsystems/SKILL.md"
-      - "kiro/outsystems/skills/outsystems/SKILL.md"
       - "copilot/skill.md"
       - "README.md"
       - ".github/tests/lib.sh"
       - ".github/tests/skill-platform-check.test.sh"
+      - "**/SKILL.md"
 
 permissions:
   contents: read
@@ -72,8 +72,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install pytest (the scripts themselves use only the standard library)
-        run: python -m pip install --upgrade pytest
+      # The scripts themselves use only the standard library; PyYAML parses
+      # the SKILL.md frontmatter in test_skill_frontmatter.py.
+      - name: Install pytest and PyYAML
+        run: python -m pip install --upgrade pytest pyyaml
 
       - name: Run the skill suites
         run: python -m pytest -q -p no:cacheprovider tests/skills

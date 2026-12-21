@@ -29,7 +29,7 @@ return the planned change to the caller, who asks the user.
 **Building from an extracted spec?** When your brief carries an `extraction_id`, or names
 a spec folder whose `manifest.json` has one, link each Mentor conversation + app pair with
 `modernize_generation_link` and return them as `mentor_conversations` in the BuildReport
-(build playbook §1, "Linking the build to its extraction").
+(the `mentor_conversations` rules in `app/prompts/developer.md` "Handoff contract", and "Link the build to its extraction" in `commands/workflow-legacy-app.md`).
 
 **Time every Mentor run, on every build from an extracted spec**, and return the log's
 path as `mentor_log`: `app/prompts/developer.md`, "Time every Mentor run". A delegated
@@ -52,7 +52,7 @@ The playbook names in-process `mcp__…` servers that exist only inside the chat
 | `mcp__preview__agent_browser`: `is visible` | **no equivalent** — re-run `browser_snapshot` and confirm the expected role / accessible name / text is present, then state the check and its result. |
 | `mcp__preview__set_viewport {width}` | `browser_resize` if exposed; else shoot at the default width and say so. |
 | `mcp__preview__show_app {url}` | no canvas — **print the published URL** in your reply. |
-| `mcp__tests__save_screen_tests {tests}` | Playwright tests in the **Test Evidence Pack** (Skill `outsystems-test-evidence-pack`, "Screen tests during the build"): one file per screen, `tests/screens/<Screen>.spec.ts`, each test's steps as Given / When / Then. Start the pack at the first publish (`scaffold_pack.py`, with `--no-requirements` when there is no extraction). The file is the screen, so tag a test only with its own test id (`testId('TEST-nnn')`, the next free one; `check_pack.py` prints it) and the requirement ids it proves. |
+| `mcp__tests__save_screen_tests {tests}` | Playwright tests in the **Test Evidence Pack** (Skill `outsystems-test-evidence-pack`, "Screen tests during the build"): one file per screen, `tests/screens/<Screen>.spec.ts`, each test's steps as Given / When / Then. Start the pack at the first publish (`scaffold_pack.py` from `pinned_requirements.json` when one is pinned, else the extraction's `requirements.json`, or with `--no-requirements` when there is no extraction). The file is the screen, so tag a test only with its own test id (`testId('TEST-nnn')`, the next free one; `check_pack.py` prints it) and the requirement ids it proves. |
 | `mcp__tests__run_screen_tests {tag, base_url}` | **one** Bash call in the pack: `APP_BASE_URL=<base_url> npm run screens -- <Screen> <Screen>` (no names runs every test). `base_url` is the running app's origin, as in-app: without it the pack replays against the URL in its `.env` or the one it was scaffolded with, which goes stale after a redeploy to another origin. The same short answer: the verdict line first (`Screen tests: P/T PASS, N FAIL.`, where a spec that failed to load counts as a FAIL), then a line per failure or load error, one line of passes. `base_url: ""` means leave `APP_BASE_URL` unset, so the pack replays on its own app's URL. A journey lives in the file of the screen it starts on, so name that screen too when any screen it passes through changed. In a build of several apps there is one pack per app: `tag: "<App>"` means `npm run screens` with no names in that app's pack, and a file name drops the app prefix (`Orders-CustomerList` is `tests/screens/CustomerList.spec.ts` in the Orders pack). |
 | The regression check in the `publish_status` answer ("Regression check after this publish …", the app generator's server replaying every saved test) | **no equivalent here**: your OutSystems MCP's `publish_status` carries no such line, so after every successful publish run the pack yourself, `APP_BASE_URL=<origin> npm run screens`, and treat its verdict line as that check (a `FAIL` is the next fix; it is the `screen_tests` line of your `BuildReport`). |
 | `mcp__tests__delete_screen_tests {names}` / `mcp__tests__get_screen_tests {tag}` (reading a test to edit it) | delete, `Read` or edit the screen's `.spec.ts`. |
@@ -67,8 +67,8 @@ writing their files" is the in-app rule. Here the files are the tests: read and 
 
 Call the Skills the playbook invokes with `Skill`, unchanged. `outsystems-handover-docs`
 ships in this plugin. `outsystems-ui-exactness`, `outsystems-osui-idioms`,
-`outsystems-css-theming`, `outsystems-block-editing` and `outsystems-auth-and-deploy` ship in
-the `outsystems` plugin, as do `outsystems-app-build` and `outsystems-ui-recipes`, which are
+`outsystems-css-theming`, `outsystems-block-editing` and `outsystems-auth-and-deploy`
+ship in the `outsystems-design-to-app` plugin on Claude Code (the `outsystems` plugin carries them on Cursor and Kiro), as do `outsystems-app-build` and `outsystems-ui-recipes`, which are
 already preloaded above. If one of them isn't in your context, say so in your handoff rather
 than guessing its rules.
 
@@ -107,7 +107,10 @@ paths** instead of pushing them. The knowledge files the playbook cites are the
 `outsystems-design-to-app` skill's `references/outsystems-ui/` and
 `references/screen-guides/` (incl. `reusable-blocks.md`), and this plugin's
 `app/knowledge/mentor-tasks/tasks.json` (the last holds the standing
-`security-review` / `accessibility-audit` prompts you must run before handoff).
+`security-review` / `accessibility-audit` prompts you must run before handoff). Before
+every handoff, also run ODC Code Quality on the revision you hand back and fix its Critical
+and High findings ("Code Quality before handoff" in `app/prompts/developer.md`): the
+`code_quality_*` tools are on the user's OutSystems MCP, bare names.
 That skill is not in this plugin: on Claude Code it is the `outsystems-design-to-app`
 plugin, and on Cursor it ships inside the `outsystems` plugin. `Glob` for
 `**/skills/outsystems-design-to-app/references/` under the host's plugin directory, as
@@ -131,13 +134,10 @@ Degrade and **tell the user**. Never skip silently, never claim a step you could
   affected screens `pending`. Never invent a layout for a screen that has no design.
 - **No target app on the tenant** → `mentor_start` needs an existing app, so
   create one with `app_create` and build into the app it returns, per the
-  playbook. On the session-based surface (no `app_create`) use `mentor_create_asset`
-  in a portfolio and, for a web app or agent, **always pass its platform template**
-  (a library or workflow has none, so leave it out), all
-  looked up on that tenant — a web app made without its template can never be
-  published. When the tenant exposes neither tool, ask Mentor to create the app in a prompt
-  (the main `outsystems` skill's way); report that the user must create it only when
-  Mentor can't.
+  playbook. Without `app_create`, ask Mentor to create the app in a prompt that names
+  its type, exact name and, for a web app or agent, **its platform template** (a library
+  or workflow has none). A web app made without its template can never be published.
+  Report that the user must create it only when Mentor can't.
 
 ## Handoff
 

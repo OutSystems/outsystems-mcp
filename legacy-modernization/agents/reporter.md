@@ -78,13 +78,16 @@ paths only you can see.
   `mogrify` whitespace trim, the base64 data-URI embedding of every screenshot and
   diagram, the **spec-id check** before rendering (`Glob` for
   `**/outsystems-handover-docs/scripts/check_report_ids.py` and run it on the
-  spec's `requirements.json` and your report, with `--business-spec` and the
+  spec's `requirements.json` (`pinned_requirements.json` when one is pinned, the file the
+  Test Evidence Pack was built from) and your report, with `--business-spec` and the
   extractor's Business Spec when there is one (for an app split into domains, once for
   the overview and once per `domains/*/<…>-Business-Spec.md`; an overview from an extraction older than
   those tables has no section 5 or `Requirements to confirm` table, so pass only the domain specs, and
   the check skips such an overview with a note), and `--matrix <pack>/evidence/summary.json`
   when the caller passes a Test Evidence Pack, until it prints `OK`, fixing the
-  report and never its inputs), and the
+  report and never its inputs; the one exception is a `FAIL` saying the extraction words pinned ids
+  differently from the pin: no report edit clears it, so stop and tell the caller to re-pin from that
+  extraction and test the ids it names again), and the
   **`pdftoppm` page-by-page PDF review** (PDF-polish rule 8) — rasterise,
   `Read` each PNG, actually look, fix, re-render. The playbook's escape hatch ("say the
   page review is OUTSTANDING because the reporter has no Bash") applies **only** if this

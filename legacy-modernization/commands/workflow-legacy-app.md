@@ -166,7 +166,9 @@ someone else made. A run with nobody to ask stops at the first creation and says
 
 1. **`agent`** — build the app from the specs (+ design pack when Figma is in scope) via
    the Mentor flow. A supplied design (Figma or files) is built as given: no options and
-   no design-selection pause; `design_qa` still scores it. With no design, `Task` the
+   no design-selection pause; `design_qa` still scores it. The user saying to skip the design
+   (no design, build straight away) skips it too: no `designer`, no pick and no pre-build
+   design gate, and every screen builds on the app's own theme. With no design, `Task` the
    real roles: `designer` → design-selection pause for the
    user (no QA before the pick) → **mandatory pre-build design gate** on the **picked**
    option (`reviewer` for spec/screen coverage and UX principles, *and* `tester` for
@@ -174,7 +176,14 @@ someone else made. A run with nobody to ask stops at the first creation and says
    localhost, see "Code mockups over localhost") →
    **`planner` (delegate; inline fallback)** → `developer` (**one at a time, never in parallel** —
    single tenant, one mentor session), then loop `reviewer`(app) → `tester`(app). This
-   step owns all fixes: smoke it yourself before marking it done.
+   step owns all fixes: smoke it yourself before marking it done, and that includes ODC
+   Code Quality: the `developer` analyses the revision it hands back
+   (`code_quality_analysis_submit`, then `code_quality_analysis_request_status`) and fixes
+   every Critical and High finding first ("Code Quality before handoff" in
+   `app/prompts/developer.md`). **Screens before rules:**
+   when the `developer` hands back with every screen published and the rules pending, tell
+   the user they can click through every screen and say what's wrong or missing, then
+   delegate the rules without waiting, with whatever they sent.
    **Get a screen in front of the user early — the registry's `agent` node has the
    full rule; here is what it means with no canvases.** The chain above is a
    dependency order, not a queue: dispatch the **design-independent slice** (app
@@ -182,9 +191,9 @@ someone else made. A run with nobody to ask stops at the first creation and says
    `developer` while the pick and the design gate are still open, and have the
    `designer` cover only a **representative set** of screens per option so the pick
    arrives sooner — the rest of the chosen design is drawn while the build runs.
-   Then **first screen first** (Skill `outsystems-app-build`, rule 6): the first
-   publish is a screen that opens and navigates, and every chunk after it publishes
-   too. **Print the app URL the moment that first screen is live** — not at the end
+   Then **first screen first** (Skill `outsystems-app-build`, rule 3): the data
+   model's publish comes first, then the first screen that opens and navigates, and
+   every chunk after it publishes too. **Print the app URL the moment that first screen is live** — not at the end
    of the step — and open it on the host's canvas-equivalent as the substitution
    table describes. Step 2 is briefed with that URL; the user should have had it in
    hand long before.
@@ -201,9 +210,10 @@ someone else made. A run with nobody to ask stops at the first creation and says
    the final report is this one, made final."* (see "Intermediate reports" in
    `app/prompts/reporter.md`). When the input has a `requirements.json`, run the
    handover-docs skill's `check_report_ids.py <requirements.json> <that report> --figure`
-   with the same `--business-spec` / `--spec` arguments the reporter guide gives it, until
+   (`<requirements.json>` is `pinned_requirements.json` when one is pinned, the same
+   inventory the Test Evidence Pack is built from; else the extraction's) with the same `--business-spec` / `--spec` arguments the reporter guide gives it, until
    it prints `OK`; its `REQS IMPLEMENTED AND TESTED X of N (P%)` line is the report's
-   "REQs implemented and tested" card: the spec ids whose appendix-Z row answers
+   "REQs validated" card: the spec ids whose appendix-Z row answers
    Implemented Yes AND Tested Yes, over every expected spec id (NOT OBSERVABLE, FAIL,
    PARTIAL, NOT TESTED and unbuilt rows stay in it as not passing). Without a `requirements.json` there is no figure, and the gate
    keeps your `pass_rate_pct`. Render it and surface it the way the substitution table
@@ -215,19 +225,24 @@ someone else made. A run with nobody to ask stops at the first creation and says
    source of truth; screenshots are evidence). In the code-mockup medium the chosen
    option's mockup files are the design artifact — derive the claims from them and score
    the built app against them the same way. You write `design-qa-report-rev-<rev>.md`
-   from its `ReviewReport`. No design artifact in scope at all (no Figma AND no mockups)
+   from its `ReviewReport`. When the user skipped the design, score each screen against the
+   app's own theme instead (app-wide consistency and the component-detail checklist) and
+   say so in the report. Otherwise, no design artifact in scope at all (no Figma AND no mockups)
    → `skipped` with the reason, and the design gate is skipped with it.
 4. **`victory_lap`** — **always runs, pass or fail.** `Task` a fresh `tester` to re-drive
    the app screen by screen and re-check tenant state against the validator's checklist;
    you write `victory-lap-report-rev-<rev>.md` with what stands, what doesn't, and every
    discrepancy.
 5. **`report`** — **always runs.** First write and run the **Test Evidence Pack**
-   yourself (Skill `outsystems-test-evidence-pack`): scaffold it from the extraction's
-   `requirements.json`, write one test per flow from the tester's `pack` entries (each
+   yourself (Skill `outsystems-test-evidence-pack`): scaffold it from
+   `pinned_requirements.json` when one is pinned (the inventory the validator judged,
+   Business Spec rules included; without a pin, the extraction's `requirements.json`),
+   write one test per flow from the tester's `pack` entries (each
    keeping the entry's `test_id` as its `testId(...)` tag, unless another pack test
    already has that id: that test keeps it, and the new one takes the next free id
    `check_pack.py` prints) plus
-   the signed-out `@ACCESS` checks, run `check_pack.py` and `npm test`, and hand the
+   the signed-out `@ACCESS` checks, run `check_pack.py --requirements <that same file>`
+   (never the extractor's when a pin exists) and `npm test`, and hand the
    reporter its `summary.json` and matrix (its section 5 names each requirement's tests
    by those test ids). Then delegate `reporter` (inline fallback):
    `<AppName>-r<revision>-report.md` is the **last intermediate report, made final**:

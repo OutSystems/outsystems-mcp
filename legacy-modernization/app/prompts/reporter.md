@@ -101,13 +101,14 @@ scoring's `TestReport` and the `BuildReport`. Only three things differ:
   (they come later). Say so in one line in section 0.
 
 The gate reads this file: its pass rate is capped by the report's
-"REQs implemented and tested" figure, the spec ids whose appendix-Z row answers
+"REQs validated" figure (implemented and tested), the spec ids whose appendix-Z row answers
 Implemented Yes AND Tested Yes (built, and PASS), over every expected spec id
 (NOT OBSERVABLE, FAIL, PARTIAL, NOT TESTED, Deferred and Not built rows stay in
 the denominator as not passing; report-local `IN-nn` / `CAP-nn` rows don't
 count; it is the same number the page-1 card shows, and the checker fails a
 card that says otherwise). `check_report_ids.py <requirements.json> <report.md>
---figure`, with the same `--business-spec` / `--spec` arguments as below, prints
+--figure` (`pinned_requirements.json` as `<requirements.json>` when one is pinned, the
+inventory the Test Evidence Pack is built from), with the same `--business-spec` / `--spec` arguments as below, prints
 it as `REQS IMPLEMENTED AND TESTED X of N (P%)` once the report passes the id check, with P
 rounded down (the in-app server reads it the same way). So the statuses you
 write here ARE the gate's score, and the report's numbers have to be right
@@ -218,6 +219,8 @@ folded ids beside the entry's id. When the input has a
 `requirements.json`, prove the id rules with the handover-docs skill's script
 instead of eyeballing them:
 `python3 <handover-docs skill folder>/scripts/check_report_ids.py <requirements.json> <report.md> --business-spec <Customer>-Business-Spec.md`
+(with a pin, `<requirements.json>` is `pinned_requirements.json`, the same inventory
+the Test Evidence Pack is built from, so its `--matrix` must cover every pinned id)
 (drop `--business-spec` when the spec collection has no Business Spec; for an
 application split into business domains, pass `--business-spec` once for the
 overview `<Customer>-Business-Spec.md`, whose section 5 and `Requirements to
@@ -230,7 +233,10 @@ proves section 5 lists the brief's numbered rows one for one, in its order, and
 lets the report cite the brief's re-derived `CAP-nn` ids). Fix every `FAIL` line and run it again until it prints `OK`;
 a report it fails is not ready to render. **Fix the report, never
 `requirements.json` or the spec**, and never add ids to the brief you pass
-with `--spec` to make a line pass. If a `FAIL` looks wrong, report it as
+with `--spec` to make a line pass. A `FAIL` saying the extraction words pinned
+ids differently from the pin isn't a report problem either: no edit clears it,
+so stop and tell the caller to re-pin from that extraction and test the ids it
+names again. If a `FAIL` looks wrong, report it as
 OUTSTANDING with the line instead of reshaping the report around it.
 **`render_pdf` enforces it on this server**: rendering an Implementation Report
 runs the same check against the spec collection's `requirements.json`, and a
@@ -265,16 +271,35 @@ lives in a data app or a screen in another delivered app is not lost.
      list that the renderer draws as the family's **card grid** (not a table —
      see "The PDF look"). They are **mandatory**, sit immediately below the
      header, and MUST render on **page 1** of the PDF:
-     the **first card** is % requirements implemented AND tested, written
-     `- **P% REQs implemented and tested** X of N expected spec ids`: X is the
-     spec ids (every id `requirements.json` and the Business Spec number) that
-     are built (Implemented, tested or Changed) AND whose tested verdict is
-     PASS, N is every expected spec id. NOT OBSERVABLE, FAIL, PARTIAL, NOT
-     TESTED, Deferred and Not built all stay in N as not passing. It is the
-     `check_report_ids.py --figure` line, which the checker holds this card to,
-     and the number the validator gate decides on. Then exactly five more
-     cards, in this order:
-     - the **Gaps** card, which splits the shortfall N − X by kind:
+     the **first two cards** are the requirements, side by side, both over N,
+     every expected spec id (every id `requirements.json` and the Business
+     Spec number), and both counted from the same section-5 spec-id rows (and
+     appendix Z), so validated is never more than implemented:
+     1. **implemented**, the first card:
+        `- **P% REQs implemented** X of N expected spec ids`, X the spec ids
+        that are built (Implemented, tested; Implemented, not tested; or
+        Changed), tested or not;
+     2. **validated**, the second card, directly to its right:
+        `- **P% REQs validated** X of N expected spec ids`, X the built spec ids
+        whose tested verdict is PASS: a passing check in the running app, which
+        the Test Evidence Pack run backs (a PASS is never asserted). NOT
+        OBSERVABLE, FAIL, PARTIAL, NOT TESTED, Deferred and Not built all stay
+        in N as not validated. It is the `check_report_ids.py --figure` line,
+        which the checker holds this card to, and the number the validator
+        gate decides on.
+
+     Show each with its count, e.g. `- **92% REQs implemented** 46 of 50
+     expected spec ids` and `- **80% REQs validated** 40 of 50 expected spec
+     ids`; the checker holds both to the rows, and a percentage rounds down.
+     When the two differ, the first line after the card list (it renders right
+     under the cards on page 1) is this note, word for word:
+
+     **Why implemented and validated can differ:** some requirements can only be checked once roles are created and assigned to users, or after a step in the ODC Portal (for example, connecting an external identity provider). A build can't take those steps, so those requirements count as implemented but not validated. Failing and untested requirements are listed in the Gaps card.
+
+     The checker fails a report whose two counts differ without it. Then
+     exactly five more cards, in this order:
+     - the **Gaps** card, which splits the shortfall N − X (X the validated
+       count) by kind:
        `- **690 Open** 12 not built · 3 failing · 675 not observable · 2
        untested`, counted from the same section-5 spec-id rows: *not built* =
        Not built and Deferred rows; of the built rest, by the tested verdict,
@@ -292,12 +317,12 @@ lives in a data app or a screen in another delivered app is not lost.
        `tests.total`, the passing count from `tests.passed` and the revision
        from `revision`;
      - the **Design QA** score
-       (`- **97% Design QA** 33 of 34 screens match their design (loop 2 of 5)`):
+       (`- **97% Design QA** 33 of 34 screens match their design`):
        the `pass_rate_pct` the workflow's `design_qa` gate recorded on its
        last crossing (the % of built screens that PASS Skill
        `outsystems-ui-exactness` claim-file scoring), with the screens passing over
-       the screens scored from that pass's claim files, and its `reruns_used`
-       as the loop count.
+       the screens scored from that pass's claim files. No loop count: how
+       many rounds it took is build history, not the app's state.
 
      The browser-test and Design QA cards are counted by their runs, never
      estimated: with no pack run the card reads `- **0 Browser tests** Test
@@ -314,12 +339,30 @@ lives in a data app or a screen in another delivered app is not lost.
      section-3 inventories plus the `BuildReport`'s `ao_inventory`), and the
      test and Design QA counts from the runs named above.
      **When two or more apps are built or planned**, add
-     one card per app (its requirements implemented AND tested as
-     `done/total (%)`, the same rule as the first card over that app's spec
-     ids, so the per-app numbers add up to the first card); the
+     one card per app (its requirements validated as
+     `done/total (%)`, the same rule as the validated card over that app's spec
+     ids, so the per-app numbers add up to the validated card); the
      **app landscape** diagram goes in the *Implemented architecture* part below
      (see "App landscape — built vs recommended"). The landscape may run onto
      page 2, the cards may not.
+   - *What is missing and why* — under its own `### What is missing and why`
+     heading, every spec id that is not implemented and validated (the Gaps
+     card's N − X: not built, failing, not observable, untested), explained to
+     the client in plain words and **grouped by reason**, one list item per
+     reason: `- **<what> (<n>, <ids>):** <why>`. Examples:
+     `- **E-mail sending (1, REQ-710):** e-mails are composed and shown in
+     Outgoing e-mails, but not sent, because no mail server (SMTP) is
+     configured on this environment.` ·
+     `- **Checked in the browser, no saved screen test (27, REQ-101, …):** they
+     pass in the Test Evidence Pack but have no saved screen test, because they
+     upload files, write data or wait for the session timer.` Every open id
+     sits in exactly one group, with its id written out; a group lists only
+     open ids, its count matches them, and its why names the cause (a scope
+     decision and who took it, a missing environment piece, a step only an
+     administrator can take, a check a browser can't make) and, where one
+     exists, what would close it. Never a bare count without a reason, and no
+     group without ids. With every id implemented and validated, leave the
+     heading out. `check_report_ids.py` holds this list to appendix Z.
    - *Overview* — what the source application is, what was built, and how the
      build re-frames or extends it. Honest framing if the product shape changed.
    - *Implemented architecture* — the last part of section 0, under its own
@@ -467,8 +510,8 @@ lives in a data app or a screen in another delivered app is not lost.
    the status word in the same cell (`PARTIAL: region filter not driven`; the
    status or verdict always comes first) — a blank "why" is the same
    unforgivable bug as a missing Not built row. The spec-id rows, all of them,
-   are the denominator for the requirements % in the KPI cards (built and PASS
-   over every expected id), the rule and story rows included like every other
+   are the denominator for the two requirements % in the KPI cards (built,
+   and built and PASS, over every expected id), the rule and story rows included like every other
    spec id; the story rows mirror the 4.3 journeys table
    one-to-one (same verdicts — a story can't PASS there and be Not built here).
    Never a "wired" status; keep the driven-vs-present nuance in the evidence
@@ -487,6 +530,13 @@ lives in a data app or a screen in another delivered app is not lost.
    section-5 status in the fixed vocabulary, with the reason. Implemented, not
    tested is only for an NFR with implementation evidence; one that is deferred,
    partial or absent says so. "Not in source" when the spec carries none.
+   Then always a **Code Quality** paragraph from the `BuildReport`'s `code_quality`:
+   the ODC Code Quality score of the report's revision and its open findings by
+   severity (Critical, High, Medium, Low), and each Critical or High finding left
+   open with its reason. When no analysis completed, say so and why; never write a
+   score the `BuildReport` doesn't carry. A score of 0 with no Critical findings is
+   possible (the score weighs every finding): give the counts beside it so it reads
+   right.
 9. **Open questions** — each UNK: answered during the build (the answer, and who
    gave it) or still open (who must answer).
 
@@ -958,8 +1008,37 @@ keeps the markdown authorable).
    added in this round…", "changes from v2"), and do not carry forward
    per-revision history sections. When updating an existing report file,
    rewrite it as the new snapshot rather than appending change notes.
+   **The only revision the report names is its own**: in the header's meta
+   row ("Development, revision 107") and in statements of the current run
+   ("30 passing on revision 107"), and the revision the Test Evidence Pack's
+   run tested (its `summary.json` `revision`), which the checker allows when
+   it is given the pack with `--matrix`. A report covering several apps also names
+   each built app's **current** revision: in section 0's apps table (`|
+   OrdersData | OrdersData, revision 12 | …`) and, elsewhere, right after the
+   app's name ("OrdersData revision 12"). No other revision number anywhere,
+   an earlier revision of any app included: no
+   "why the figure rose since revision 97", no per-revision fix lists
+   ("revisions 98 to 107: …"), no "(rev 22)" or "(recheck r52)" tags, no
+   "Assumption (rev 97)", no "Revision N:" evidence prefixes (a revision
+   used as a label at the start of a line, list item, heading or table cell
+   fails even when it is the report's own: write "Tested on revision 107:
+   …", not "Revision 107: …"), no validator or
+   design-QA loop numbers ("loop 2"), no "Changed in rev" column. Say what
+   is true now: "REQ-002 is PARTIAL: one region driven", not when it changed.
    Version-to-version comparison appears only when the user explicitly asks
-   for a changelog. (The source-vs-built comparisons — requirements, data
+   for a changelog: then add `<!-- revision-history: requested by the user -->`
+   and put the history under its own `Revision history` heading, nowhere
+   else. `check_report_ids.py` fails a report that names another revision
+   outside that section. A business record's own revision is not the app's:
+   name the thing it belongs to ("drawing revision 4", "Form 22, revision
+   3", "ISO 9001 revision 2015", an acronym the spec uses such as "CAE
+   revision 2") or write it as a code span (`` `revision 4` ``). A history
+   word, an app UI element or a build environment right before a revision
+   makes it the app's, so these fail: "Previously revision 98 …", "Bugfix
+   revision 98 …", "the Orders screen revision 98 …", "re-driven on UAT
+   revision 97", "Design QA revision 97";
+   the Description cells of section 5 and appendix Z repeat the spec and
+   aren't read for this. (The source-vs-built comparisons — requirements, data
    model, journeys — are scope reconciliation against the SOURCE, not version
    history; they stay.)
 
@@ -982,7 +1061,7 @@ draws the family look; you write plain markdown and never style it yourself:
 - **KPI cards**: a bullet list where EVERY item is
   `- **<number> <label>** <caption>` becomes the card grid, four to a row. The
   number may read `66%`, `~78` or `34 / 34`, e.g.
-  `- **66% REQs implemented and tested** 53 of 80 expected spec ids`.
+  `- **66% REQs validated** 53 of 80 expected spec ids`.
   Keep the label short; the caption carries the denominator.
 - **Section numbers**: write the skeleton's number into the heading
   (`## 3. Data model before and after`, `## A. ...`); `render_pdf` draws it as

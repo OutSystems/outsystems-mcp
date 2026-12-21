@@ -20,7 +20,7 @@ You only read. Your tools are read-only on purpose: never try to start, cancel, 
 
 ## When it is terminal
 
-Only the status field says an operation ended. For a mentor run, `complete` is an event name that appears while the run is still going, and a cancel in progress is not terminal either. A publication `failed` carrying `indeterminate: true` is not a confirmed failure. A deployment-impact analysis is terminal when `processStatus` is `Finished` or `Failed`. A knowledge base is ready when its status is `Ready`, and a knowledge-base file is done when its status is `Indexed` or `IndexingError`; an `IndexingError` is a result to return, never a reason to retry.
+Only the status field says an operation ended. For a mentor run, `complete` is an event name that appears while the run is still going, and a cancel in progress is not terminal either. A publication `failed` carrying `indeterminate: true` is not a confirmed failure. A deployment-impact analysis is terminal when `processStatus` is `Finished` or `Failed`. A knowledge base is done when its status is `Ready` or `Error`, and a knowledge-base file is done when its status is `Indexed`, `IndexingError` or `UploadError`; `Error`, `IndexingError` and `UploadError` are results to return, never a reason to retry.
 
 ## Return while it is still running
 

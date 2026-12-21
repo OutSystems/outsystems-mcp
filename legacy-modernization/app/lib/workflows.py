@@ -149,7 +149,11 @@ def _migration_nodes(source: str) -> list[dict]:
             "validator and the report can verify each one. A SUPPLIED DESIGN (Figma or "
             "files) IS BUILT AS GIVEN: no design options and no design-selection pause "
             "(the designer only shows it and runs its screen-coverage pass), and "
-            "design_qa still scores the build against it. With no design, run "
+            "design_qa still scores the build against it. The user saying to skip "
+            "the design (no design, build straight away) skips it too: no designer, no options, "
+            "no pick and no pre-build design gate, and every screen builds on the app's own "
+            "theme, so the per-screen design rules below do not apply; design_qa then scores "
+            "each screen against the app's own theme and the report says so. With no design, run "
             "the design step below. WHEN SUBAGENTS ARE AVAILABLE, run "
             "the full team choreography and do NOT jump straight to building or "
             "planning: designer (emit/patch the design options) → design-selection "
@@ -195,9 +199,9 @@ def _migration_nodes(source: str) -> list[dict]:
             "(spec/coverage compliance, UX principles + visual QA) and fix it BEFORE you build, "
             "then build via the OutSystems Mentor flow following the "
             "outsystems-app-build skill — FIRST SCREEN FIRST (that skill's rule "
-            "6): order the work so the first publish is already a screen the user "
-            "can open and navigate (the app, the one entity it reads, its seed "
-            "rows, that screen), then extend, ONE CHUNK → ONE PUBLISH → ONE "
+            "3): order the work so the first chunk ends in a screen the user "
+            "can open and navigate (the app, the one entity it reads and its seed "
+            "rows, published, then that screen, published), then extend, ONE CHUNK → ONE PUBLISH → ONE "
             "DRIVE-TEST, instead of building every entity and every screen and "
             "publishing once at the end. Report the published URL as soon as that "
             "first screen is live, and again on every later publish — the user "
@@ -205,11 +209,13 @@ def _migration_nodes(source: str) -> list[dict]:
             "IS IN SCOPE, also invoke Skill `outsystems-ui-exactness` before any Mentor "
             "UI / Theme turn: literal hex/px CLAIMS, design-pack or DesignBrief "
             "claim tables (same shape as "
-            "the `outsystems-ui-exactness` skill's `design-pack-templates.md`), "
+            "the `outsystems-ui-exactness` skill's Design pack), "
             "DOM-before-CSS on OSUI chrome, one publish then claim verify — "
             "no soft 'closer to Figma' remold loops. This step owns ALL the work: do your "
             "own smoke checks and fix everything you find BEFORE marking the "
-            "step done — the Validator that follows only scores, it never "
+            "step done, including every Critical and High ODC Code Quality "
+            "finding on the revision you hand over (developer playbook, 'Code "
+            "Quality before handoff') — the Validator that follows only scores, it never "
             "fixes; anything you leave broken becomes a FAIL at the gate and "
             "loops the whole step back to you. Keep the north-star (macro) plan "
             "LIVE from the very start: your FIRST action — before any discovery, "
@@ -236,7 +242,7 @@ def _migration_nodes(source: str) -> list[dict]:
                 "The pre-build design gate is mandatory — the picked design is spec-checked and visually QA'd before the screen it describes is built",
                 "You pick from a representative set of screens, not a full set — the rest of the chosen design is drawn while the build is already running",
                 "Creates the app, the data model and the seed data straight away, in parallel with the design — none of it depends on the look",
-                "First screen first: the first publish is a screen you can open and navigate, not an empty data model",
+                "First screen first: after the data model's publish, the next publish is a screen you can open and navigate",
                 "Builds the remaining screens and logic via the OutSystems Mentor flow, one chunk → one publish → one drive-test",
                 "When Figma is in scope: Skill outsystems-ui-exactness (CLAIMS + claim tables) before Mentor UI/Theme",
                 "Publishes on the tenant continuously and posts the URL, so you can open the app while the run is still going",
@@ -365,8 +371,10 @@ def _migration_nodes(source: str) -> list[dict]:
             "validator's report, and the gate reads it: the SAME document the "
             "report step finishes, written the same way (the reporter's "
             "skeleton, its fixed status vocabulary, the spec's ids unchanged, "
-            "the page-1 KPI cards including `- **P% REQs implemented and tested** "
-            "X of N expected spec ids` and the Gaps card `- **G Open** ...`, appendix Z and its `Implemented: X of N. Tested: Y of M.` "
+            "the page-1 KPI cards including `- **P% REQs implemented** X of N "
+            "expected spec ids`, directly right of it `- **P% REQs validated** "
+            "X of N expected spec ids` with the note on why they differ under the "
+            "cards, and the Gaps card `- **G Open** ...`, appendix Z and its `Implemented: X of N. Tested: Y of M.` "
             "totals), from this scoring's TestReport and the BuildReport. Name "
             "it <AppName>-r<revision>-intermediate-report.md for the revision "
             "you scored, title it '<App> — Requirements & Implementation "
@@ -410,7 +418,7 @@ def _migration_nodes(source: str) -> list[dict]:
             "Score how faithfully each built screen matches its Figma frame — "
             f"gate passes at ≥{DESIGN_PASS_THRESHOLD_PCT}% of screens PASS",
             "Design QA: READ-ONLY scorer for Skill `outsystems-ui-exactness` "
-            "(the `outsystems-ui-exactness` skill's `UI-Exactness.md`, in the `outsystems` plugin) — the single "
+            "(the `outsystems-ui-exactness` skill, in the `outsystems-design-to-app` plugin) — the single "
             "screen design-parity law. NEVER fixes, edits, or publishes; "
             "deviations are screen FAILs for the design-fidelity gate (fixes "
             "belong to the agent/developer re-run). Delegate to the reviewer "
@@ -427,6 +435,10 @@ def _migration_nodes(source: str) -> list[dict]:
             "missing designs authored in the session's design medium — use_figma "
             "on the option's own page, or a mockup file in the option's "
             "directory). "
+            "When the user skipped the design there are no claim tables: score each "
+            "screen against the app's own theme (app-wide consistency and the "
+            "Component-detail checklist), author no missing designs, and say in the "
+            "report that this was the basis. "
             "PUBLISH THE SCREEN LIST TO THE PLAN CANVAS BEFORE SCORING: one "
             "`screen` plan item per screen under review, named, before the "
             "first screenshot — then flip each one done only when every "
@@ -523,8 +535,10 @@ def _migration_nodes(source: str) -> list[dict]:
             "non-functional, disposition, suggestions, unknowns) with at "
             "least a disposition note — a spec file with no trace in the "
             "report is a coverage bug. The report still OPENS with the "
-            "page-1 KPI cards: % business requirements implemented AND tested "
-            "(built and PASS over every expected spec id), the Gaps card "
+            "page-1 KPI cards: % business requirements implemented (built, "
+            "tested or not) and, directly to its right, % validated (built and "
+            "PASS) over every expected spec id, with the one-line note on why "
+            "the two can differ under them, the Gaps card "
             "(N - X open, split into not built, failing, not observable and "
             "untested), the screens built, "
             "the app's AO count (Application Objects, the licensing "
@@ -563,7 +577,7 @@ def _migration_nodes(source: str) -> list[dict]:
                 "Includes the validator's scored checklist and final pass rate",
                 "Reconciles every expected requirement, business rule and user story — implemented? tested? and the why when not",
                 "Covers every spec file — per-item statuses for implementable slices, disposition notes for meta slices; none skipped",
-                "Opens with the page-1 KPI cards — requirements implemented and tested % over everything expected, the gaps that leaves by kind, the screens built, the AO count (per the OutSystems licensing definition), the browser tests saved in the Test Evidence Pack and the Design QA score",
+                "Opens with the page-1 KPI cards — requirements implemented % and, beside it, validated % over everything expected (and why the two can differ), the gaps that leaves by kind, the screens built, the AO count (per the OutSystems licensing definition), the browser tests saved in the Test Evidence Pack and the Design QA score",
                 "Shows the pass-rate progression when gate loops happened",
                 "Writes and runs the Test Evidence Pack first: one Playwright test per verified flow, tagged with the spec's ids, plus the signed-out checks",
                 "Lists remaining gaps and next steps; lands on the Files tab",
@@ -878,7 +892,17 @@ _EXTRACT_NODES = [
         "with `budget_exhausted: true` (the analysis hit its cap) or "
         "`stack_not_enabled`, do NOT retry it: record the shortfall, say plainly "
         "that no spec collection was produced for this stack, and go to the "
-        "report. READ `analysis` ON EVERY RESULT: `analysis: standard` with "
+        "report. A run that fails with `analysis_out_of_time` stopped making "
+        "progress before it finished any part of the spec, so no spec was "
+        "produced, and the same upload is likely to stop the same way: don't run "
+        "it again, ask for a smaller part of the application. The agent-minute "
+        "warnings (\"This analysis is estimated at about N agent minutes. The "
+        "spec is not affected.\" and \"The analysis has used X agent minutes so "
+        "far. The spec is not affected.\", which can also name what it passed; "
+        "any warning that ends \"The spec is not affected.\" is one of them) can "
+        "arrive while the run is still running: pass each one on to the user; "
+        "they never make the spec incomplete. "
+        "READ `analysis` ON EVERY RESULT: `analysis: standard` with "
         "`analysis_complete: true` is a complete standard-analysis spec. "
         "`analysis: standard` without `analysis_complete: true` is a STRUCTURAL, "
         "incomplete spec even with status=succeeded: carry it on to review and "
@@ -1018,6 +1042,11 @@ _EXTRACT_GATES = [
         "If the extract result carried `budget_exhausted: true` or "
         "`stack_not_enabled`, don't repeat the run (it takes the same path): "
         "stop looping and proceed to the report with the shortfall recorded. "
+        "A run that failed with `analysis_out_of_time` "
+        "produced no spec and the "
+        "same input stops the same way: don't loop back to Extract with it. Go "
+        "to the report, say no spec was produced, and ask for a smaller part "
+        "of the application. "
         "The same goes for an incomplete spec (`analysis: standard` without "
         "`analysis_complete: true`, a non-empty `analysis_incomplete` list "
         "whatever `analysis` says, or a warning that says \"Do not report "

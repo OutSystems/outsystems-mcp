@@ -24,3 +24,37 @@
 # Legacy Modernization owns its plugin. A later line wins over the line above.
 /legacy-modernization/                                    @OutSystems/legacy-modernization
 /tests/legacy-modernization/                              @OutSystems/legacy-modernization
+
+# Coding Agents keeps design-to-app: its own plugin folder plus the Cursor and Kiro copies of the
+# outsystems-design-to-app skill. The Mentor build skills below stay with Legacy Modernization.
+# A later line wins over the line above.
+/design-to-app/                                           @OutSystems/rd-ai-coding-agents
+/cursor/skills/outsystems-design-to-app/                  @OutSystems/rd-ai-coding-agents
+/kiro/outsystems/skills/outsystems-design-to-app/         @OutSystems/rd-ai-coding-agents
+
+# Legacy Modernization keeps the eight Mentor build skills its roles preload, which ship in
+# design-to-app, in every harness copy. A later line wins over the line above.
+/design-to-app/skills/outsystems-app-build/               @OutSystems/legacy-modernization
+/cursor/skills/outsystems-app-build/                      @OutSystems/legacy-modernization
+/kiro/outsystems/skills/outsystems-app-build/             @OutSystems/legacy-modernization
+/design-to-app/skills/outsystems-ui-recipes/              @OutSystems/legacy-modernization
+/cursor/skills/outsystems-ui-recipes/                     @OutSystems/legacy-modernization
+/kiro/outsystems/skills/outsystems-ui-recipes/            @OutSystems/legacy-modernization
+/design-to-app/skills/outsystems-block-editing/           @OutSystems/legacy-modernization
+/cursor/skills/outsystems-block-editing/                  @OutSystems/legacy-modernization
+/kiro/outsystems/skills/outsystems-block-editing/         @OutSystems/legacy-modernization
+/design-to-app/skills/outsystems-css-theming/             @OutSystems/legacy-modernization
+/cursor/skills/outsystems-css-theming/                    @OutSystems/legacy-modernization
+/kiro/outsystems/skills/outsystems-css-theming/           @OutSystems/legacy-modernization
+/design-to-app/skills/outsystems-osui-idioms/             @OutSystems/legacy-modernization
+/cursor/skills/outsystems-osui-idioms/                    @OutSystems/legacy-modernization
+/kiro/outsystems/skills/outsystems-osui-idioms/           @OutSystems/legacy-modernization
+/design-to-app/skills/outsystems-ui-exactness/            @OutSystems/legacy-modernization
+/cursor/skills/outsystems-ui-exactness/                   @OutSystems/legacy-modernization
+/kiro/outsystems/skills/outsystems-ui-exactness/          @OutSystems/legacy-modernization
+/design-to-app/skills/outsystems-figma-design-source/     @OutSystems/legacy-modernization
+/cursor/skills/outsystems-figma-design-source/            @OutSystems/legacy-modernization
+/kiro/outsystems/skills/outsystems-figma-design-source/   @OutSystems/legacy-modernization
+/design-to-app/skills/outsystems-auth-and-deploy/         @OutSystems/legacy-modernization
+/cursor/skills/outsystems-auth-and-deploy/                @OutSystems/legacy-modernization
+/kiro/outsystems/skills/outsystems-auth-and-deploy/       @OutSystems/legacy-modernization
