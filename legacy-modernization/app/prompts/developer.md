@@ -1564,6 +1564,10 @@ handoff on an ODC build (each loop of the `agent` step included):
    put in the `BuildReport`). Polls of other work can run meanwhile.
 2. **Read it** with `mcp__outsystems__code_quality_analysis_request_status` until it is
    `Completed`. A Pending analysis shows score 0 and no findings: that is not a result.
+   `Failed` and `Timeout` are terminal too: stop polling, and count it as one failed
+   analysis. Submit the same revision once more and poll again; a second `Failed` or
+   `Timeout` is the "fails twice" case below. An analysis still Pending after about 5
+   minutes counts the same way.
    Page through every finding (`limit` 25, then `offset`) before you count anything:
    `summary` counts only the page it returns.
 3. **Fix every Critical and High finding** in Mentor turns, as you fix a failing
@@ -1590,7 +1594,11 @@ element and why. When the tools are missing, the analysis fails twice, or the se
 answers 403 (`code_quality_forbidden`: the user lacks the `CodeQualityManage`
 permission), say so in the `BuildReport` and carry on: never report a score you did
 not read. Mind the limit of 10 submits a minute per organization: one submit per
-revision, and a rate-limit answer means wait and repeat, not a failure.
+revision. A rate-limit answer (a `RateLimitedError`, the service's HTTP 429) is not a
+failure and does not count toward "fails twice": wait `retry_after_secs` (about a
+minute when it is absent or 0) and repeat the same call, at most 3 times. A
+`code_quality_unavailable` error (timeout or no connection) is also safe to repeat:
+a repeated submit returns the same analysis.
 
 ## Work fast: every model call re-reads the whole conversation
 
