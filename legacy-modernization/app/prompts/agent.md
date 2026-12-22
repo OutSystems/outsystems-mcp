@@ -288,10 +288,16 @@ Files tab, then stop.
   next. You can't check on a subagent while you wait for it, so that budget is the only
   timeout there is. A hand-back that shows nothing done in its budget is a stall:
   delegate a narrower slice instead of waiting again. The `developer` applies the Mentor
-  stall rule itself (no new event for 15 minutes: cancel), because you can't see its
-  run's events while you wait. A partial `BuildReport` carries the last run's `runId`,
-  the app key and the Mentor session: pass them to the next `developer`, so it polls or
-  resumes that session instead of starting a second turn or creating the app again.
+  stall rule itself (a run still `working` past the heavy-turn limit, or repeating the
+  same error: cancel), because you can't see its run while you wait. At its budget it
+  starts no new Mentor turn and lets the one in flight end, so expect a hand-back up to
+  one heavy turn late. A partial `BuildReport` carries the app key and the last run's
+  `runId`; pass them to the next `developer`. On the session-based surface it also
+  carries the session id: pass that too, so the next `developer` reads that run's result
+  and prompts the same session. On the run-based surface the session token never travels,
+  so the `developer` publishes before it hands back and the next one starts a fresh
+  session on the app key; work it couldn't publish is in `pending`. Either way the next
+  `developer` never creates the app again when a key came back.
 - **Pass the user's approvals into the brief, word for word**: "the user approved
   publishing <app> at <time>", "the user approved activating sign-in". One approval
   covers one publish, or the one change it names: a subagent that needs another hands

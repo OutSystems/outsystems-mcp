@@ -15,6 +15,13 @@ the delta for running **outside the app-generator chat UI**: no canvases, no in-
 servers, and the six roles as real Claude Code subagents. Design on its own, with no
 build, is `/generate-design-options`.
 
+**Then `Read` the orchestrator's delegation rules** before preflight: the section
+"Delegating: time budgets, approvals, secrets and test accounts" in
+**`${CLAUDE_PLUGIN_ROOT}/app/prompts/agent.md`**. Apply it to every brief you write
+here: the time budget on each `developer` and `tester` brief, the user's approvals
+forwarded word for word, no secrets in briefs or reports, the early test-account
+request, and what a partial `BuildReport` passes to the next `developer`.
+
 If `${CLAUDE_PLUGIN_ROOT}` doesn't resolve (Cursor doesn't set it), `Glob` for
 `**/legacy-modernization/app/lib/workflows.py`: first in your cwd, then under the host's plugin
 directory (`~/.cursor/plugins`, `~/.claude/plugins`), since the plugin is usually
