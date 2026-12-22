@@ -40,6 +40,7 @@ Extraction needs your tenant enabled for it. On an enabled tenant it currently r
 | `/legacy-modernization:generate-design-options` | The design half of the migration on its own: about three design options, a pause for your pick, then the design gate on the picked one. Builds nothing. |
 | `/legacy-modernization:workflow-legacy-app` | Builds the replacement app from that spec: design, Mentor build in per-chunk publishes, review and test gates, and a closing report. |
 | `/legacy-modernization:how-it-works` | A one-page overview of Legacy Modernization, or the answer to one question about it. |
+| `/legacy-modernization:feedback` | Sends your feedback on Legacy Modernization to OutSystems, as text, after you approve exactly what goes out. |
 
 ## Skills
 
@@ -149,6 +150,15 @@ it made and how long they ran, timed in `mentor-runs.log` in the run's artifacts
 (or in a temp folder of the run's own, named by a `mentor-runs.path` file there). No
 source, spec text, prompt or cost leaves your machine through either call. A tenant
 that does not serve one of the tools yet skips that call, and the run carries on.
+
+## What /feedback sends
+
+`/legacy-modernization:feedback` sends OutSystems your message and its category and, if
+you agree, the ids of the run it is about: the extraction, app, Mentor session and publish
+ids, the step, the error code, the legacy stack and the plugin version. OutSystems also
+records your tenant, your user and your latest Mentor session, from your sign-in. It never
+sends your legacy source, specs, files or conversation. You see the exact text first, and
+nothing goes out until you say yes.
 
 ## Update
 

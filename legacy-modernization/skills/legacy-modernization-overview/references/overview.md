@@ -128,6 +128,7 @@ Either way, the agent runs that workflow with the skills below.
 | `/generate-design-options` | Design the migration only: about three options, a pause for a pick, then the design gate on the picked option. Does not build or publish. |
 | `/workflow-legacy-app` | Run a full migration: design options and the user's pick, the build on the tenant, the requirements and design checks, then the Implementation Report and the re-runnable test toolkit. |
 | `/how-it-works` | This explanation, or the answer to one question about Legacy Modernization. |
+| `/feedback` | Send feedback on Legacy Modernization to OutSystems, as text, after the user approves exactly what goes out. |
 
 ## Which skill
 
