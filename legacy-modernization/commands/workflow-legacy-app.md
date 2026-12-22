@@ -15,6 +15,13 @@ the delta for running **outside the app-generator chat UI**: no canvases, no in-
 servers, and the six roles as real Claude Code subagents. Design on its own, with no
 build, is `/generate-design-options`.
 
+**Then `Read` the orchestrator's delegation rules** before preflight: the section
+"Delegating: time budgets, approvals, secrets and test accounts" in
+**`${CLAUDE_PLUGIN_ROOT}/app/prompts/agent.md`**. Apply it to every brief you write
+here: the time budget on each `developer` and `tester` brief, the user's approvals
+forwarded word for word, no secrets in briefs or reports, the early test-account
+request, and what a partial `BuildReport` passes to the next `developer`.
+
 If `${CLAUDE_PLUGIN_ROOT}` doesn't resolve (Cursor doesn't set it), `Glob` for
 `**/legacy-modernization/app/lib/workflows.py`: first in your cwd, then under the host's plugin
 directory (`~/.cursor/plugins`, `~/.claude/plugins`), since the plugin is usually
@@ -425,8 +432,27 @@ Two gates, **separate counters**, both re-running the same step. Full text:
 - Score by the file's verdict accounting — `PASS` only in the numerator, every expected
   item in the denominator: a `PARTIAL` is **never** rounded up, and `NOT OBSERVABLE`
   stays in as not passing, with its reason in the report.
+- **Scope cuts are agreed with the user and logged when they are made.** An id leaves
+  scope only with the user's yes, and only from that moment: write it to
+  `scope-decisions.md` (id, one-line reason, who agreed, when) at the time, never after
+  scoring. Out-of-scope ids stay in the denominator, so the report still counts every
+  expected id, but each progress report states the gate's **reachable ceiling**: the
+  share of ids still in scope. A ceiling under the threshold does not end the loops
+  early: the 5 loops still run, and the gate ends `exhausted`, never `passed`.
 - **Below the threshold with loops remaining you MUST loop back.** "Close enough",
-  "effort already spent" and "diminishing returns" are workflow violations.
+  "effort already spent" and "diminishing returns" are workflow violations: the budget
+  is exhausted only at `reruns_used` = 5.
+- **A loop counts only once it is re-scored.** A loop is the `agent` re-run, its
+  publish, then a fresh `validator` (or `design_qa`) scoring of the new revision.
+  `reruns_used` goes up only then: a re-run nobody re-scored is not a loop.
+- **The Test Evidence Pack checks the validator before the functional gate passes.**
+  When a `validator` pass reaches the threshold, write and run the pack
+  (`outsystems-test-evidence-pack`) on that revision before marking the gate `passed`.
+  When a pack test fails on an id the validator scored PASS, read its trace: a trace
+  that shows the app failing makes the id a FAIL, so re-score with it and loop if that
+  drops the rate under the threshold; a trace that shows the test is wrong gets the test
+  fixed (never weakened to pass) and re-run before the gate is scored. The `report` step
+  re-runs the same pack.
 - **Before each loopback:** (a) write `progress-report-rev-<reruns_used+1>.md` with the
   scored checklist, the pass rate, what failed and the scope of the re-run, and print its
   path; (b) set `agent: running` and the scorer back to `pending` in the checklist;
