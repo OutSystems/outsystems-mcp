@@ -87,7 +87,9 @@ paths only you can see.
   when the caller passes a Test Evidence Pack, until it prints `OK`, fixing the
   report and never its inputs; the one exception is a `FAIL` saying the extraction words pinned ids
   differently from the pin: no report edit clears it, so stop and tell the caller to re-pin from that
-  extraction and test the ids it names again), and the
+  extraction and test the ids it names again), the **readable-names check**
+  (`check_readable_names.py <spec folder> <report.md> [<brief.md>]` beside it, until `OK` or
+  `SKIP`), and the
   **`pdftoppm` page-by-page PDF review** (PDF-polish rule 8) — rasterise,
   `Read` each PNG, actually look, fix, re-render. The playbook's escape hatch ("say the
   page review is OUTSTANDING because the reporter has no Bash") applies **only** if this

@@ -3,10 +3,10 @@ name: outsystems-handover-docs
 description: >-
   Close-out docs for a migration — re-derive extractor REQs ("Manage X records") into business capabilities with traceability, then author the two disjoint client documents: a forward-looking Business Specification (no build or design-tool language) and the build-state Implementation Report. Use when finishing a migration, re-deriving requirements into business terms, or writing/scrubbing the client document pair. Not for: report structure or PDF mechanics -> the reporter role playbook (app/prompts/reporter.md, shipped with this plugin).
 license: MIT
-compatibility: Designed for Claude Code with read access to the extractor spec collection. Uses the tenant only for the access check (sign in, read the tool list); the app revision arrives in the BuildReport handoff. One script, scripts/check_report_ids.py (Python 3.8+, standard library only), checks the Report cites the spec's ids unchanged.
+compatibility: Designed for Claude Code with read access to the extractor spec collection. Uses the tenant only for the access check (sign in, read the tool list); the app revision arrives in the BuildReport handoff. Two scripts, both Python 3.8+ and standard library only, prove the Report before rendering. scripts/check_report_ids.py checks it cites the spec's ids unchanged, and scripts/check_readable_names.py checks it names elements as the spec does.
 allowed-tools: Read Write Glob Grep Bash
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   author: outsystems-r-and-d
 ---
 
@@ -87,7 +87,10 @@ word: *"Legacy modernization is in limited availability and isn't enabled for yo
    in every document; the Report-only parts never reach the Spec. They also
    share **one look and the same pictures** (data model, site map, app
    landscape, with the same names, order and legend), so planned and built
-   compare box for box.
+   compare box for box. They **name every element as the spec does**: the
+   name the manifest's `readable_names` gives it, the legacy code only as a
+   reference (code span, `Name (CODE)`, a Code/Source column, appendix A), no
+   extraction internals; `scripts/check_readable_names.py` proves it.
 4. **Never name the Spec so a spec `Glob` mistakes it for source truth.** The
    tester and planner glob the extractor's spec collection for rules to test
    against; an agent-authored `<App>-Business-Spec.md` gets graded as the

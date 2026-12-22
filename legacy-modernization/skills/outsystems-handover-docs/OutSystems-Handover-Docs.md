@@ -197,6 +197,24 @@ summary, 1 scope, 2 roles and access, 3 data model, 4 screens and journeys,
 `BR-nn` sits in the same section in both. The Spec fills each section with what
 is *needed*; the Report answers, for the same ids, what was built and how we know.
 
+**Name every element as the spec does; a legacy code is only a reference.** When
+the spec collection's `manifest.json` (or a `domains/*/manifest.json`) carries
+`readable_names` (legacy code -> the name the specs show; an attribute keyed
+`ENTITY.ATTRIBUTE`), both documents name each entity, attribute, screen, program
+and function key by that name: "Customer master", never "CUSTMAST". The code goes
+only where a reader looks it up: in a code span, cited after the name
+(`Customer master (CUSTMAST)`), in a Code / Source column, or in appendix A. An
+element the map doesn't name has no name in the source: show its code and say so
+in a plain note ("no name in the source"). Never invent a name, and keep a name
+the map marks `(inferred)` marked. The built app's own names (an entity or screen
+as built) are names, not codes; one that equals a legacy code goes in a code span.
+Extraction internals never reach either document: `(key declared, label
+conventional)`, `(indicator *IN03)`, `ref X`, `len N`, `key=value` records.
+Before rendering, run `scripts/check_readable_names.py <spec folder or
+manifest.json> <report.md> [<brief.md>]` from this folder until it prints `OK`
+(or `SKIP`, when the manifest names nothing); it counts codes shown as names and
+internals, and fails above 0.
+
 **The requirements table is one numbered list, the same in both documents.**
 Section 5 of the Spec holds every requirement in one table that starts
 `| Req ID | Type | Source id | Description |`. Number its rows `REQ-00001`,

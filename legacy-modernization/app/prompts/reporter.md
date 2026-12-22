@@ -251,6 +251,23 @@ whoever has a shell (the orchestrator, or you in single-agent mode) runs it and
 sends back the `FAIL` lines before the work is called done. Never report the
 ids as checked when the script did not print `OK`.
 
+**Name things as the spec does.** When the spec collection's `manifest.json`
+(or a `domains/*/manifest.json`) has `readable_names` (legacy code -> the name
+the specs show; an attribute keyed `ENTITY.ATTRIBUTE`), the report and the
+brief name every legacy entity, attribute, screen, program and function key by
+that name, in text, tables, headings and diagram labels. The legacy code goes
+only in appendix A, a Code or Source column, a code span, or in brackets after
+the name: `Customer master (CUSTMAST)`. An element with no readable name is
+shown by its code with a plain note that the source names it nothing. Never
+invent a name; keep `(inferred)` on a name the map marks so. The built app's
+own entity and screen names are fine as built (one that equals a legacy code
+goes in a code span). Extraction internals (`key declared, label conventional`,
+`indicator *INnn`, `ref X`, `len N`, `key=value` records) never appear. Prove it
+with `python3 <handover-docs skill folder>/scripts/check_readable_names.py
+<spec folder> <report.md> [<brief.md>]` until it prints `OK` (`SKIP` when the
+manifest has no `readable_names`); `render_pdf` runs it too where the id check
+runs, and a report it fails comes back as the `FAIL` lines.
+
 **Which app keys to read.** The tenant lookups below (`context_roles`,
 `context_entities`, `context_screens`) run against every built app: the
 `BuildReport`'s top-level `app_key` for a single-app build, and the
@@ -544,7 +561,8 @@ lives in a data app or a screen in another delivered app is not lost.
 
 - **A. Traceability** — spec id → the spec's text, verbatim → built element
   (screen / action / entity / role) for every item, with the source file and
-  line the spec cites for it.
+  line the spec cites for it. This is where legacy codes belong, beside their readable
+  names.
 - **B. Loading real data** — the step-by-step guide to replace bootstrapped sample
     rows with real data. **If the app ships an `Import Data` screen — built only
     when the user asked for one — lead with it**: sign in as a user
