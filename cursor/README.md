@@ -42,7 +42,7 @@ Cursor CLI works on every plan — individual accounts included, no team admin o
        "outsystems": {
          "url": "https://<my-tenant>/mcp",
          "headers": {
-           "X-OutSystems-Plugin-Version": "2.4.0"
+           "X-OutSystems-Plugin-Version": "2.4.1"
          }
        }
      }
