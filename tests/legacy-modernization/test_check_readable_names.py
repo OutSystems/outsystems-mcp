@@ -126,6 +126,14 @@ class CheckReadableNamesTest(unittest.TestCase):
         text = '```mermaid\nflowchart TB\n  CUSTMAST["CUSTMAST"] --> ORDHDR\n```\n'
         self.assertEqual(self.kinds(text), [("code_as_name", 3)])
 
+    def test_a_class_member_cites_its_code_after_its_name(self):
+        text = "```mermaid\nclassDiagram\n  class Customer {\n    +Text Customer number [CUSNO]\n    +Text CUSNO\n  }\n```\n"
+        self.assertEqual(self.kinds(text), [("code_as_name", 5)])
+
+    def test_a_qualified_code_column_header_still_counts_as_a_code_column(self):
+        table = "| Req | Spec text (verbatim) | Built as |\n|---|---|---|\n| REQ-1 | ORDENTD enters orders | Order entry |\n"
+        self.assertEqual(self.kinds(table), [])
+
     def test_plain_words_acronyms_and_names_equal_to_their_code_never_count(self):
         self.assertEqual(self.kinds("Contact, PDF and STATUS are shown.\n"), [])
 

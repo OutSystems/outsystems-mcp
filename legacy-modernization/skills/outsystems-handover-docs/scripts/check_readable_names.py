@@ -93,6 +93,8 @@ _LINK_TARGET_RE = re.compile(r"\]\([^)]*\)")
 _SOURCE_LINE_RE = re.compile(r"^\s*>\s*Source:")
 # A citation after a name: "Customer master (CUSTMAST)", "Order (ORDHDR, ORDLIN)".
 _CITATION_RE = re.compile(r"(?<=[\w\)\]*_'\"])\s*\(([^()]*)\)")
+# A citation a diagram draws after a name, as a class member does: "+Text Account number [ACNO]".
+_DIAGRAM_CITATION_RE = re.compile(r"(?<=[\w\)\]])(\s+)[\[(]([^\[\]()\"]*)[\])]")
 # What a mermaid diagram draws: quoted labels, and bracketed node text.
 _DIAGRAM_LABEL_RE = re.compile(r"\"([^\"]*)\"|\[([^\[\]\"]*)\]|\(([^()\"]*)\)|\{([^{}\"]*)\}|\|([^|\"]*)\|")
 
@@ -169,15 +171,21 @@ def _cells(line: str) -> List[str]:
 
 
 def _plain(text: str) -> str:
-    return re.sub(r"[*_`]", "", text).strip().casefold()
+    """A header as the column lists compare it: no markup, no bracketed qualifier ("Spec text (verbatim)")."""
+
+    return re.sub(r"\s*\([^()]*\)", "", re.sub(r"[*_`]", "", text)).strip().casefold()
+
+
+def _only_codes(inner: str, codes: Dict[str, str]) -> bool:
+    parts = [t.strip(" `") for t in re.split(r"[,/;]|\band\b", inner) if t.strip(" `")]
+    return bool(parts) and all(t in codes or not _LETTER_RE.search(t) for t in parts)
 
 
 def _strip_citations(text: str, codes: Dict[str, str]) -> str:
     """Blank a bracketed citation of codes that follows a name; a bracket of anything else stays."""
 
     def repl(m: "re.Match[str]") -> str:
-        inner = [t.strip(" `") for t in re.split(r"[,/;]|\band\b", m.group(1)) if t.strip(" `")]
-        return " " * len(m.group(0)) if inner and all(t in codes or not _LETTER_RE.search(t) for t in inner) else m.group(0)
+        return " " * len(m.group(0)) if _only_codes(m.group(1), codes) else m.group(0)
 
     return _CITATION_RE.sub(repl, text)
 
@@ -216,7 +224,13 @@ def check_text(text: str, codes: Dict[str, str], name: str = "report.md") -> Lis
                 fence = None
                 continue
             if fence_lang == "mermaid" and exempt_level is None:
-                drawn = " ".join(g for m in _DIAGRAM_LABEL_RE.finditer(raw) for g in m.groups() if g)
+                cited = _DIAGRAM_CITATION_RE.sub(
+                    lambda m: m.group(0) if not _only_codes(m.group(2), codes) else " " * len(m.group(0)), raw
+                )
+                drawn = " ".join(g for m in _DIAGRAM_LABEL_RE.finditer(cited) for g in m.groups() if g)
+                # A class member's own text is drawn too: "+Text CUSNO".
+                if re.match(r"^\s*[+\-#~]", cited):
+                    drawn += " " + _DIAGRAM_LABEL_RE.sub(" ", cited)
                 drawn = _strip_citations(_CODE_SPAN_RE.sub(" ", drawn), codes)
                 for code in _find_codes(drawn, codes):
                     findings.append(Finding("code_as_name", name, number, raw, "`{}` drawn as a name; the spec calls it \"{}\"".format(code, codes[code])))
