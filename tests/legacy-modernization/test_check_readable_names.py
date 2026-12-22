@@ -159,6 +159,24 @@ class CheckReadableNamesTest(unittest.TestCase):
         table = "| Attribute | Size |\n|---|---|\n| Order date | `length=7; decimals=0` |\n"
         self.assertEqual(self.kinds(table), [("internal", 3)])
 
+    def test_a_corrupt_manifest_is_a_fail_line_not_a_traceback(self):
+        domain = self.tmp / "domains" / "orders"
+        domain.mkdir(parents=True)
+        (domain / "manifest.json").write_text("{not json", encoding="utf-8")
+        findings, _ = self.run_on(GOOD)
+        self.assertEqual([f.kind for f in findings], ["input"])
+        self.assertIn("orders", str(findings[0]))
+        self.assertEqual(_quiet_main([str(self.tmp), str(self.tmp / "report.md")]), 1)
+
+    def test_a_missing_document_is_a_fail_line_not_a_traceback(self):
+        missing = self.tmp / "no-such-report.md"
+        findings, _ = check_readable_names.check(self.tmp, [missing])
+        self.assertEqual([str(f) for f in findings], ["{} does not exist".format(missing)])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(check_readable_names.main([str(self.tmp), str(missing)]), 1)
+        self.assertIn("FAIL {} does not exist".format(missing), out.getvalue())
+
     def test_a_folder_without_a_manifest_fails_rather_than_passing(self):
         empty = self.tmp / "nothing-here"
         empty.mkdir()

@@ -204,8 +204,10 @@ the spec collection's `manifest.json` (or a `domains/*/manifest.json`) carries
 and function key by that name: "Customer master", never "CUSTMAST". The code goes
 only where a reader looks it up: in a code span, cited after the name
 (`Customer master (CUSTMAST)`), in a Code / Source column, or in appendix A. An
-element the map doesn't name has no name in the source: show its code and say so
-in a plain note ("no name in the source"). Never invent a name, and keep a name
+element the map doesn't name is shown by its code, plainly; add a note that the
+source names it nothing only where the spec says so (some sources' names are never
+read). Where two elements share a name, the code follows that name every time
+(`Date (CRTDT)`, `Date (UPDDT)`), as the spec writes it. Never invent a name, and keep a name
 the map marks `(inferred)` marked. The built app's own names (an entity or screen
 as built) are names, not codes; one that equals a legacy code goes in a code span.
 Extraction internals never reach either document: `(key declared, label

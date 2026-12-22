@@ -258,7 +258,10 @@ brief name every legacy entity, attribute, screen, program and function key by
 that name, in text, tables, headings and diagram labels. The legacy code goes
 only in appendix A, a Code or Source column, a code span, or in brackets after
 the name: `Customer master (CUSTMAST)`. An element with no readable name is
-shown by its code with a plain note that the source names it nothing. Never
+shown by its code, plainly; say the source names it nothing only where the spec
+says so. Where two elements share a name, the code follows it every time:
+`Date (CRTDT)`, `Date (UPDDT)`. In 3.1 and 3.2 the legacy name, legacy form and
+legacy field cells hold that readable name, the code in brackets after it. Never
 invent a name; keep `(inferred)` on a name the map marks so. The built app's
 own entity and screen names are fine as built (one that equals a legacy code
 goes in a code span). Extraction internals (`key declared, label conventional`,

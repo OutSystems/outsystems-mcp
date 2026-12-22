@@ -45,7 +45,8 @@ Usage:
 Prints `OK ...` and exits 0 when nothing is found, `FAIL <file>:<line> ...` per
 finding and exits 1 otherwise. A manifest with no `readable_names` (an older
 extraction, or a source that names nothing) prints `SKIP ...` and exits 0; no
-manifest at all is a wrong argument, and fails. The findings are for the reporter
+manifest at all, a manifest that isn't valid JSON, and a document that isn't
+there are wrong inputs, and each fails with one `FAIL` line. The findings are for the reporter
 to fix: a report that still has some is delivered with them as a warning.
 """
 
@@ -162,13 +163,25 @@ def manifests(source: Path) -> List[Path]:
     return [path for path in found if path.is_file()]
 
 
+class InputError(ValueError):
+    """An input the check can't read: a corrupt manifest, or a document that isn't there."""
+
+
 def load_names(source: Path) -> Tuple[Dict[str, str], List[str]]:
-    """Code -> shown name, from the manifest (or the spec folder's manifest and each domain's)."""
+    """Code -> shown name, from the manifest (or the spec folder's manifest and each domain's).
+
+    Raises InputError for a manifest that can't be read or isn't a JSON object.
+    """
 
     names: Dict[str, str] = {}
     read: List[str] = []
     for path in manifests(source):
-        data = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise InputError("{} can't be read as JSON ({})".format(path, exc)) from exc
+        if not isinstance(data, dict):
+            raise InputError("{} is not a JSON object".format(path))
         read.append(str(path))
         for key, shown in (data.get("readable_names") or {}).items():
             names.setdefault(str(key), str(shown))
@@ -257,6 +270,8 @@ class Finding:
         self.kind, self.file, self.line, self.text, self.detail = kind, file, line, text, detail
 
     def __str__(self) -> str:
+        if self.kind == "input":
+            return self.detail
         return "{}:{} {}: {} in: {}".format(self.file, self.line, self.kind, self.detail, self.text.strip()[:160])
 
 
@@ -434,17 +449,31 @@ def check(source: Path, documents: Iterable[Path]) -> Tuple[Optional[List[Findin
     No manifest at `source` is an input failure, never a pass: a wrong spec folder must not print OK.
     """
 
-    names, read = load_names(source)
+    try:
+        names, read = load_names(source)
+    except InputError as exc:
+        return [Finding("input", str(source), 0, "", str(exc))], str(exc)
     if not read:
         why = "no manifest.json at {} (pass the spec collection's folder or its manifest.json)".format(source)
         return [Finding("input", str(source), 0, "", why)], why
+    docs = list(documents)
+    missing = [Finding("input", str(doc), 0, "", "{} does not exist".format(doc)) for doc in docs if not doc.exists()]
+    if missing:
+        return missing, "{} document(s) not found".format(len(missing))
     codes = codes_of(names)
     if not codes:
         return None, "no readable_names in {}".format(", ".join(read))
     findings: List[Finding] = []
-    docs = list(documents)
     for doc in docs:
-        findings += check_text(doc.read_text(encoding="utf-8"), codes, doc.name)
+        try:
+            text = doc.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            findings.append(Finding("input", str(doc), 0, "", "{} does not exist".format(doc)))
+            continue
+        except (OSError, ValueError) as exc:
+            findings.append(Finding("input", str(doc), 0, "", "{} can't be read ({})".format(doc, exc)))
+            continue
+        findings += check_text(text, codes, doc.name)
     summary = "{} document(s), {} readable name(s) from {} manifest(s): {} code(s) shown as names, {} internal(s)".format(
         len(docs), len(codes), len(read),
         sum(f.kind == "code_as_name" for f in findings), sum(f.kind == "internal" for f in findings),
