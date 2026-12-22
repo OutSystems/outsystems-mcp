@@ -1,0 +1,73 @@
+{
+  "_source": "A hand-kept copy of the extractor's caller-facing run result. Nothing refreshes it, so update it (and the prompt and docs that quote its warning sentence) when the extractor's warning text changes.",
+  "do_not_report_complete": "Do not report this run as a complete spec",
+  "region_redirect_answer": {
+    "status": "needs_confirmation",
+    "service_region": "eu-west-1",
+    "analysis_region": "us-east-1",
+    "message": "Part of this extraction runs in us-east-1, outside this service's region (eu-west-1). Nothing was started. Ask the user whether their source may be processed in us-east-1; if they agree, call again with region_redirect_ok=\"us-east-1\"."
+  },
+  "incomplete": {
+    "standard_analysis_not_complete": {
+      "status": "succeeded",
+      "analysis": "standard",
+      "analysis_incomplete": ["business logic: not run"],
+      "warnings": [
+        "This spec comes from standard analysis of the source structure, not deep analysis, and is not complete. Do not report this run as a complete spec."
+      ]
+    },
+    "own_tools_degraded": {
+      "status": "succeeded",
+      "analysis_incomplete": ["derived sections: partly built"],
+      "warnings": [
+        "Part of the analysis did not complete, so the spec may be missing derived sections. Do not report this run as a complete spec."
+      ]
+    },
+    "deep_degraded": {
+      "status": "succeeded",
+      "analysis": "deep",
+      "warnings": [
+        "Part of the analysis did not complete, so the spec may be missing derived sections. Do not report this run as a complete spec."
+      ]
+    },
+    "standard_gates_failed_with_simplified_pdf": {
+      "status": "gates_failed",
+      "analysis": "standard",
+      "analysis_incomplete": ["business logic: some files not read in full"],
+      "warnings": [
+        "This spec comes from standard analysis of the source structure, not deep analysis, and is not complete. Do not report this run as a complete spec.",
+        "Its PDF was produced with simplified formatting because the normal layout failed; the content is the same. Simplified: Business Spec."
+      ]
+    }
+  },
+  "complete": {
+    "standard_complete": {
+      "status": "succeeded",
+      "analysis": "standard",
+      "analysis_complete": true
+    },
+    "standard_complete_with_simplified_pdf": {
+      "status": "succeeded",
+      "analysis": "standard",
+      "analysis_complete": true,
+      "warnings": [
+        "The spec is complete. Its PDF was produced with simplified formatting because the normal layout failed; the content is the same. Simplified: Business Spec."
+      ]
+    },
+    "deep_with_simplified_pdf": {
+      "status": "succeeded",
+      "analysis": "deep",
+      "warnings": [
+        "The spec is complete. Its PDF was produced with simplified formatting because the normal layout failed; the content is the same. Simplified: Business Spec."
+      ]
+    },
+    "deep_with_agent_minute_warnings": {
+      "status": "succeeded",
+      "analysis": "deep",
+      "warnings": [
+        "This analysis is estimated at about 12,500 agent minutes. The spec is not affected.",
+        "The analysis has used 10,000 agent minutes so far. The spec is not affected."
+      ]
+    }
+  }
+}

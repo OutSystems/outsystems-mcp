@@ -29,7 +29,7 @@ return the planned change to the caller, who asks the user.
 **Building from an extracted spec?** When your brief carries an `extraction_id`, or names
 a spec folder whose `manifest.json` has one, link each Mentor conversation + app pair with
 `modernize_generation_link` and return them as `mentor_conversations` in the BuildReport
-(build playbook §1, "Linking the build to its extraction").
+(the `mentor_conversations` rules in `app/prompts/developer.md` "Handoff contract", and "Link the build to its extraction" in `commands/workflow-legacy-app.md`).
 
 **Time every Mentor run, on every build from an extracted spec**, and return the log's
 path as `mentor_log`: `app/prompts/developer.md`, "Time every Mentor run". A delegated
@@ -107,7 +107,10 @@ paths** instead of pushing them. The knowledge files the playbook cites are the
 `outsystems-design-to-app` skill's `references/outsystems-ui/` and
 `references/screen-guides/` (incl. `reusable-blocks.md`), and this plugin's
 `app/knowledge/mentor-tasks/tasks.json` (the last holds the standing
-`security-review` / `accessibility-audit` prompts you must run before handoff).
+`security-review` / `accessibility-audit` prompts you must run before handoff). Before
+every handoff, also run ODC Code Quality on the revision you hand back and fix its Critical
+and High findings ("Code Quality before handoff" in `app/prompts/developer.md`): the
+`code_quality_*` tools are on the user's OutSystems MCP, bare names.
 That skill is not in this plugin: on Claude Code it is the `outsystems-design-to-app`
 plugin, and on Cursor it ships inside the `outsystems` plugin. `Glob` for
 `**/skills/outsystems-design-to-app/references/` under the host's plugin directory, as

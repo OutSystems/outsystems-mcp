@@ -52,7 +52,10 @@ capability. Re-frame each one, and keep the trace back to its source:
   is named in the OK line as not compared, which is not a failure) and the Report (add `--business-spec`
   with the extractor's Business Spec, and `--spec` with the
   Business Brief whenever there is one) and fix every `FAIL` line
-  in the Report, never in `requirements.json` or the Brief.
+  in the Report, never in `requirements.json` or the Brief. The exception is a
+  `FAIL` line that names the Brief's own section 5 (missing, or its Req ID or
+  Type numbering is wrong): number the Brief's rows there, and never add spec ids
+  to it.
 - **Cite the Test Evidence Pack's run as the evidence.** When the app has a pack
   (Skill `outsystems-test-evidence-pack`), its full run's `<pack>/evidence/summary.json`
   is the record behind every Tested cell. Each section-5 row cites, in its evidence
@@ -85,7 +88,8 @@ capability. Re-frame each one, and keep the trace back to its source:
   fails when the matrix and the spec list different requirements, when a section-5 row
   doesn't link its matrix row, when a covered requirement's row leaves out a test id
   the run proves it with or cites one the run doesn't tag with it, when the report
-  cites a test id the run doesn't have (or respells one, `TEST-07`), when a test in
+  cites a test id the run doesn't have (or respells one, `TEST-07`, or writes
+  something that isn't a test id, `TEST-12`), when a test in
   the run has no test id, or when a Tested cell says PASS where the run failed (or
   FAIL where it passed). Never cite a subset run (`evidence/subset/`); the checker
   refuses one. `--matrix` takes one pack's `summary.json` and reads bare test ids,

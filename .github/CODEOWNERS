@@ -25,6 +25,13 @@
 /legacy-modernization/                                    @OutSystems/legacy-modernization
 /tests/legacy-modernization/                              @OutSystems/legacy-modernization
 
+# Coding Agents keeps design-to-app: its own plugin folder plus the Cursor and Kiro copies of the
+# outsystems-design-to-app skill. The Mentor build skills below stay with Legacy Modernization.
+# A later line wins over the line above.
+/design-to-app/                                           @OutSystems/rd-ai-coding-agents
+/cursor/skills/outsystems-design-to-app/                  @OutSystems/rd-ai-coding-agents
+/kiro/outsystems/skills/outsystems-design-to-app/         @OutSystems/rd-ai-coding-agents
+
 # Legacy Modernization keeps the eight Mentor build skills its roles preload, which ship in
 # design-to-app, in every harness copy. A later line wins over the line above.
 /design-to-app/skills/outsystems-app-build/               @OutSystems/legacy-modernization

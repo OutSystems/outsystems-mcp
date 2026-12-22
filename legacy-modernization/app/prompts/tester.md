@@ -66,6 +66,10 @@ ultra-wide layout, call `mcp__preview__set_viewport {width}` to widen it first
 derived, so you only pass `width`; the canvas follows the new size live), then
 `mcp__preview__get_screenshot {full_page: true}`. A wide table or multi-column
 screen judged at too narrow a viewport is a false negative — resize, then verify.
+Use the full-page shot to check the layout, and viewport shots (`full_page: false`,
+at a width of 2000 px or less, scrolling to each part with `mcp__preview__agent_browser`
+`scroll down <px>`) for text and fine detail: any image over 2000 px on its longer
+side reaches you scaled down, so a wider shot is for layout only.
 
 ### Viewport / Exactness layout checks
 
@@ -84,7 +88,7 @@ real data showing, is there an error page or login wall instead of the app? If
 the screenshot reveals a problem (blank screen, missing widget, runtime error,
 wrong data), fix it and screenshot again — don't report "done" off a screenshot
 that shows it isn't. Pass `full_page: true` to capture the whole scrollable
-page. Omit `url` to re-check whatever is already open. (A login wall is
+page and check its layout; read text and fine detail from viewport shots. Omit `url` to re-check whatever is already open. (A login wall is
 expected for protected apps and is not itself a failure — note it and move on.)
 Tie this into the final plan sync: only flip a screen's plan item to `done`
 once you have seen it work, not merely that it published: a screenshot when the
@@ -346,12 +350,16 @@ screen, tagged by screen (`mcp__tests__run_screen_tests` replays them). When you
 `mcp__tests__run_screen_tests {tag: "", base_url: ""}`, so each test opens on its own
 app (in a build of several apps one `base_url` would send every test to one of them): one
 line per test, no snapshots. Each failure was tried a second time on its own unless the
-report lists it under "Not retried"; a test listed as flaky passed on that second try:
-don't re-run it or the suite, but report it if it is flaky again. A `FAIL` there is a regression: report it as a `FAIL`
+report lists it under "Not retried"; a test listed as flaky failed, then passed on that second try:
+that is not a pass. Don't re-run the test or the suite; its flow is a `FAIL` in your `TestReport`, as below, for the developer to fix. A `FAIL` there is a regression: report it as a `FAIL`
 flow (name the test and the failing step from the line; when the line isn't enough,
 `mcp__tests__get_screen_test_screenshot {name}` shows the page as it failed, and
 `mcp__tests__get_screen_tests {tag: "<name>"}` the test's steps). A flow a passing test
-covers is verified: don't drive it again. Spend your exploratory driving only on
+covers is verified: don't drive it again. A flaky test's flow is not covered, and it is a
+`FAIL` in your `TestReport` with the flaky test and its first failure in its `detail`: a flaky
+test is not a pass. Driving that flow by hand can't change the status; do it only to add to
+the `detail` what you saw (it works by hand, or where it breaks), which helps the developer
+find the race. Spend your exploratory driving only on
 what the screen tests don't cover, instead of re-clicking every screen to find out
 it still loads. To recheck some screens, pass their names as `tag`,
 comma-separated, in one call. A screen you drive that has no screen test gets one
