@@ -52,7 +52,10 @@ capability. Re-frame each one, and keep the trace back to its source:
   is named in the OK line as not compared, which is not a failure) and the Report (add `--business-spec`
   with the extractor's Business Spec, and `--spec` with the
   Business Brief whenever there is one) and fix every `FAIL` line
-  in the Report, never in `requirements.json` or the Brief.
+  in the Report, never in `requirements.json` or the Brief. The exception is a
+  `FAIL` line that names the Brief's own section 5 (missing, or its Req ID or
+  Type numbering is wrong): number the Brief's rows there, and never add spec ids
+  to it.
 - **Cite the Test Evidence Pack's run as the evidence.** When the app has a pack
   (Skill `outsystems-test-evidence-pack`), its full run's `<pack>/evidence/summary.json`
   is the record behind every Tested cell. Each section-5 row cites, in its evidence
@@ -85,7 +88,8 @@ capability. Re-frame each one, and keep the trace back to its source:
   fails when the matrix and the spec list different requirements, when a section-5 row
   doesn't link its matrix row, when a covered requirement's row leaves out a test id
   the run proves it with or cites one the run doesn't tag with it, when the report
-  cites a test id the run doesn't have (or respells one, `TEST-07`), when a test in
+  cites a test id the run doesn't have (or respells one, `TEST-07`, or writes
+  something that isn't a test id, `TEST-12`), when a test in
   the run has no test id, or when a Tested cell says PASS where the run failed (or
   FAIL where it passed). Never cite a subset run (`evidence/subset/`); the checker
   refuses one. `--matrix` takes one pack's `summary.json` and reads bare test ids,
@@ -192,6 +196,27 @@ summary, 1 scope, 2 roles and access, 3 data model, 4 screens and journeys,
 8 non-functional, 9 open questions, A traceability. Same ids too: a `CAP-nn` or
 `BR-nn` sits in the same section in both. The Spec fills each section with what
 is *needed*; the Report answers, for the same ids, what was built and how we know.
+
+**Name every element as the spec does; a legacy code is only a reference.** When
+the spec collection's `manifest.json` (or a `domains/*/manifest.json`) carries
+`readable_names` (legacy code -> the name the specs show; an attribute keyed
+`ENTITY.ATTRIBUTE`), both documents name each entity, attribute, screen, program
+and function key by that name: "Customer master", never "CUSTMAST". The code goes
+only where a reader looks it up: in a code span, cited after the name
+(`Customer master (CUSTMAST)`), in a Code / Source column, or in appendix A. An
+element the map doesn't name is shown by its code, plainly; add a note that the
+source names it nothing only where the spec says so (some sources' names are never
+read). Where two elements share a name, the code follows that name every time
+(`Date (CRTDT)`, `Date (UPDDT)`), as the spec writes it. Never invent a name, and keep a name
+the map marks `(inferred)` marked. The built app's own names (an entity or screen
+as built) are names, not codes; one that equals a legacy code goes in a code span.
+Extraction internals never reach either document: `(key declared, label
+conventional)`, `(indicator *IN03)`, `ref X`, `len N`, `key=value` records.
+Before rendering, run `scripts/check_readable_names.py <spec folder or
+manifest.json> <report.md> [<brief.md>]` from this folder and fix what it
+reports; it counts codes shown as names and internals (`SKIP` when the manifest
+names nothing). It warns, it doesn't gate: a finding you can't fix is named as
+OUTSTANDING in the handoff, and the document still ships.
 
 **The requirements table is one numbered list, the same in both documents.**
 Section 5 of the Spec holds every requirement in one table that starts

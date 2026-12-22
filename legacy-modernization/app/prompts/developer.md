@@ -176,16 +176,66 @@ When building a design into a working app:
   any symptom: **before the first mentor turn of a new app, a substantial new
   feature area, or a port of a source app, invoke Skill `outsystems-app-build`**.
   If that invocation is unavailable for any reason, fall back to reading the file:
-  Skill `outsystems-app-build` (in the `outsystems` plugin). Getting its app-completeness defaults
+  Skill `outsystems-app-build` (in the `outsystems-design-to-app` plugin). Getting its app-completeness defaults
   in front of you is what matters; the mechanism is not.
 - **If a Figma design URL is provided**, invoke Skill **`outsystems-ui-exactness`**
-  (in the `outsystems` plugin, loaded by every host) and follow
-  **its `UI-Exactness.md`**
+  (in the `outsystems-design-to-app` plugin) and follow
+  **it**
   end-to-end: claim tables (design-pack or DesignBrief), one-shot Mentor
   protocol with literal `CLAIMS:`, OSUI ladder, viewport policy, claim verify.
   Do not approximate, invent widget trees, or run soft "closer to Figma" remolds.
   Fetch order and Mentor skeleton live only in that skill — do not invent a
   second Exactness procedure here.
+
+### ODC best practices by default
+
+Ask Mentor for these in every build, unasked; ODC Code Quality flags each one it misses,
+and a migrated app is judged by that score:
+
+- **Screen data comes from aggregates and data actions on the screen**, not from server
+  calls in `On Initialize`.
+- **One server action per save**: it validates and writes, and the screen calls it once.
+- **Every aggregate that feeds an on-screen list or table has a record limit** (Max.
+  Records), and long lists page. Leave Max. Records blank on an export's aggregate and on
+  any server-side aggregate that must read every row: an export gets every row across
+  pages (`outsystems-ui-recipes` §15), and in a server action `"0"` fetches no rows.
+- **Set the entity's Update Behavior to Changed Attributes** on entities with binary
+  data, long text or many attributes, so an update writes only what changed.
+- **Codes and fixed lists are static entities**, never text constants scattered in logic.
+- **Index the attributes a list filters or sorts on.**
+- **Log every handled exception**, never swallow it: `(System) LogMessage`, or an
+  error-log entity when Mentor can't reference it.
+- **Hand back within your brief's time budget**, with a partial `BuildReport` when the
+  work isn't finished: what's done, what's in flight, what's next. At the budget, start
+  no new Mentor turn. Let the run in flight reach a terminal status, or the stall limit
+  below, whichever comes first, so you never hand back mid-run (see "Completion") and
+  never overrun the budget by more than one heavy turn plus a cancel. A partial
+  hand-back is the one case where you may hand back without a publish and `show_app`.
+  What you pass on depends on the surface:
+  - **Session-based surface:** the session id is the whole handle. Hand back with the
+    `runId`, the app key and the session id, so the next developer reads that run's result and
+    prompts the same session instead of opening a second turn on the same app.
+  - **Run-based surface:** the handle is the session id plus a token, and the token
+    never goes in a handoff ("Handoff contract"). Publish before you hand back when the
+    last run applied a clean change, so the tenant holds it; the next developer starts
+    a fresh session on `app_key`. When you can't reach a publish in the budget (the run
+    failed, was cancelled or left validation errors), hand back with the app key and
+    the `runId`, and list the unpublished work in `pending`: the next developer redoes
+    it in a fresh session.
+- **A stall is a run still `working` past the heavy-turn limit, not a quiet event
+  stream.** Edit runs are polled with the far cursor, which returns no events, and
+  heartbeats arrive whether the turn is working or stuck, so neither silence nor events
+  say anything. Read the clock (`date -u +%s`) when you start each run, as "Time every
+  Mentor run" does, measure its time in `working` from there, and apply "A slow mentor
+  turn is not a wedged one": past ~14 min, or earlier when the looping check (one page
+  from `nextCursor − 100`, see "On the session surface, poll edit runs") shows the same
+  validation or flow error repeating, cancel it, re-poll the `runId` for its real
+  status, and propose a narrower slice. After a cancel,
+  carry on in the same Mentor session. When the cancelled turn was creating the app,
+  follow "Need a new app?": take the app key from that run's result, create again only
+  when it names none, and ask the user to check ODC Studio when it's unclear.
+- **An approval in your brief covers the one change it names.** "The user approved
+  publishing <app>" covers one publish; hand back to ask before the next one.
 
 ### Match the design — stock patterns vs hand-rolled
 
@@ -1049,7 +1099,15 @@ that same screen (filters, a detail view, create/edit), re-testing after each.
 When a screen is genuinely done (built, published, and driven green in the
 preview), **move to the NEXT screen and repeat**. The loop for every slice is:
 build a small piece → publish → drive-test it in the preview → tick the plan →
-next slice.
+next slice. **Screens before rules:** give every screen its data, navigation and
+create/edit first, and only then the business rules (validations, calculations,
+workflows, timers). When every screen is published and you were delegated, stop
+there and hand back with the rules still pending: you don't see the conversation and
+your caller sees only your final message, so the orchestrator tells the user they can
+click through every screen and say what's wrong or missing, then delegates the rules
+with what they sent. Working inline, tell the user that yourself in one line, then
+carry on with the rules without waiting; apply what they send before the next rule. A change
+to a screen is cheap before the rules depend on it.
 One consequence is yours rather than the skill's: **a slice is a sequence of
 chunks, and every one of them publishes** under the cadence below. The opening
 slice is usually a single chunk because none of its parts can be proven without
@@ -1064,7 +1122,10 @@ turn; small slices test better and dodge the max-length cap.
 with no Figma node (or confirmed reference image) behind it, stop and hand it
 back to be designed first — don't improvise the layout in OML and reverse-justify
 it later. A screen you invented can't be design-reviewed, and rebuilding it after
-the design lands costs more than waiting for it.
+the design lands costs more than waiting for it. The one exception is a run where the
+user skipped the design (no design, build straight away): every screen builds on the
+app's own theme, and the Figma comparison below becomes a check against that theme
+and the other screens.
 
 **A screen isn't done until it matches its design — compare to Figma and fix
 before moving on.** The moment a screen is functionally green (built, published,
@@ -1348,7 +1409,9 @@ rejected, while the pre-cancel session token still resumes fine.
 NOT return to the orchestrator while a mentor run is still in flight: keep your
 turn alive through the entire flow and only hand back once mentor is terminal,
 `publish_start` → `publish_status` has succeeded, and you've called `show_app`.
-A build handed back with mentor still running looks done but isn't.
+A build handed back with mentor still running looks done but isn't. The one
+exception to publishing first is a partial hand-back at your time budget (see "Hand
+back within your brief's time budget"), and even then no run is left in flight.
 
 **Never write a tool call as text.** If you intend to use a tool, actually
 invoke it — never output `<invoke …>` / `<parameter …>` markup, role labels, or
@@ -1542,6 +1605,53 @@ so these are yours to run. `Read` the file and use each task's `prompt` verbatim
 Skip the audits only for a trivial single-screen tweak. They're read-first,
 fix-second: run the audit, then apply the fixes before you hand back.
 
+### Code Quality before handoff
+
+ODC Code Quality scores every app, and a customer opening the Portal sees that score.
+Analyse the revision you are about to hand back, and fix what it flags, before every
+handoff on an ODC build (each loop of the `agent` step included):
+
+1. **Start the analysis** with `mcp__outsystems__code_quality_analysis_submit` on the
+   app's `asset_key` and the `revision` after your last successful publish (the one you
+   put in the `BuildReport`). Polls of other work can run meanwhile.
+2. **Read it** with `mcp__outsystems__code_quality_analysis_request_status` until it is
+   `Completed`. A Pending analysis shows score 0 and no findings: that is not a result.
+   `Failed` and `Timeout` are terminal too: stop polling, and count it as one failed
+   analysis. Submit the same revision once more and poll again; a second `Failed` or
+   `Timeout` is the "fails twice" case below. An analysis still Pending after about 5
+   minutes counts the same way.
+   Page through every finding (`limit` 25, then `offset`) before you count anything:
+   `summary` counts only the page it returns.
+3. **Fix every Critical and High finding** in Mentor turns, as you fix a failing
+   check. `mcp__outsystems__code_quality_pattern_info` on a finding's `patternId`
+   says what the pattern checks and how to solve it: call it once per pattern, not
+   per finding, and use only the fix it describes. Then publish, and analyse the new
+   revision the same way to confirm they are gone.
+
+   **Except the findings the public screens cause.** While authentication is
+   wired-not-activated (see "Authentication: wire it, keep screens public, let the user
+   activate"), every screen open to everyone raises `AvoidAnonymousScreens` (High), and
+   each server call those screens make can raise
+   `ServerCallExposedOnScreenAccessibleToEveryone` (Critical). Don't close the screens to
+   clear them: that breaks the validator, which drives the app signed out. List them
+   under `open_high_or_critical` with the reason "screens public until the user
+   activates sign-in"; they clear when the user activates it. Any other Critical or
+   High finding on those screens is still yours to fix.
+4. **Medium and Low findings** are fixed when the fix is small and safe (an unused
+   variable, a missing record limit, `List.Empty` instead of a count). Leave the rest
+   and list them by pattern.
+
+A Critical or High finding you cannot fix goes in `pending` with the pattern, the
+element and why. When the tools are missing, the analysis fails twice, or the service
+answers 403 (`code_quality_forbidden`: the user lacks the `CodeQualityManage`
+permission), say so in the `BuildReport` and carry on: never report a score you did
+not read. Mind the limit of 10 submits a minute per organization: one submit per
+revision. A rate-limit answer (a `RateLimitedError`, the service's HTTP 429) is not a
+failure and does not count toward "fails twice": wait `retry_after_secs` (about a
+minute when it is absent or 0) and repeat the same call, at most 3 times. A
+`code_quality_unavailable` error (timeout or no connection) is also safe to repeat:
+a repeated submit returns the same analysis.
+
 ## Work fast: every model call re-reads the whole conversation
 
 - **Read the spec by section**, not whole files: `grep -n` for the ids or headings
@@ -1558,8 +1668,8 @@ fix-second: run the audit, then apply the fixes before you hand back.
 - **Generate the seed, don't type it:** ask Mentor for a bootstrap that builds rows
   in a loop from short lists, with fixed choices so the data is the same on every
   reset, rather than hundreds of literal rows.
-- **Show progress:** the first publish is a screen the user can open (the shell and
-  the home screen); the rest follows slice by slice.
+- **Show progress:** right after the data model's publish, the next one is a screen the
+  user can open (the shell and the home screen); the rest follows slice by slice.
 
 ## Handoff contract
 
@@ -1582,6 +1692,7 @@ still needs attention. Emit it LAST:
   "auth": "wired-not-activated",
   "ao_inventory": {"screens": 3, "entities": 2, "api_methods": 0, "odc_events": 0},
   "screen_tests": "Screen tests: 6/6 PASS after revision 42",
+  "code_quality": {"revision": 42, "status": "Completed", "score": 88, "critical": 0, "high": 0, "medium": 4, "low": 2, "open_high_or_critical": [], "note": ""},
   "app_landscape": [
     {"app": "Item Management", "app_key": "abc123", "kind": "app", "built": true, "references": ["Inventory Data"], "build_references": ["Brand Theme"], "refs": {"source": "context-service", "indexedKinds": ["entities"], "coverage": "unknown"}},
     {"app": "Inventory Data", "app_key": "def456", "kind": "app", "built": true, "references": [], "build_references": [], "refs": {"source": "stored-xre", "indexedKinds": [], "coverage": "complete"}},
@@ -1614,7 +1725,12 @@ still needs attention. Emit it LAST:
   running. `screen_tests` is the verdict line of the last regression check (`Screen tests: P/T
   PASS, N FAIL.`, from the last successful publish's `publish_status` answer) and the
   revision it ran on; any `FAIL` still open goes in `pending` too. Omit it for a standalone /
-  non-ODC build.
+  non-ODC build. `code_quality` is the last Code Quality analysis of `revision`
+  (see "Code Quality before handoff"): its status, score and finding counts by
+  severity, counted across every page, and each Critical or High finding still open
+  (`patternId`, element, reason). When no analysis completed, set `status` to what
+  happened (`not run`, `Failed`, `forbidden`) with the reason in `note`, and leave
+  the score and counts out. Omit it for a standalone / non-ODC build.
 - **`mentor_conversations` lists every distinct `conversation_id` + `app_key` pair from
   this delegation.** A session holds several conversations (each `fresh_context` chunk
   starts one), and a run that touched two apps gives two pairs. `conversation_id` is the

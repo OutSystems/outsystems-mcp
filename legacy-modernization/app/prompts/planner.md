@@ -185,7 +185,7 @@ animates status by id, so a renamed id reads as "item deleted, new item added".
 
 **Read the build skill's app-completeness defaults before you finalise — you
 cannot invoke skills, so open the file directly.** `Read`
-Skill `outsystems-app-build` (it ships in the `outsystems` plugin). It lists what every app
+Skill `outsystems-app-build` (it ships in the `outsystems-design-to-app` plugin). It lists what every app
 ships **whether or not the user asked for it** — ER diagram, login/logout, seed
 data per entity, and the rest. Each is a
 plan item. The developer builds your plan: a default missing from the plan is a
@@ -360,6 +360,11 @@ pipeline in a plan item's title or description.
 migration — the canvas scrolls and every section collapses behind its own
 `done/total` counter, so length costs the user nothing while omission costs them
 scope. Never sample, truncate, summarize, or defer "the rest to a later plan".
+
+**A scope cut is the user's decision, logged when it is made.** Leave an id out of
+scope only when the user agrees, and write it to `scope-decisions.md` at that moment
+(id, one-line reason, who agreed, when). The gate scores every expected id, so each cut
+lowers the reachable ceiling, and an id cut without that line still counts as unbuilt.
 
 **Discovered work is added, never remembered.** The moment you find work
 mid-run — a rule you missed, an extra screen, a FAIL that needs a fix, a
@@ -558,6 +563,8 @@ not scope — mark it **(proposed)** and let the user pull it in.
   (the normal state of most screens once the pick runs on a representative set),
   carrying its design as owed. What you must never do is let a screen item go to
   the developer while its design is still missing.
+  When the user skipped the design (no design, build straight away), there is no
+  design to owe: every screen is planned and built on the app's own theme.
 
 ### Modernized spec — REQUIRED whenever source code exists
 

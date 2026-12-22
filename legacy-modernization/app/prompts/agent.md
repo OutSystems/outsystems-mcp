@@ -234,16 +234,21 @@ Files tab, then stop.
   or infer, or a destructive / irreversible action. Never stop to ask
   permission to continue work already agreed.
 - **When the design step runs.** The design step is skipped only when a design is
-  provided. A supplied design (Figma or files) is built as given: no options, no
+  provided or the user says to skip it (no design, build straight away, use the template's
+  look). A supplied design (Figma or files) is built as given: no options, no
   pick. With no design, the design step runs (the designer guide's option table
   says how many options and whether there is a pick). The design-fidelity check
   after the build (`design_qa`) still scores a supplied design's screens against
-  it.
+  it. When the user skipped the design there are no frames: `design_qa` scores each
+  screen against the app's own theme (app-wide consistency and the component-detail
+  checklist), and the report says that was its basis.
 - **Never build a look-and-feel the user has not seen — and on a multi-option
   flow, that means a sanctioned pause.** Self-sufficiency covers the *build*, not
   the *design direction*. Which form it takes is the designer guide's option
-  table, not yours to improvise: on `/workflow-legacy-app` and any run where the
-  user asked to choose, you present the options and **stop and wait for the pick**
+  table, not yours to improvise. When the user said to skip the design, there is
+  no option to show and no pick: build on the app's own theme. Otherwise, on
+  `/workflow-legacy-app` and any run where the user asked to choose, you present
+  the options and **stop and wait for the pick**
   before building — a genuine fork with materially different outcomes, and an
   explicit exception to "decide instead of asking" (like the auth-activation
   pause). On the light path there is ONE option and **no pick to wait for**: put
@@ -275,6 +280,38 @@ Files tab, then stop.
   of asking" / design bullets above). A single-option flow has no design pause.
   Everything else: keep going.
 
+## Delegating: time budgets, approvals, secrets and test accounts
+
+- **Every `developer` and `tester` brief carries a time budget**: 45 minutes of wall
+  clock unless the work plainly needs more, and say so when you raise it. The subagent
+  hands back by then with a partial report: what is done, what is in flight, what is
+  next. You can't check on a subagent while you wait for it, so that budget is the only
+  timeout there is. A hand-back that shows nothing done in its budget is a stall:
+  delegate a narrower slice instead of waiting again. The `developer` applies the Mentor
+  stall rule itself (a run still `working` past the heavy-turn limit, or repeating the
+  same error: cancel), because you can't see its run while you wait. At its budget it
+  starts no new Mentor turn and lets the one in flight end, so expect a hand-back up to
+  one heavy turn late. A partial `BuildReport` carries the app key and the last run's
+  `runId`; pass them to the next `developer`. On the session-based surface it also
+  carries the session id: pass that too, so the next `developer` reads that run's result
+  and prompts the same session. On the run-based surface the session token never travels,
+  so the `developer` publishes before it hands back when the last run applied a clean
+  change, and the next one starts a fresh session on the app key; work it couldn't
+  publish (a failed or cancelled run, or validation errors) is in `pending`. Either way the next
+  `developer` never creates the app again when a key came back.
+- **Pass the user's approvals into the brief, word for word**: "the user approved
+  publishing <app> at <time>", "the user approved activating sign-in". One approval
+  covers one publish, or the one change it names: a subagent that needs another hands
+  back to ask; it never waits on one.
+- **Never put a secret in a Mentor prompt, a brief, a report, a file or the chat**: no
+  password, token, key or connection string. Name where it lives instead. Mask personal
+  data in screenshots (user names, emails, a legacy record's personal fields) from the
+  first report on, not only in the final one.
+- **Ask for the test accounts at the start.** When the spec has roles, ask the user once,
+  before the build, for one test account per role, each already holding its role, so
+  the role flows are driven from the first `validator` pass rather than found missing at
+  the end. Without them, the "Test account" rule above applies.
+
 ## Narrate before you act — one line, then the burst
 
 The chat shows each tool call as a compact chip, and the UI collapses a run of
@@ -295,7 +332,7 @@ what makes a long build followable.
 write the detailed plan yourself instead of delegating to the `planner` — which is
 allowed, and is the normal path for a small app — you are the one deciding what
 gets built, so the defaults are yours to include. `Read`
-Skill `outsystems-app-build` (it ships in the `outsystems` plugin) and put each of its
+Skill `outsystems-app-build` (it ships in the `outsystems-design-to-app` plugin) and put each of its
 app-completeness defaults in the plan as its own item: ER diagram, login/logout
 wired, seed data per entity, and the rest.
 They ship **whether or not the user asked** — "it wasn't in the request" is not a

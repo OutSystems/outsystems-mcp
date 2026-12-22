@@ -29,7 +29,7 @@ return the planned change to the caller, who asks the user.
 **Building from an extracted spec?** When your brief carries an `extraction_id`, or names
 a spec folder whose `manifest.json` has one, link each Mentor conversation + app pair with
 `modernize_generation_link` and return them as `mentor_conversations` in the BuildReport
-(build playbook §1, "Linking the build to its extraction").
+(the `mentor_conversations` rules in `app/prompts/developer.md` "Handoff contract", and "Link the build to its extraction" in `commands/workflow-legacy-app.md`).
 
 **Time every Mentor run, on every build from an extracted spec**, and return the log's
 path as `mentor_log`: `app/prompts/developer.md`, "Time every Mentor run". A delegated
@@ -67,8 +67,8 @@ writing their files" is the in-app rule. Here the files are the tests: read and 
 
 Call the Skills the playbook invokes with `Skill`, unchanged. `outsystems-handover-docs`
 ships in this plugin. `outsystems-ui-exactness`, `outsystems-osui-idioms`,
-`outsystems-css-theming`, `outsystems-block-editing` and `outsystems-auth-and-deploy` ship in
-the `outsystems` plugin, as do `outsystems-app-build` and `outsystems-ui-recipes`, which are
+`outsystems-css-theming`, `outsystems-block-editing` and `outsystems-auth-and-deploy`
+ship in the `outsystems-design-to-app` plugin on Claude Code (the `outsystems` plugin carries them on Cursor and Kiro), as do `outsystems-app-build` and `outsystems-ui-recipes`, which are
 already preloaded above. If one of them isn't in your context, say so in your handoff rather
 than guessing its rules.
 
@@ -107,7 +107,10 @@ paths** instead of pushing them. The knowledge files the playbook cites are the
 `outsystems-design-to-app` skill's `references/outsystems-ui/` and
 `references/screen-guides/` (incl. `reusable-blocks.md`), and this plugin's
 `app/knowledge/mentor-tasks/tasks.json` (the last holds the standing
-`security-review` / `accessibility-audit` prompts you must run before handoff).
+`security-review` / `accessibility-audit` prompts you must run before handoff). Before
+every handoff, also run ODC Code Quality on the revision you hand back and fix its Critical
+and High findings ("Code Quality before handoff" in `app/prompts/developer.md`): the
+`code_quality_*` tools are on the user's OutSystems MCP, bare names.
 That skill is not in this plugin: on Claude Code it is the `outsystems-design-to-app`
 plugin, and on Cursor it ships inside the `outsystems` plugin. `Glob` for
 `**/skills/outsystems-design-to-app/references/` under the host's plugin directory, as

@@ -15,6 +15,13 @@ the delta for running **outside the app-generator chat UI**: no canvases, no in-
 servers, and the six roles as real Claude Code subagents. Design on its own, with no
 build, is `/generate-design-options`.
 
+**Then `Read` the orchestrator's delegation rules** before preflight: the section
+"Delegating: time budgets, approvals, secrets and test accounts" in
+**`${CLAUDE_PLUGIN_ROOT}/app/prompts/agent.md`**. Apply it to every brief you write
+here: the time budget on each `developer` and `tester` brief, the user's approvals
+forwarded word for word, no secrets in briefs or reports, the early test-account
+request, and what a partial `BuildReport` passes to the next `developer`.
+
 If `${CLAUDE_PLUGIN_ROOT}` doesn't resolve (Cursor doesn't set it), `Glob` for
 `**/legacy-modernization/app/lib/workflows.py`: first in your cwd, then under the host's plugin
 directory (`~/.cursor/plugins`, `~/.claude/plugins`), since the plugin is usually
@@ -166,7 +173,9 @@ someone else made. A run with nobody to ask stops at the first creation and says
 
 1. **`agent`** — build the app from the specs (+ design pack when Figma is in scope) via
    the Mentor flow. A supplied design (Figma or files) is built as given: no options and
-   no design-selection pause; `design_qa` still scores it. With no design, `Task` the
+   no design-selection pause; `design_qa` still scores it. The user saying to skip the design
+   (no design, build straight away) skips it too: no `designer`, no pick and no pre-build
+   design gate, and every screen builds on the app's own theme. With no design, `Task` the
    real roles: `designer` → design-selection pause for the
    user (no QA before the pick) → **mandatory pre-build design gate** on the **picked**
    option (`reviewer` for spec/screen coverage and UX principles, *and* `tester` for
@@ -174,7 +183,14 @@ someone else made. A run with nobody to ask stops at the first creation and says
    localhost, see "Code mockups over localhost") →
    **`planner` (delegate; inline fallback)** → `developer` (**one at a time, never in parallel** —
    single tenant, one mentor session), then loop `reviewer`(app) → `tester`(app). This
-   step owns all fixes: smoke it yourself before marking it done.
+   step owns all fixes: smoke it yourself before marking it done, and that includes ODC
+   Code Quality: the `developer` analyses the revision it hands back
+   (`code_quality_analysis_submit`, then `code_quality_analysis_request_status`) and fixes
+   every Critical and High finding first ("Code Quality before handoff" in
+   `app/prompts/developer.md`). **Screens before rules:**
+   when the `developer` hands back with every screen published and the rules pending, tell
+   the user they can click through every screen and say what's wrong or missing, then
+   delegate the rules without waiting, with whatever they sent.
    **Get a screen in front of the user early — the registry's `agent` node has the
    full rule; here is what it means with no canvases.** The chain above is a
    dependency order, not a queue: dispatch the **design-independent slice** (app
@@ -182,9 +198,9 @@ someone else made. A run with nobody to ask stops at the first creation and says
    `developer` while the pick and the design gate are still open, and have the
    `designer` cover only a **representative set** of screens per option so the pick
    arrives sooner — the rest of the chosen design is drawn while the build runs.
-   Then **first screen first** (Skill `outsystems-app-build`, rule 6): the first
-   publish is a screen that opens and navigates, and every chunk after it publishes
-   too. **Print the app URL the moment that first screen is live** — not at the end
+   Then **first screen first** (Skill `outsystems-app-build`, rule 3): the data
+   model's publish comes first, then the first screen that opens and navigates, and
+   every chunk after it publishes too. **Print the app URL the moment that first screen is live** — not at the end
    of the step — and open it on the host's canvas-equivalent as the substitution
    table describes. Step 2 is briefed with that URL; the user should have had it in
    hand long before.
@@ -216,7 +232,9 @@ someone else made. A run with nobody to ask stops at the first creation and says
    source of truth; screenshots are evidence). In the code-mockup medium the chosen
    option's mockup files are the design artifact — derive the claims from them and score
    the built app against them the same way. You write `design-qa-report-rev-<rev>.md`
-   from its `ReviewReport`. No design artifact in scope at all (no Figma AND no mockups)
+   from its `ReviewReport`. When the user skipped the design, score each screen against the
+   app's own theme instead (app-wide consistency and the component-detail checklist) and
+   say so in the report. Otherwise, no design artifact in scope at all (no Figma AND no mockups)
    → `skipped` with the reason, and the design gate is skipped with it.
 4. **`victory_lap`** — **always runs, pass or fail.** `Task` a fresh `tester` to re-drive
    the app screen by screen and re-check tenant state against the validator's checklist;
@@ -414,8 +432,27 @@ Two gates, **separate counters**, both re-running the same step. Full text:
 - Score by the file's verdict accounting — `PASS` only in the numerator, every expected
   item in the denominator: a `PARTIAL` is **never** rounded up, and `NOT OBSERVABLE`
   stays in as not passing, with its reason in the report.
+- **Scope cuts are agreed with the user and logged when they are made.** An id leaves
+  scope only with the user's yes, and only from that moment: write it to
+  `scope-decisions.md` (id, one-line reason, who agreed, when) at the time, never after
+  scoring. Out-of-scope ids stay in the denominator, so the report still counts every
+  expected id, but each progress report states the gate's **reachable ceiling**: the
+  share of ids still in scope. A ceiling under the threshold does not end the loops
+  early: the 5 loops still run, and the gate ends `exhausted`, never `passed`.
 - **Below the threshold with loops remaining you MUST loop back.** "Close enough",
-  "effort already spent" and "diminishing returns" are workflow violations.
+  "effort already spent" and "diminishing returns" are workflow violations: the budget
+  is exhausted only at `reruns_used` = 5.
+- **A loop counts only once it is re-scored.** A loop is the `agent` re-run, its
+  publish, then a fresh `validator` (or `design_qa`) scoring of the new revision.
+  `reruns_used` goes up only then: a re-run nobody re-scored is not a loop.
+- **The Test Evidence Pack checks the validator before the functional gate passes.**
+  When a `validator` pass reaches the threshold, write and run the pack
+  (`outsystems-test-evidence-pack`) on that revision before marking the gate `passed`.
+  When a pack test fails on an id the validator scored PASS, read its trace: a trace
+  that shows the app failing makes the id a FAIL, so re-score with it and loop if that
+  drops the rate under the threshold; a trace that shows the test is wrong gets the test
+  fixed (never weakened to pass) and re-run before the gate is scored. The `report` step
+  re-runs the same pack.
 - **Before each loopback:** (a) write `progress-report-rev-<reruns_used+1>.md` with the
   scored checklist, the pass rate, what failed and the scope of the re-run, and print its
   path; (b) set `agent: running` and the scorer back to `pending` in the checklist;
