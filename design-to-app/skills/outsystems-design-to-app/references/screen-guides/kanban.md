@@ -28,7 +28,7 @@ A board layout with columns representing stages or statuses, and cards that move
 
 - Columns: background-neutral-1 or background-neutral-2, border-radius on top corners, padding-s internally
 - Column headers: font-semi-bold, padding-bottom-s, with subtle bottom border
-- Cards: `Card` block, background-neutral-0 (white), border-radius-soft, shadow-s, padding-s. Hover: shadow-m for lift effect
+- Cards: `Card` block on its own surface colour, border-radius-soft, shadow-s, padding-s. Hover: shadow-m for lift effect
 - Status colors: map each column/stage to a semantic or extended-palette color for the column header accent
 - Overdue: due date text in text-error, optional background-error on card border
 - Item count badge: small rounded badge next to column title

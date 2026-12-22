@@ -361,6 +361,11 @@ migration — the canvas scrolls and every section collapses behind its own
 `done/total` counter, so length costs the user nothing while omission costs them
 scope. Never sample, truncate, summarize, or defer "the rest to a later plan".
 
+**A scope cut is the user's decision, logged when it is made.** Leave an id out of
+scope only when the user agrees, and write it to `scope-decisions.md` at that moment
+(id, one-line reason, who agreed, when). The gate scores every expected id, so each cut
+lowers the reachable ceiling, and an id cut without that line still counts as unbuilt.
+
 **Discovered work is added, never remembered.** The moment you find work
 mid-run — a rule you missed, an extra screen, a FAIL that needs a fix, a
 follow-up a tool result implies — ADD it to the right section as a `todo` item
