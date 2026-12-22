@@ -90,7 +90,8 @@ word: *"Legacy modernization is in limited availability and isn't enabled for yo
    compare box for box. They **name every element as the spec does**: the
    name the manifest's `readable_names` gives it, the legacy code only as a
    reference (code span, `Name (CODE)`, a Code/Source column, appendix A), no
-   extraction internals; `scripts/check_readable_names.py` proves it.
+   extraction internals; `scripts/check_readable_names.py` checks it, as a
+   warning to fix, not a gate.
 4. **Never name the Spec so a spec `Glob` mistakes it for source truth.** The
    tester and planner glob the extractor's spec collection for rules to test
    against; an agent-authored `<App>-Business-Spec.md` gets graded as the

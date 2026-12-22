@@ -23,6 +23,7 @@ NAMES = {
     "PDF": "Printed form",
     "STATUS": "Status",
     "ORDHDR": "Order header (inferred)",
+    "ACCT_CURR": "Current balance",
 }
 
 GOOD = """# Order Entry — Implementation Report
@@ -122,9 +123,50 @@ class CheckReadableNamesTest(unittest.TestCase):
         text = "## A. Traceability\n\nORDENTD\n\n## B. Loading real data\n\nLoad CUSTMAST first.\n"
         self.assertEqual(self.kinds(text), [("code_as_name", 7)])
 
-    def test_a_diagram_label_counts_but_its_node_ids_do_not(self):
-        text = '```mermaid\nflowchart TB\n  CUSTMAST["CUSTMAST"] --> ORDHDR\n```\n'
-        self.assertEqual(self.kinds(text), [("code_as_name", 3)])
+    def test_a_diagram_label_and_an_unlabelled_id_count_but_a_labelled_id_does_not(self):
+        text = '```mermaid\nflowchart TB\n  CUSTMAST["CUSTMAST"] --> ORDHDR\n  ORDENTD["Order entry"] --> CUSTMAST\n```\n'
+        self.assertEqual(self.kinds(text), [("code_as_name", 3), ("code_as_name", 3)])
+
+    def test_a_citation_may_hold_codes_the_map_skips_or_lacks(self):
+        self.assertEqual(self.kinds("The Customer master (CUSTMAST, STATUS, AUDITLOG) holds customers.\n"), [])
+        self.assertEqual(len(self.kinds("The Customer master (see CUSTMAST, STATUS) holds customers.\n")), 1)
+
+    def test_internals_fail_inside_a_fence_and_a_diagram(self):
+        text = "```text\nORDER NO len 8 (indicator *IN03)\n```\n\n```mermaid\nflowchart TB\n  A[\"F3 (indicator *IN03)\"]\n```\n"
+        self.assertEqual(sorted(self.kinds(text)), [("internal", 2), ("internal", 2), ("internal", 7)])
+
+    def test_er_attributes_class_declarations_and_messages_are_drawn(self):
+        er = '```mermaid\nerDiagram\n  CUSTMAST["Customer master"] {\n    string CUSNO\n  }\n```\n'
+        self.assertEqual(self.kinds(er), [("code_as_name", 4)])
+        cls = '```mermaid\nclassDiagram\n  class ORDENTD\n  class CUSTMAST["Customer master"]\n```\n'
+        self.assertEqual(self.kinds(cls), [("code_as_name", 3)])
+        seq = '```mermaid\nsequenceDiagram\n  participant A as Clerk\n  A->>B: open ORDENTD\n```\n'
+        self.assertEqual(self.kinds(seq), [("code_as_name", 4)])
+
+    def test_a_table_without_outer_pipes_is_a_table(self):
+        self.assertEqual(self.kinds("Entity | Source\n--- | ---\nCustomer master | CUSTMAST\n"), [])
+        self.assertEqual(self.kinds("Entity | Description\n---|---\n`CUSTMAST` | Who buys\n"), [("code_as_name", 3)])
+
+    def test_a_code_span_in_a_built_or_description_cell_is_not_a_legacy_name(self):
+        table = "| Req | Built as | Description |\n|---|---|---|\n| REQ-1 | `CUSTMAST` | kept as `ORDENTD` |\n"
+        self.assertEqual(self.kinds(table), [])
+
+    def test_underscore_emphasis_does_not_hide_a_code(self):
+        self.assertEqual(len(self.kinds("The __CUSTMAST__ and _ORDENTD_ files.\n")), 2)
+        self.assertEqual(len(self.kinds("Kept in __ACCT_CURR__.\n")), 1)
+
+    def test_a_declaration_record_fails_in_any_cell_and_in_a_code_span(self):
+        table = "| Attribute | Size |\n|---|---|\n| Order date | `length=7; decimals=0` |\n"
+        self.assertEqual(self.kinds(table), [("internal", 3)])
+
+    def test_a_folder_without_a_manifest_fails_rather_than_passing(self):
+        empty = self.tmp / "nothing-here"
+        empty.mkdir()
+        report = self.tmp / "report.md"
+        report.write_text(GOOD, encoding="utf-8")
+        findings, _ = check_readable_names.check(empty, [report])
+        self.assertEqual([f.kind for f in findings], ["input"])
+        self.assertEqual(_quiet_main([str(empty), str(report)]), 1)
 
     def test_a_class_member_cites_its_code_after_its_name(self):
         text = "```mermaid\nclassDiagram\n  class Customer {\n    +Text Customer number [CUSNO]\n    +Text CUSNO\n  }\n```\n"

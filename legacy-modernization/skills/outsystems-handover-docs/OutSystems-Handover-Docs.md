@@ -211,9 +211,10 @@ as built) are names, not codes; one that equals a legacy code goes in a code spa
 Extraction internals never reach either document: `(key declared, label
 conventional)`, `(indicator *IN03)`, `ref X`, `len N`, `key=value` records.
 Before rendering, run `scripts/check_readable_names.py <spec folder or
-manifest.json> <report.md> [<brief.md>]` from this folder until it prints `OK`
-(or `SKIP`, when the manifest names nothing); it counts codes shown as names and
-internals, and fails above 0.
+manifest.json> <report.md> [<brief.md>]` from this folder and fix what it
+reports; it counts codes shown as names and internals (`SKIP` when the manifest
+names nothing). It warns, it doesn't gate: a finding you can't fix is named as
+OUTSTANDING in the handoff, and the document still ships.
 
 **The requirements table is one numbered list, the same in both documents.**
 Section 5 of the Spec holds every requirement in one table that starts

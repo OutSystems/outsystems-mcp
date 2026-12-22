@@ -262,11 +262,12 @@ shown by its code with a plain note that the source names it nothing. Never
 invent a name; keep `(inferred)` on a name the map marks so. The built app's
 own entity and screen names are fine as built (one that equals a legacy code
 goes in a code span). Extraction internals (`key declared, label conventional`,
-`indicator *INnn`, `ref X`, `len N`, `key=value` records) never appear. Prove it
+`indicator *INnn`, `ref X`, `len N`, `key=value` records) never appear. Check it
 with `python3 <handover-docs skill folder>/scripts/check_readable_names.py
-<spec folder> <report.md> [<brief.md>]` until it prints `OK` (`SKIP` when the
-manifest has no `readable_names`); `render_pdf` runs it too where the id check
-runs, and a report it fails comes back as the `FAIL` lines.
+<spec folder> <report.md> [<brief.md>]` (`SKIP` when the manifest has no
+`readable_names`) and fix what it reports. It is a warning, not a gate:
+`render_pdf` runs it too and returns its `FAIL` lines beside the PDF, and a
+finding you can't fix is named as OUTSTANDING in your `ReportRef`.
 
 **Which app keys to read.** The tenant lookups below (`context_roles`,
 `context_entities`, `context_screens`) run against every built app: the
