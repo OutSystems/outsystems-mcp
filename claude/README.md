@@ -28,6 +28,7 @@ The skills call the tools of the OutSystems MCP server on your own tenant, at th
 - **External libraries:** `extlib_upload`, `extlib_status`, `extlib_logs`, `extlib_publish`, `extlib_contents`, `extlib_operations_list`, `extlib_download_source`, `extlib_download_status`, `extlib_delete`
 - **Code quality:** `code_quality_analysis_submit`, `code_quality_analysis_request_status`, `code_quality_pattern_info`
 - **Forge:** `forge_list`, `forge_info`, `forge_versions`, `forge_version`, `forge_install`, `forge_install_status`, `forge_installs`
+- **Knowledge bases:** `kb_list`, `kb_get`, `kb_create`, `kb_update`, `kb_delete`, `kb_data_source_list`, `kb_data_source_get`, `kb_file_list`, `kb_file_get`, `kb_file_upload`, `kb_file_retry`, `kb_file_delete`, `kb_file_download`
 - **Legacy modernization** (limited availability), for the `legacy-modernization` plugin: `modernize_session_start`, `modernize_upload_url_create`, `modernize_source_upload`, `modernize_source_read`, `modernize_run_start`, `modernize_run_get`, `modernize_extraction_get`, `modernize_generation_link`, `modernize_generation_finish`, `modernize_session_close`
 - **Service:** `health`, `auth_status`, `submit_feedback`
 
