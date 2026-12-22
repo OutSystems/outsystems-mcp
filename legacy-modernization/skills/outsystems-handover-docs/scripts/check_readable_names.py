@@ -22,8 +22,9 @@ Anything else is a code shown as a name, and fails. Only the exact codes the map
 lists count, and only ones that read as codes: a token with no lowercase letter
 (`CUSTMAST`, `ACCT-CURR-BAL`) or an identifier (`frmOrderList`, `Order_Item`).
 A plain word (`Contact`) and a common acronym (`PDF`, `VAT`) never count. An
-element the map doesn't list has no readable name in the source, so it is shown
-by its code (say so in a plain note) and is not counted. Underscore emphasis
+element the map doesn't list has no readable name in the source: show its code,
+plainly; add a note that the source names it nothing only where the spec says so.
+It is not counted. Underscore emphasis
 (`__CUSTMAST__`) hides nothing. A code inside a URL, a path or a file name
 (`src/CUSTMAST.rpg`, `ORDENTD.dds`) is a reference, and so is a code inside one of
 its own readable names (`CODEX` in "CODEX report"). A code several elements share
