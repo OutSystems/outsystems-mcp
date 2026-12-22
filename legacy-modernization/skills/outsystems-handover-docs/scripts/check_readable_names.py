@@ -24,7 +24,10 @@ lists count, and only ones that read as codes: a token with no lowercase letter
 A plain word (`Contact`) and a common acronym (`PDF`, `VAT`) never count. An
 element the map doesn't list has no readable name in the source, so it is shown
 by its code (say so in a plain note) and is not counted. Underscore emphasis
-(`__CUSTMAST__`) hides nothing. A diagram draws its labels, ER attributes, class
+(`__CUSTMAST__`) hides nothing. A code inside a URL, a path or a file name
+(`src/CUSTMAST.rpg`, `ORDENTD.dds`) is a reference, and so is a code inside one of
+its own readable names (`CODEX` in "CODEX report"). A code several elements share
+(`NAME1` in two tables) is reported with every name the spec gives it, never one guess. A diagram draws its labels, ER attributes, class
 members and message text, and every id that has no label of its own
 (`CUSTMAST --> ORDHDR`); an id with one (`CUSTMAST["Customer master"]`,
 `participant C as Clerk`) is not read.
@@ -60,12 +63,13 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
 INFERRED_MARK = " (inferred)"
-SAMPLES = 10
+# The most FAIL lines printed; the summary line still counts them all.
+FAIL_LINES_SHOWN = 50
 
 # Column headers whose cells are a source reference (the extractor's list, plus the report's own).
 CODE_COLUMNS = frozenset(
     {
-        "code", "legacy", "legacy code", "legacy id", "legacy key", "legacy name", "name in the source",
+        "code", "legacy", "legacy code", "legacy id", "legacy key", "name in the source",
         "source", "source code", "source name", "source element", "source id", "source reference", "citation",
         "as the source declares it", "proven by", "declared at", "also declared at", "defined at", "defined in",
         "first proven at", "raw evidence", "spec text", "the spec's text",
@@ -125,6 +129,8 @@ NAME_COLUMNS = frozenset(
     {
         "entity", "attribute", "field", "column", "screen", "program", "form", "view", "table", "element",
         "legacy element", "function key", "key", "name", "job", "menu", "report", "file", "record",
+        # The report's data-model tables name each legacy element in these: the readable name, code cited after it.
+        "legacy name", "legacy table", "legacy form", "legacy field", "legacy entity", "legacy screen",
     }
 )
 
@@ -188,22 +194,51 @@ def load_names(source: Path) -> Tuple[Dict[str, str], List[str]]:
     return names, read
 
 
-def codes_of(names: Dict[str, str]) -> Dict[str, str]:
-    """Each token a report could show as a name -> the name it should show instead.
+class Codes(dict):  # type: ignore[type-arg]
+    """Code -> what the spec calls it, as a phrase for a FAIL line; `names` holds each code's readable names."""
 
-    An attribute `ENTITY.ATTRIBUTE` is shown either way, so both the pair and the attribute code count.
+    def __init__(self) -> None:
+        super().__init__()
+        self.names: Dict[str, List[str]] = {}
+
+
+def _suggestion(named: List[Tuple[str, str]]) -> str:
+    """`the spec calls it "X"`, or every name when one code has several: never a single guess."""
+
+    shown = list(dict.fromkeys(name for name, _where in named))
+    if len(shown) == 1:
+        return "the spec calls it \"{}\"".format(shown[0])
+    options = list(dict.fromkeys(named))
+    return "the spec names it " + " or ".join(
+        "\"{}\"{}".format(name, " ({})".format(where) if where else "") for name, where in options
+    )
+
+
+def codes_of(names: Dict[str, str]) -> Codes:
+    """Each token a report could show as a name -> what the spec calls it instead.
+
+    An attribute `ENTITY.ATTRIBUTE` is shown either way, so both the pair and the attribute code count. A code
+    that several elements share (`NAME1` in two tables) keeps every name it has, so the FAIL line lists them all.
     """
 
-    codes: Dict[str, str] = {}
+    named: Dict[str, List[Tuple[str, str]]] = {}
     for key, shown in names.items():
         if shown.strip() in ("", key):
             continue
-        candidates = [key]
+        candidates = [(key, "")]
         if "." in key:
-            candidates.append(key.split(".", 1)[1])
-        for code in candidates:
-            if is_code(code) and code.casefold() != shown.replace(INFERRED_MARK, "").strip().casefold():
-                codes.setdefault(code, shown)
+            entity, attribute = key.split(".", 1)
+            candidates.append((attribute, entity))
+        for code, where in candidates:
+            if is_code(code):
+                named.setdefault(code, []).append((shown.strip(), where))
+    codes = Codes()
+    for code, found in named.items():
+        plain = {name.replace(INFERRED_MARK, "").strip().casefold() for name, _where in found}
+        if plain == {code.casefold()}:
+            continue  # its only name is the code itself ("STATUS" -> "Status")
+        codes[code] = _suggestion(found)
+        codes.names[code] = list(dict.fromkeys(name.replace(INFERRED_MARK, "").strip() for name, _where in found))
     return codes
 
 
@@ -250,15 +285,45 @@ def _strip_citations(text: str, codes: Dict[str, str]) -> str:
     return _CITATION_RE.sub(repl, text)
 
 
+_URL_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9+.\-]*://[^\s)\]>\"'`|]+|\bwww\.[^\s)\]>\"'`|]+")
+# A path (`src/CUSTMAST.rpg`, `files/CUSTMAST-report.png`) or a file name (`ORDENTD.dds`): a reference.
+_PATH_RE = re.compile(r"[^\s()\[\]<>\"'`|,;]*[/\\][^\s()\[\]<>\"'`|,;]*\.[A-Za-z][A-Za-z0-9]{0,5}\b")
+_FILE_NAME_RE = re.compile(r"\.[a-z][a-z0-9]{0,5}$")
+
+
+def _references_blanked(text: str) -> str:
+    blank = lambda m: " " * len(m.group(0))  # noqa: E731
+    return _PATH_RE.sub(blank, _URL_RE.sub(blank, text))
+
+
+def _inside_its_name(text: str, start: int, end: int, names: Iterable[str]) -> bool:
+    """The code at [start, end) is part of one of its own readable names here ("the CODEX report")."""
+
+    folded = text.casefold()
+    for name in names:
+        key = name.casefold()
+        if not key or key == text[start:end].casefold():
+            continue
+        at = folded.find(key, max(0, start - len(key)))
+        while at != -1 and at <= start:
+            if at + len(key) >= end:
+                return True
+            at = folded.find(key, at + 1)
+    return False
+
+
 def _find_codes(text: str, codes: Dict[str, str], skip: Iterable[str] = ()) -> List[str]:
     found = []
     skipped = set(skip)
-    for m in _TOKEN_RE.finditer(_unemphasised(text)):
+    names = getattr(codes, "names", {})
+    text = _references_blanked(_unemphasised(text))
+    for m in _TOKEN_RE.finditer(text):
         token = m.group(0).rstrip(".-")
-        if token in skipped:
+        if token in skipped or _FILE_NAME_RE.search(token):
             continue
         if token in codes:
-            found.append(token)
+            if not _inside_its_name(text, m.start(), m.start() + len(token), names.get(token, ())):
+                found.append(token)
         elif "." in token:
             # `ORDHDR.ORDNO` when only the parts are named.
             found += [part for part in token.split(".") if part in codes and part not in skipped]
@@ -351,7 +416,7 @@ def _diagram_findings(block: List[Tuple[int, str]], codes: Dict[str, str], name:
         # each is drawn as written, except an id the diagram gives a label of its own.
         found += _find_codes(_DIAGRAM_LABEL_RE.sub(" ", cited), codes, skip=labelled)
         for code in found:
-            detail = "`{}` drawn as a name; the spec calls it \"{}\"".format(code, codes[code])
+            detail = "`{}` drawn as a name; {}".format(code, codes[code])
             findings.append(Finding("code_as_name", name, number, raw, detail))
     return findings
 
@@ -425,20 +490,20 @@ def check_text(text: str, codes: Dict[str, str], name: str = "report.md") -> Lis
                 # elsewhere (Built as, Description) a code span is a reference or a built name.
                 inner = part.strip().strip("`")
                 if legacy and inner in codes:
-                    detail = "`{}` names the row; the spec calls it \"{}\"".format(inner, codes[inner])
+                    detail = "`{}` names the row; {}".format(inner, codes[inner])
                     findings.append(Finding("code_as_name", name, number, raw, detail))
                 continue
             plain = _LINK_TARGET_RE.sub("]", part)
             plain = _strip_citations(_CODE_SPAN_RE.sub(lambda m: " " * len(m.group(0)), _unemphasised(plain)), codes)
             for code in _find_codes(plain, codes):
-                detail = "`{}` shown as a name; the spec calls it \"{}\"".format(code, codes[code])
+                detail = "`{}` shown as a name; {}".format(code, codes[code])
                 findings.append(Finding("code_as_name", name, number, raw, detail))
         if heading:
             inner = _unemphasised(heading.group(2).strip())
             # A heading that is only a code span names the element by its code as well.
             if re.fullmatch(r"`[^`]+`", inner) and inner.strip("`") in codes:
                 code = inner.strip("`")
-                detail = "`{}` heads the section; the spec calls it \"{}\"".format(code, codes[code])
+                detail = "`{}` heads the section; {}".format(code, codes[code])
                 findings.append(Finding("code_as_name", name, number, raw, detail))
     return findings
 
@@ -497,16 +562,17 @@ def main(argv: Optional[List[str]] = None) -> int:
             "summary": summary,
             "code_as_name": [str(f) for f in findings or [] if f.kind == "code_as_name"],
             "internals": [str(f) for f in findings or [] if f.kind == "internal"],
+            "input_errors": [str(f) for f in findings or [] if f.kind == "input"],
         }, indent=2))
         return 1 if findings else 0
     if findings is None:
         print("SKIP " + summary)
         return 0
-    for f in findings[:SAMPLES * 5]:
+    for f in findings[:FAIL_LINES_SHOWN]:
         print("FAIL " + str(f))
     if findings:
-        if len(findings) > SAMPLES * 5:
-            print("…and {} more".format(len(findings) - SAMPLES * 5))
+        if len(findings) > FAIL_LINES_SHOWN:
+            print("…and {} more".format(len(findings) - FAIL_LINES_SHOWN))
         print(summary)
         return 1
     print("OK " + summary)

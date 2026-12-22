@@ -177,6 +177,41 @@ class CheckReadableNamesTest(unittest.TestCase):
             self.assertEqual(check_readable_names.main([str(self.tmp), str(missing)]), 1)
         self.assertIn("FAIL {} does not exist".format(missing), out.getvalue())
 
+    def with_names(self, names):
+        (self.tmp / "manifest.json").write_text(json.dumps({"readable_names": names}), encoding="utf-8")
+
+    def test_a_code_two_tables_share_lists_every_name_never_one_guess(self):
+        self.with_names({"CUSTMAST.NAME1": "Customer name", "SHIPTO.NAME1": "Ship-to name"})
+        findings, _ = self.run_on("The ship-to NAME1 is printed.\n")
+        self.assertEqual(len(findings), 1)
+        self.assertNotIn("calls it", str(findings[0]))
+        self.assertIn('"Customer name" (CUSTMAST) or "Ship-to name" (SHIPTO)', str(findings[0]))
+
+    def test_a_readable_name_that_holds_its_own_code_is_not_the_code(self):
+        self.with_names({"CODEX": "CODEX report"})
+        self.assertEqual(self.kinds("The CODEX report tracks exports.\n"), [])
+        self.assertEqual(len(self.kinds("Open CODEX to see exports.\n")), 1)
+
+    def test_a_code_in_a_url_a_path_or_a_file_name_is_a_reference(self):
+        text = (
+            "See https://example.test/docs/CUSTMAST.pdf, src/CUSTMAST.rpg, ORDENTD.dds "
+            "and ![shot](files/CUSTMAST-report.png) in files/CUSTMAST-report.png.\n"
+        )
+        self.assertEqual(self.kinds(text), [])
+
+    def test_the_data_model_legacy_name_columns_show_the_readable_name(self):
+        table = "| Legacy name | New entity |\n|---|---|\n| CUSTMAST | Customer |\n| Customer master (CUSTMAST) | Customer |\n"
+        self.assertEqual(self.kinds(table), [("code_as_name", 3)])
+        fields = "| Legacy form | Legacy field | New attribute |\n|---|---|---|\n| Customer master | `CUSNO` | Number |\n"
+        self.assertEqual(self.kinds(fields), [("code_as_name", 3)])
+
+    def test_json_output_lists_input_errors(self):
+        missing = self.tmp / "nope.md"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(check_readable_names.main([str(self.tmp), str(missing), "--json"]), 1)
+        self.assertEqual(json.loads(out.getvalue())["input_errors"], ["{} does not exist".format(missing)])
+
     def test_a_folder_without_a_manifest_fails_rather_than_passing(self):
         empty = self.tmp / "nothing-here"
         empty.mkdir()
