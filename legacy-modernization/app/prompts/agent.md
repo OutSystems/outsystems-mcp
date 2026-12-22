@@ -295,8 +295,9 @@ Files tab, then stop.
   `runId`; pass them to the next `developer`. On the session-based surface it also
   carries the session id: pass that too, so the next `developer` reads that run's result
   and prompts the same session. On the run-based surface the session token never travels,
-  so the `developer` publishes before it hands back and the next one starts a fresh
-  session on the app key; work it couldn't publish is in `pending`. Either way the next
+  so the `developer` publishes before it hands back when the last run applied a clean
+  change, and the next one starts a fresh session on the app key; work it couldn't
+  publish (a failed or cancelled run, or validation errors) is in `pending`. Either way the next
   `developer` never creates the app again when a key came back.
 - **Pass the user's approvals into the brief, word for word**: "the user approved
   publishing <app> at <time>", "the user approved activating sign-in". One approval
