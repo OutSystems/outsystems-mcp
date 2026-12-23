@@ -32,7 +32,7 @@
 /cursor/skills/outsystems-design-to-app/                  @OutSystems/rd-ai-coding-agents
 /kiro/outsystems/skills/outsystems-design-to-app/         @OutSystems/rd-ai-coding-agents
 
-# Legacy Modernization keeps the eight Mentor build skills its roles preload, which ship in
+# Legacy Modernization keeps the nine Mentor build skills its roles preload, which ship in
 # design-to-app, in every harness copy. A later line wins over the line above.
 /design-to-app/skills/outsystems-app-build/               @OutSystems/legacy-modernization
 /cursor/skills/outsystems-app-build/                      @OutSystems/legacy-modernization
@@ -58,3 +58,6 @@
 /design-to-app/skills/outsystems-auth-and-deploy/         @OutSystems/legacy-modernization
 /cursor/skills/outsystems-auth-and-deploy/                @OutSystems/legacy-modernization
 /kiro/outsystems/skills/outsystems-auth-and-deploy/       @OutSystems/legacy-modernization
+/design-to-app/skills/outsystems-agentic-app/             @OutSystems/legacy-modernization
+/cursor/skills/outsystems-agentic-app/                    @OutSystems/legacy-modernization
+/kiro/outsystems/skills/outsystems-agentic-app/           @OutSystems/legacy-modernization

@@ -128,7 +128,7 @@ The directory also refuses, from an organization that is not Verified, a plugin 
 - Cursor and Kiro still ship the skill inside their one plugin, as copies of `design-to-app/skills/outsystems-design-to-app/`.
 - A skill that points to design-to-app says what to do when it isn't installed, as `outsystems-spec-driven-build`, the legacy-modernization roles and the main Claude skill do. The main skill's two lines, the "Build a new app from a design (Claude Code)" workflow and the Design to App sentence in the Claude Code setup recipe, are in `claude/skills/outsystems/SKILL.md` only: the Cursor and Kiro plugins still carry the skill, and Copilot and the root `SKILL.md` have no Beta skills, so the five-doc lockstep does not apply to them.
 - The directory does not list this plugin; it is installed from this repository's marketplace only.
-- It also carries the eight Mentor build skills the `legacy-modernization` roles preload (`outsystems-app-build`, `-ui-recipes`, `-block-editing`, `-css-theming`, `-osui-idioms`, `-ui-exactness`, `-figma-design-source`, `-auth-and-deploy`), too big for `claude/`. They are references, not entry points, and follow the main skill; Cursor and Kiro carry copies.
+- It also carries the nine Mentor build skills the `legacy-modernization` roles preload or point to (`outsystems-app-build`, `-ui-recipes`, `-block-editing`, `-css-theming`, `-osui-idioms`, `-ui-exactness`, `-figma-design-source`, `-auth-and-deploy`, `-agentic-app`), too big for `claude/`. They are references, not entry points, and follow the main skill; Cursor and Kiro carry copies.
 
 ### The Claude plugin folder
 
