@@ -302,7 +302,7 @@ outcome in its `mentor_conversations` (`link`). It lets a migration be traced en
 When `report` is `done` or `failed`, call **`modernize_generation_finish`** **once** for
 the whole run, bare name. It records how the generation went, next to the link: when it
 started and ended, how many of the spec's requirements were built, and how long Mentor
-ran. No source, spec text or prompt is sent. A run that failed early still ends here,
+ran. No source, spec text, prompt, name or cost is sent. A run that failed early still ends here,
 since the victory lap and the report always run; a report step that could not produce
 the report is `failed` on the checklist and ends here too. A run with nothing to verify,
 which stops without them, has no link and makes no call, but still closes the log
