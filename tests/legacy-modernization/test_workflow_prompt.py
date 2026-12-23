@@ -430,6 +430,9 @@ class SizeOfWhatWasBuiltTest(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertIn(rule, self.section)
 
+    def test_a_list_longer_than_one_page_is_read_to_its_end(self) -> None:
+        self.assertIn("following `next_offset` until there is none", self.section)
+
     def test_a_role_that_several_apps_share_counts_once(self) -> None:
         self.assertIn("Add up over the apps, except roles.", self.section)
         self.assertIn("count the different names across all the apps, ignoring case", self.section)
