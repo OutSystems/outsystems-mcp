@@ -423,13 +423,19 @@ class SizeOfWhatWasBuiltTest(unittest.TestCase):
             "Timers that only load starting data",
             "In doubt, count it",
             "is not `RestConsume`",
+            "The row whose `key` is `ab2a6b39-1f30-4f20-a069-cf5d18b076f4`",
+            "A connector or an external library is not counted",
             "Leave out rows with `isReferenced` true",
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, self.section)
 
+    def test_a_role_that_several_apps_share_counts_once(self) -> None:
+        self.assertIn("Add up over the apps, except roles.", self.section)
+        self.assertIn("count the different names across all the apps, ignoring case", self.section)
+
     def test_a_partial_count_is_left_out_and_never_sent_as_a_whole(self) -> None:
-        self.assertIn("All four or none.", self.section)
+        self.assertIn("All five or none.", self.section)
         self.assertIn("A 0 is sent only when the lists were read and hold nothing.", self.section)
 
 

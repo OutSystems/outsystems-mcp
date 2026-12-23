@@ -147,8 +147,8 @@ conversation and app to the extraction: three ids. At the end,
 how many of the spec's requirements were implemented in full, and how many Mentor runs
 it made and how long they ran, timed in `mentor-runs.log` in the run's artifacts folder
 (or in a temp folder of the run's own, named by a `mentor-runs.path` file there). Where
-your tenant takes them, it also sends four counts of what was built: screens, tables,
-batch processes and integrations. No source, spec text, prompt, name or cost leaves your
+your tenant takes them, it also sends five counts of what was built: screens, tables,
+batch processes, integrations and roles. No source, spec text, prompt, name or cost leaves your
 machine through either call. A tenant
 that does not serve one of the tools yet skips that call, and the run carries on.
 

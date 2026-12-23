@@ -47,7 +47,7 @@ HARNESS = {"authenticate", "complete_authentication"}
 # BuildReport keys, error codes, file and function names.
 NOT_TOOLS = {
     "app_batch_processes_total", "app_integrations_total", "app_key", "app_landscape", "app_name",
-    "app_screens_total", "app_tables_total", "app_url", "build_references",
+    "app_roles_total", "app_screens_total", "app_tables_total", "app_url", "build_references",
     "build_workflow_event", "code_quality_forbidden", "code_quality_unavailable", "env_key", "mentor_calls_total", "mentor_conversations",
     "mentor_execution_time_in_secs", "mentor_log", "mentor_run_not_clean",
     "mentor_session_id", "mentor_session_token", "mentor_turn_id",
