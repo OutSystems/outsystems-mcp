@@ -32,7 +32,8 @@ what to put in each Mentor prompt, and what to check after each publish. Other r
 one UI feature on an existing screen -> **outsystems-ui-recipes**; shared chrome ->
 **outsystems-block-editing**; widget choice -> **outsystems-osui-idioms**; CSS that won't
 apply -> **outsystems-css-theming**; sign-in, logout, `OS-DPL-50205` ->
-**outsystems-auth-and-deploy**; read-only discovery -> the `context_*` lookups.
+**outsystems-auth-and-deploy**; an AI assistant in the app -> **outsystems-agentic-app**;
+read-only discovery -> the `context_*` lookups.
 
 **Confirm the tenant before the first write.** The server is registered per tenant, so
 name the tenant you are about to change and, unless it is obviously the one the user

@@ -31,7 +31,7 @@ An interactive map displaying location-based data with markers, clusters, and an
 
 - Map area: no border-radius (fill the content area edge-to-edge). Minimum height 400px desktop, 300px phone
 - Markers: custom icons or colored circles by category. Active/selected marker visually distinct (larger, different color, or bounce animation)
-- Popup cards: background-neutral-0, border-radius-soft, shadow-m, padding-s. Max-width ~250px
+- Popup cards: a surface colour (white in a light design), border-radius-soft, shadow-m, padding-s. Max-width ~250px
 - Location list items: padding-s, border-bottom divider, hover background-neutral-1. Selected item: left border in primary color
 - Search bar: positioned above or overlaid on the map (floating with shadow)
 
