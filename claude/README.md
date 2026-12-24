@@ -19,7 +19,7 @@ Install the plugin from the Claude plugin directory, or from GitHub with `claude
 
 The skills call the tools of your tenant's OutSystems MCP server, which OutSystems hosts at `https://<my-tenant>/mcp`. In Claude Code they are named `mcp__outsystems__<tool>`, and Claude Code adds `authenticate` and `complete_authentication` of its own for the sign-in. The server's own tool list is the authority: your tenant may show fewer (the `modernize_*` tools are in limited availability, and `context_graph` needs the app model graph), and the server can add tools between plugin versions. When this plugin version was released, the server offered these:
 
-- **Apps:** `app_list`, `app_info`, `app_refs`, `app_revisions`, `app_revision_release`, `app_revision_set_commit_message`, `app_health`, `app_logs`, `app_traces`
+- **Apps:** `app_list`, `app_info`, `app_refs`, `app_revisions`, `app_revision_release`, `app_revision_set_commit_message`, `asset_config_get`, `app_health`, `app_logs`, `app_traces`
 - **Mentor**, which edits, creates and publishes apps: `mentor_start_session`, `mentor_prompt`, `mentor_get_run`, `mentor_get_event`, `mentor_request_upload`, `mentor_cancel_prompt`, `mentor_close_session`
 - **Builds and publications:** `build_list`, `publish_status`, `publish_logs`
 - **Context Service**, read-only lookups over the tenant's elements: `context_search`, `context_graph`, `context_entities`, `context_actions`, `context_screens`, `context_structures`, `context_roles`, `context_themes`, `context_connections`, `context_agents`
