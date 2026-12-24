@@ -280,6 +280,38 @@ Files tab, then stop.
   of asking" / design bullets above). A single-option flow has no design pause.
   Everything else: keep going.
 
+## Delegating: time budgets, approvals, secrets and test accounts
+
+- **Every `developer` and `tester` brief carries a time budget**: 45 minutes of wall
+  clock unless the work plainly needs more, and say so when you raise it. The subagent
+  hands back by then with a partial report: what is done, what is in flight, what is
+  next. You can't check on a subagent while you wait for it, so that budget is the only
+  timeout there is. A hand-back that shows nothing done in its budget is a stall:
+  delegate a narrower slice instead of waiting again. The `developer` applies the Mentor
+  stall rule itself (a run still `working` past the heavy-turn limit, or repeating the
+  same error: cancel), because you can't see its run while you wait. At its budget it
+  starts no new Mentor turn and lets the one in flight end, so expect a hand-back up to
+  one heavy turn late. A partial `BuildReport` carries the app key and the last run's
+  `runId`; pass them to the next `developer`. On the session-based surface it also
+  carries the session id: pass that too, so the next `developer` reads that run's result
+  and prompts the same session. On the run-based surface the session token never travels,
+  so the `developer` publishes before it hands back when the last run applied a clean
+  change, and the next one starts a fresh session on the app key; work it couldn't
+  publish (a failed or cancelled run, or validation errors) is in `pending`. Either way the next
+  `developer` never creates the app again when a key came back.
+- **Pass the user's approvals into the brief, word for word**: "the user approved
+  publishing <app> at <time>", "the user approved activating sign-in". One approval
+  covers one publish, or the one change it names: a subagent that needs another hands
+  back to ask; it never waits on one.
+- **Never put a secret in a Mentor prompt, a brief, a report, a file or the chat**: no
+  password, token, key or connection string. Name where it lives instead. Mask personal
+  data in screenshots (user names, emails, a legacy record's personal fields) from the
+  first report on, not only in the final one.
+- **Ask for the test accounts at the start.** When the spec has roles, ask the user once,
+  before the build, for one test account per role, each already holding its role, so
+  the role flows are driven from the first `validator` pass rather than found missing at
+  the end. Without them, the "Test account" rule above applies.
+
 ## Narrate before you act — one line, then the burst
 
 The chat shows each tool call as a compact chip, and the UI collapses a run of

@@ -128,7 +128,7 @@ The directory also refuses, from an organization that is not Verified, a plugin 
 - Cursor and Kiro still ship the skill inside their one plugin, as copies of `design-to-app/skills/outsystems-design-to-app/`.
 - A skill that points to design-to-app says what to do when it isn't installed, as `outsystems-spec-driven-build`, the legacy-modernization roles and the main Claude skill do. The main skill's two lines, the "Build a new app from a design (Claude Code)" workflow and the Design to App sentence in the Claude Code setup recipe, are in `claude/skills/outsystems/SKILL.md` only: the Cursor and Kiro plugins still carry the skill, and Copilot and the root `SKILL.md` have no Beta skills, so the five-doc lockstep does not apply to them.
 - The directory does not list this plugin; it is installed from this repository's marketplace only.
-- It also carries the eight Mentor build skills the `legacy-modernization` roles preload (`outsystems-app-build`, `-ui-recipes`, `-block-editing`, `-css-theming`, `-osui-idioms`, `-ui-exactness`, `-figma-design-source`, `-auth-and-deploy`), too big for `claude/`. They are references, not entry points, and follow the main skill; Cursor and Kiro carry copies.
+- It also carries the nine Mentor build skills the `legacy-modernization` roles preload or point to (`outsystems-app-build`, `-ui-recipes`, `-block-editing`, `-css-theming`, `-osui-idioms`, `-ui-exactness`, `-figma-design-source`, `-auth-and-deploy`, `-agentic-app`), too big for `claude/`. They are references, not entry points, and follow the main skill; Cursor and Kiro carry copies.
 
 ### The Claude plugin folder
 
@@ -161,7 +161,7 @@ claude.ai's "Upload plugin", which stores a plugin in the user's claude.ai accou
 - **Plugin files by `${CLAUDE_PLUGIN_ROOT}`.** Agents and commands read their playbooks as `${CLAUDE_PLUGIN_ROOT}/app/...`, with a `Glob` fallback for hosts that don't set it (Cursor).
 - **Shared playbooks.** `app/prompts/*.md` and `app/lib/workflows.py` are the role playbooks and step graph the commands follow; nothing runs `workflows.py`. It holds the two workflows this plugin ships, `workflow-legacy-app` and `extract-requirements`.
 - **No Cursor or Kiro copies.** The Cursor marketplace reads the folder itself, and Kiro has no plugin path for it; other hosts copy `skills/*`. The five-doc lockstep doesn't apply to these skills, which are separate skills with their own triggers.
-- **Tests.** `tests/legacy-modernization/` holds the offline suites for the skills' scripts (`check_report_ids.py`, `check_pack.py`, `scaffold_pack.py` and the test evidence pack's Node scripts); `skills-tests.yml` runs them. `tests/skills/test_skill_frontmatter.py` also holds these skills' frontmatter to the Agent Skills limits (see "SKILL.md frontmatter, in every plugin folder"). The Node-backed cases skip where Node.js is missing.
+- **Tests.** `tests/legacy-modernization/` holds the offline suites for the skills' scripts (`check_report_ids.py`, `check_readable_names.py`, `check_pack.py`, `scaffold_pack.py` and the test evidence pack's Node scripts); `skills-tests.yml` runs them. `tests/skills/test_skill_frontmatter.py` also holds these skills' frontmatter to the Agent Skills limits (see "SKILL.md frontmatter, in every plugin folder"). The Node-backed cases skip where Node.js is missing.
 - **Content.** This repository is public: no customer, engagement, tenant, person or internal-tool names, and no internal links, in any file. Examples use invented names.
 
 ### Manifest version lockstep

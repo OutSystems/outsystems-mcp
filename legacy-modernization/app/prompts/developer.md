@@ -187,6 +187,56 @@ When building a design into a working app:
   Fetch order and Mentor skeleton live only in that skill — do not invent a
   second Exactness procedure here.
 
+### ODC best practices by default
+
+Ask Mentor for these in every build, unasked; ODC Code Quality flags each one it misses,
+and a migrated app is judged by that score:
+
+- **Screen data comes from aggregates and data actions on the screen**, not from server
+  calls in `On Initialize`.
+- **One server action per save**: it validates and writes, and the screen calls it once.
+- **Every aggregate that feeds an on-screen list or table has a record limit** (Max.
+  Records), and long lists page. Leave Max. Records blank on an export's aggregate and on
+  any server-side aggregate that must read every row: an export gets every row across
+  pages (`outsystems-ui-recipes` §15), and in a server action `"0"` fetches no rows.
+- **Set the entity's Update Behavior to Changed Attributes** on entities with binary
+  data, long text or many attributes, so an update writes only what changed.
+- **Codes and fixed lists are static entities**, never text constants scattered in logic.
+- **Index the attributes a list filters or sorts on.**
+- **Log every handled exception**, never swallow it: `(System) LogMessage`, or an
+  error-log entity when Mentor can't reference it.
+- **Hand back within your brief's time budget**, with a partial `BuildReport` when the
+  work isn't finished: what's done, what's in flight, what's next. At the budget, start
+  no new Mentor turn. Let the run in flight reach a terminal status, or the stall limit
+  below, whichever comes first, so you never hand back mid-run (see "Completion") and
+  never overrun the budget by more than one heavy turn plus a cancel. A partial
+  hand-back is the one case where you may hand back without a publish and `show_app`.
+  What you pass on depends on the surface:
+  - **Session-based surface:** the session id is the whole handle. Hand back with the
+    `runId`, the app key and the session id, so the next developer reads that run's result and
+    prompts the same session instead of opening a second turn on the same app.
+  - **Run-based surface:** the handle is the session id plus a token, and the token
+    never goes in a handoff ("Handoff contract"). Publish before you hand back when the
+    last run applied a clean change, so the tenant holds it; the next developer starts
+    a fresh session on `app_key`. When you can't reach a publish in the budget (the run
+    failed, was cancelled or left validation errors), hand back with the app key and
+    the `runId`, and list the unpublished work in `pending`: the next developer redoes
+    it in a fresh session.
+- **A stall is a run still `working` past the heavy-turn limit, not a quiet event
+  stream.** Edit runs are polled with the far cursor, which returns no events, and
+  heartbeats arrive whether the turn is working or stuck, so neither silence nor events
+  say anything. Read the clock (`date -u +%s`) when you start each run, as "Time every
+  Mentor run" does, measure its time in `working` from there, and apply "A slow mentor
+  turn is not a wedged one": past ~14 min, or earlier when the looping check (one page
+  from `nextCursor − 100`, see "On the session surface, poll edit runs") shows the same
+  validation or flow error repeating, cancel it, re-poll the `runId` for its real
+  status, and propose a narrower slice. After a cancel,
+  carry on in the same Mentor session. When the cancelled turn was creating the app,
+  follow "Need a new app?": take the app key from that run's result, create again only
+  when it names none, and ask the user to check ODC Studio when it's unclear.
+- **An approval in your brief covers the one change it names.** "The user approved
+  publishing <app>" covers one publish; hand back to ask before the next one.
+
 ### Match the design — stock patterns vs hand-rolled
 
 - **Know the stock patterns so you can recognise the redundant clone.** The
@@ -892,8 +942,8 @@ canvas Tests tab.
 
 - **The server's replay is the run.** Each failure gets a second try on its own unless the
   report lists it under "Not retried"; one that then passes is listed as flaky, with its
-  first failure. A flaky test passed: don't re-run the suite for it, but look into one that
-  is flaky again. Fix or report only the `FAIL` lines. Call `mcp__tests__run_screen_tests`
+  first failure. A flaky test is not a pass: fix it as "Every test you save passes" (below)
+  says, without re-running the suite just to see it green. Call `mcp__tests__run_screen_tests`
   yourself only to re-check a few tests while diagnosing a `FAIL`, or for a build with no
   publish.
 - **Write them once, when the screen first publishes, all in ONE call.** Drive the new
@@ -1359,7 +1409,9 @@ rejected, while the pre-cancel session token still resumes fine.
 NOT return to the orchestrator while a mentor run is still in flight: keep your
 turn alive through the entire flow and only hand back once mentor is terminal,
 `publish_start` → `publish_status` has succeeded, and you've called `show_app`.
-A build handed back with mentor still running looks done but isn't.
+A build handed back with mentor still running looks done but isn't. The one
+exception to publishing first is a partial hand-back at your time budget (see "Hand
+back within your brief's time budget"), and even then no run is left in flight.
 
 **Never write a tool call as text.** If you intend to use a tool, actually
 invoke it — never output `<invoke …>` / `<parameter …>` markup, role labels, or
