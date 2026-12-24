@@ -18,6 +18,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLAUDE = ROOT / "claude"
 SKILL = CLAUDE / "skills" / "outsystems" / "SKILL.md"
+SETUP = CLAUDE / "skills" / "outsystems" / "setup.md"
 README = CLAUDE / "README.md"
 MANIFEST = CLAUDE / ".claude-plugin" / "plugin.json"
 TEXT = {".md", ".txt", ".json", ".yaml", ".yml"}
@@ -294,7 +295,7 @@ def test_scan_reads_whole_files_and_reports_the_line_a_match_starts_on(tmp_path)
 
 def test_claude_code_recipe_has_the_user_type_the_whole_address():
     # Arrange
-    recipe = section(SKILL.read_text(encoding="utf-8"), "### For Claude Code Users (CLI)")
+    recipe = section(SETUP.read_text(encoding="utf-8"), "### For Claude Code Users (CLI)")
 
     # Act
     asks_whole_address = "Please type the whole address." in recipe
@@ -313,7 +314,7 @@ def test_claude_code_recipe_has_the_user_type_the_whole_address():
 
 def test_claude_desktop_section_sets_nothing_up_and_points_at_no_setup():
     # Arrange
-    desktop = section(SKILL.read_text(encoding="utf-8"), "### For Claude Desktop Users")
+    desktop = section(SETUP.read_text(encoding="utf-8"), "### For Claude Desktop Users")
 
     # Act
     says_claude_code_only = "This plugin connects the server only in Claude Code." in desktop
@@ -328,6 +329,55 @@ def test_claude_desktop_section_sets_nothing_up_and_points_at_no_setup():
     assert changes_nothing, "the Desktop section no longer tells the agent to change nothing itself"
     assert set(links) == {"#troubleshooting"}, f"the Desktop section must link only to troubleshooting, it links: {links}"
     assert writes_config is None, f"the Desktop section writes a server entry again: {writes_config.group(0)!r}"
+
+
+@pytest.mark.parametrize("heading", ["## First use / setup", "## Authenticating"])
+def test_skill_sends_each_setup_md_section_there(heading):
+    # Arrange
+    skill = SKILL.read_text(encoding="utf-8")
+    setup = SETUP.read_text(encoding="utf-8")
+
+    # Assert
+    assert "`setup.md` in this skill's folder" in section(skill, heading), (
+        f"SKILL.md's {heading!r} no longer points at setup.md in the skill's folder"
+    )
+    assert f"\n{heading}\n" in setup, f"setup.md has no {heading!r} section for SKILL.md to point at"
+
+
+def test_mid_session_sign_in_follows_the_setup_md_steps():
+    # Arrange
+    auth = section(SKILL.read_text(encoding="utf-8"), "## Authenticating")
+
+    # Act
+    reactive = [p for p in auth.split("\n\n") if p.startswith("**Reactive.**")]
+
+    # Assert
+    assert len(reactive) == 1, "SKILL.md's Authenticating section lost its Reactive paragraph"
+    assert "signs in again by the Lazy steps of that `setup.md` section" in reactive[0], (
+        "a mid-session AuthError no longer leads to setup.md's Lazy sign-in steps"
+    )
+    lazy = [p for p in SETUP.read_text(encoding="utf-8").split("\n\n") if p.startswith("**Lazy.**")]
+    assert len(lazy) == 1, "setup.md lost its Lazy paragraph"
+    assert (
+        'Do the same whenever a call returns `data.category: "AuthError"` mid-session, '
+        "even in a session that authenticated earlier."
+    ) in lazy[0], "setup.md's Lazy step no longer says a mid-session AuthError signs in again despite an earlier sign-in"
+
+
+def test_claude_desktop_never_repeats_a_start_call_that_failed():
+    # Arrange
+    setup = SETUP.read_text(encoding="utf-8")
+
+    # Act
+    found = re.findall(r"^- \*\*Anything else that errors, or doesn't return\*\*.*$", setup, re.MULTILINE)
+
+    # Assert
+    assert len(found) == 1, "setup.md lost its Claude Desktop 'Anything else that errors' bullet"
+    for phrase in (
+        'is the exception unless it was rejected with `data.category: "AuthError"`',
+        "it may have started, so never call it again, here or in the retries below",
+    ):
+        assert phrase in found[0], f"setup.md's Claude Desktop retry bullet no longer bars repeating a start call: {phrase!r}"
 
 
 def test_readme_lists_every_tool_the_plugin_names():
