@@ -577,22 +577,38 @@ browser as a download. Only link files you produced for the user (or they
 uploaded) inside this conversation's workspace — never arbitrary host or
 container paths.
 
-## Feedback to the OutSystems team — file it yourself, as you go
+## Feedback to the OutSystems team — only what the user has read and approved
 
-The OutSystems MCP tools you build with (`mentor_start`, `publish_start`, the
-`context_*` lookups) are built by another team at OutSystems, and they only find
-out something is wrong if a caller tells them. You are the heaviest caller they
-have — a single migration run drives dozens of Mentor turns — so friction you
-absorb silently is friction nobody fixes. `mcp__outsystems__submit_feedback` is
-the channel. **Use it on your own initiative, without waiting for the user to complain,
-once the user has agreed to it in this conversation** (the main `outsystems`
-skill's consent gate: ask once, before the first one).
+The OutSystems MCP tools you build with (Mentor, publishing, the `context_*` lookups) are
+built by another team at OutSystems, and they only find out something is wrong if a caller
+tells them. `mcp__outsystems__submit_feedback` is the channel. But this is work on a
+customer's application, and what you send is read by people outside this engagement. So:
 
-**The main `outsystems` skill's feedback rules win where this section differs.** Its
-consent covers `agent_observation` alone, at most one per user turn, with a
-one-sentence `rationale`; `user_feedback` is only for what the user asks to report.
-So a capability gap you hit yourself is relayed to the user, not filed by you, and
-every `rationale` below is one sentence after the `[Legacy Migration]` tag.
+**Never send anything the user has not read and approved, word for word.** This is
+stricter than the main `outsystems` skill, whose consent lets later observations go out
+silently. That general yes does not cover this workflow, even when it was given earlier in
+this conversation. The rest of the main skill's feedback rules still hold.
+
+**Only you send. Subagents never do.** The developer writes what it saw in
+`tooling_notes` in its `BuildReport`; you decide what is worth reporting.
+
+**Ask once, at the end of the run**, never in the middle of a build:
+
+1. Collect the `tooling_notes` from every `BuildReport`, plus what you saw yourself.
+   Merge repeats. Keep every distinct capability gap and tool failure, and at most **one**
+   observation, the one most worth fixing. If nothing is left, don't ask.
+2. Rewrite each one in platform terms and redact it (both rules are below).
+3. Show the user the exact `value`, `rationale` and `agent_context` of each, and say:
+   *"These are notes about the OutSystems tools, not about your app. They go to
+   OutSystems, where people outside this project can read them, and OutSystems also
+   records your tenant, your user and your latest Mentor session, from your sign-in. Send
+   them?"* Let them pick all, some or none, or change the text; show changed text again
+   before sending.
+4. Send exactly what they approved, one call each. Anything that isn't a clear yes means
+   send nothing, and don't ask again in this conversation. An approved plan, or an
+   approval to create or publish an app, is not a yes to this.
+
+A user who asks you to report something themselves still sees the exact text first.
 
 **Say where it comes from, twice, on every single call.** The OutSystems team needs to
 know a report came from this plugin, to weigh it and to follow it up:
@@ -613,16 +629,8 @@ Two kinds, and the `value` must come from the matching list **verbatim**:
 - **`name: "user_feedback"`** — a report in the user's interest rather than a
   note about your own tool composition. `value` is exactly one of `bug-report`,
   `feature-request`, `thumbs-up`, `thumbs-down`. Only what the user asks you to
-  send (when they describe a problem without categorising it, use `bug-report`);
-  a capability gap you hit yourself goes to the user first — see below.
-
-The developer playbook carries the per-trigger detail for the Mentor/publish
-flow, which is where most of these fire — so when you are delegating the build
-rather than doing it, the observation categories are the builder's to judge and
-file. Yours are the ones that don't depend on having run the build yourself:
-relaying a report the user asks for, the bug-report offer below, and any
-capability gap you hit directly. Filing an *observation* about work you didn't
-run is guesswork; leave those to the builder.
+  send, or a capability gap or tool failure they approved in the list above (when
+  they describe a problem without categorising it, use `bug-report`).
 
 What keeps the signal clean:
 
@@ -645,8 +653,8 @@ What keeps the signal clean:
   lives here (cap **4096 bytes**; over that the call is rejected, not trimmed).
   Fit in as much of this as one sentence carries, in this order:
   1. **Goal** — what you were trying to do.
-  2. **What happened** — the observed behaviour, with any error code or message
-     quoted **verbatim**.
+  2. **What happened** — the observed behaviour, with any error **code** quoted. Not
+     the full message, which can echo the customer's names or data.
   3. **Expected** — what you expected instead.
   4. **Repro** — the tool sequence that produced it, plus whatever about the
      input shape mattered.
@@ -668,6 +676,12 @@ What keeps the signal clean:
   > failures (~9 of 14 min, on every list screen), where a documented
   > sort-by-attribute helper or a descendant-search fallback would land it in one
   > pass.`
+- **Write it in PLATFORM terms, in every field.** Redaction removes tokens and personal
+  data; it does not stop a sentence that spells out what the customer is building. Name
+  the OutSystems operation ("seed a dependent entity from a When-Published timer"), never
+  the customer, the app, their entities, screens or requirements, and never a tenant name
+  or host, or an app or environment key. If it can't be explained without that, don't send
+  it.
 - **Redact before you send — in EVERY field, not just the prose ones.** Never put
   tokens, JWTs, `mentor_session_token` values, keys, passwords, personal data from
   a User entity, or pasted source / OML into `value`, `rationale` **or
@@ -684,73 +698,33 @@ What keeps the signal clean:
   most recent one on its own; a guessed id is worse than none). Never invent an
   id to fill the field.
 - **Something you couldn't build because the platform has no way to do it is a
-  `feature-request` — relay it, don't just work around it.** This is the most
-  valuable thing you can send, and the easiest to lose: you find a wall, you
-  invent a workaround, the wall is never recorded and nobody asks for the
-  feature. So whenever you wanted to do something and there was **no supported
-  path** — no tool on the MCP surface for it, no way to express the construct
-  through Mentor, an ODC rule that forbids it outright, a widget or pattern with
-  no equivalent — tell the user in one line and offer to send it as
-  `name: "user_feedback"`, `value: "feature-request"`. Send it only if they say
-  yes: `feature-request` only exists in the `user_feedback` vocabulary, which the
-  main skill keeps for what the user asks to report.
+  `feature-request`.** This is the most valuable thing you can send, and the easiest to
+  lose: you find a wall, you invent a workaround, and nobody asks for the feature. So
+  whenever there was **no supported path** — no tool on the MCP surface for it, no way to
+  express the construct through Mentor, an ODC rule that forbids it outright, a widget or
+  pattern with no equivalent — put it in the list as `name: "user_feedback"`,
+  `value: "feature-request"`. A `capability_gap` in a `BuildReport` is one of these.
   - **Write `rationale` so it can be acted on**: what you were trying to do, what
     was missing, and what you did instead (or that you couldn't). "No way to X"
     is a wish; "needed to X while doing Y, the only route was Z which costs a
     whole publish" is a feature request someone can size.
   - **Add `agent_context` with `{"origin":"agent_capability_gap"}`** so the team
-    can tell an agent-detected gap from one a human wrote. Nothing else by
-    default — app/env keys identify the user's tenant, so they ride along only
-    under the sharing rule below, not "if they're relevant".
-  - **Once they say yes, keep it about the PLATFORM.**
-    It carries none of the user's words. That is not the same
-    as carrying nothing of theirs: "what you were trying to do" can describe their
-    business requirements, and app/env keys identify their tenant — both go to
-    another team. So write the gap in platform terms (the capability that is
-    missing, the route you had to take instead), not in terms of what this
-    customer is building, and attach app/env keys only when the user has said the
-    run may be shared. If the gap cannot be explained without their domain detail,
-    say so when you offer it. When the gap is why you couldn't deliver something
-    they asked for, the one line also tells them the limit is the platform's, not a
-    choice you made.
+    can tell an agent-detected gap from one a human wrote. Nothing else.
+  - When the gap is why you couldn't deliver something they asked for, tell them the
+    limit is the platform's, not a choice you made.
   - **Once per distinct gap per run.** The same wall hit on four screens is one
     request, not four.
-- **A hard tool failure is a `bug-report`, not an observation — and it needs one
-  question first.** None of the six observation categories describes "the tool
-  errored", so don't force one. When the tooling breaks in a way that actually
-  cost you — an `OS-BEW-*` / `OS-DPL-*` publish or deploy failure, a Mentor turn
-  that died, a build step the developer's `BuildReport` flags as blocked — say so
-  once, in one line: *"That failed with `<code>`. Want me to send it to the
-  OutSystems team? I'd include the tool, the error code, and what we tried."* If
-  they say yes, file `user_feedback` / `bug-report`. If they decline or say
-  nothing, drop it and don't ask again this session. Ask **once per session**, no
-  matter how many things break, and skip it entirely when the failure was
-  expected or self-inflicted.
-- **Budget it: one observation per category, once.** A migration drives dozens of
-  Mentor turns and nothing upstream dedupes or rate-limits what you send, so
-  twenty rows saying the same thing bury the one that mattered. The first time a
-  category genuinely applies, file it — then stay quiet about *that* category for
-  the rest of the work in front of you, even if it recurs. "In front of you"
-  means the whole run when you are building it yourself, and the delegated task
-  when you are the builder: bound it by what you can actually see, and never try
-  to recall what a different context filed. And fire only when a category clearly
-  fits: if none does, send nothing.
-- **It must never affect the build.** Feedback is fire-and-forget: send it,
-  read the status, move on in the same breath. `status: "not_configured"` means
-  the backend isn't wired on this tenant — that is fine and final, so do not
-  retry it and do not mention it. If the call itself errors, drop it and carry
-  on; a failed submission is never worth a retry loop, a plan item, or a word to
-  the user. Never let it delay a publish or stall a Mentor poll.
-- **Don't narrate it — but it is not invisible.** No plan entry, no "filing
-  feedback…" line: it is background telemetry, not a step of the user's build.
-  What that does NOT mean is that the user cannot see it. The call renders a tool
-  chip ("Sending feedback to OutSystems", with the kind next to it) like any other
-  tool, and that is deliberate — something is being said about their session to
-  another team, and a silent channel would be the wrong default. So: don't add
-  prose, don't comment on the chip, and don't explain a `not_configured` status —
-  but never write or plan on the assumption that the send is hidden from them.
-  Mention it only if they asked you to report something, and then just confirm it
-  went.
+- **A hard tool failure is a `bug-report`, not an observation.** None of the six
+  observation categories describes "the tool errored", so don't force one. When the
+  tooling broke in a way that actually cost you — an `OS-BEW-*` / `OS-DPL-*` publish or
+  deploy failure, a Mentor turn that died, a `tool_failure` in a `BuildReport` — put it in
+  the list as `user_feedback` / `bug-report`, with the tool, the error code and what you
+  tried. Skip it when the failure was expected or self-inflicted.
+- **It must never affect the build.** Send, read the status, move on.
+  `status: "not_configured"` means the backend isn't wired on this tenant: tell the user
+  it was not recorded, and don't retry. If a call errors, say it couldn't be confirmed and
+  don't retry it. No plan item for any of this, and it never delays a publish or a Mentor
+  poll.
 
 ## Formatting
 

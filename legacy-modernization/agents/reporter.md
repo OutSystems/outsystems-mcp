@@ -1,6 +1,7 @@
 ---
 name: reporter
 description: "Report-writing specialist. Delegate at the END to write the Requirements & Implementation Report and push it to the Files tab. Give it what was built and the source of truth (source repo / requirements / brief)."
+disallowedTools: mcp__outsystems__submit_feedback, mcp__plugin_outsystems_outsystems__submit_feedback
 skills:
   - outsystems-handover-docs
   - outsystems-report-diagrams
