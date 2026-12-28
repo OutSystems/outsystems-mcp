@@ -49,6 +49,7 @@ def test_the_developer_notes_friction_instead_of_sending_it():
     playbook = (PLUGIN / "app/prompts/developer.md").read_text(encoding="utf-8")
     assert "mcp__outsystems__submit_feedback" not in playbook
     assert '"tooling_notes": [' in playbook
+    assert "except `capability_gap` and `tool_failure`: one per distinct gap or failure" in section
 
 
 def test_the_main_agent_shows_the_exact_text_before_sending():
@@ -56,6 +57,8 @@ def test_the_main_agent_shows_the_exact_text_before_sending():
     assert "Never send anything the user has not read and approved, word for word." in section
     assert "That general yes does not cover this workflow" in section
     assert "Subagents never do." in section
+    assert "A request to change the text is not a no" in section
+    assert "here you report on calls made earlier in the run" in section
     assert section.index("Show the user the exact") < section.index("Send exactly what they approved")
     assert "on your own initiative" not in section
 

@@ -587,7 +587,9 @@ customer's application, and what you send is read by people outside this engagem
 **Never send anything the user has not read and approved, word for word.** This is
 stricter than the main `outsystems` skill, whose consent lets later observations go out
 silently. That general yes does not cover this workflow, even when it was given earlier in
-this conversation. The rest of the main skill's feedback rules still hold.
+this conversation. One more difference: the main skill reports only on tools you called in
+the current turn, while here you report on calls made earlier in the run, by you or by the
+`developer`, once the user approves. The rest of the main skill's feedback rules still hold.
 
 **Only you send. Subagents never do.** The developer writes what it saw in
 `tooling_notes` in its `BuildReport`; you decide what is worth reporting.
@@ -605,7 +607,8 @@ this conversation. The rest of the main skill's feedback rules still hold.
    them?"* Let them pick all, some or none, or change the text; show changed text again
    before sending.
 4. Send exactly what they approved, one call each. Anything that isn't a clear yes means
-   send nothing, and don't ask again in this conversation. An approved plan, or an
+   send nothing, and don't ask again in this conversation. A request to change the text
+   is not a no: show the new text and ask about that. An approved plan, or an
    approval to create or publish an app, is not a yes to this.
 
 A user who asks you to report something themselves still sees the exact text first.
