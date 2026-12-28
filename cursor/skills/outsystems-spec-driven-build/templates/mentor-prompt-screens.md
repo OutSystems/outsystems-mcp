@@ -44,10 +44,13 @@ requirement. Treat each rule below as a HARD requirement, not a hint.
 
 9. **Keep the logic clean.** No query inside a loop: read the data once before
    it. One query with a join instead of a chain of queries. A record limit on
-   every query that doesn't need all its rows. Test for an empty list with
+   every query that doesn't need all its rows: Max. Records on an aggregate, a
+   LIMIT in the statement of a SQL node. Test for an empty list with
    List.Empty, never with a count. Validation and database writes go in server
-   actions, one call per save. Give each server action a description, comment
-   the main steps of a long flow, and leave nothing unused.
+   actions, one server call per client action. A role a screen checks is
+   checked again in the server logic it calls. Give each server action a
+   description, keep flows under 50 nodes, comment the main steps from 20
+   nodes up, and leave nothing unused.
 
 10. **Do NOT publish the app in this turn.** Publishing is done separately,
    after the user confirms.

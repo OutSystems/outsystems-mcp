@@ -38,6 +38,7 @@ def test_the_workflow_is_identical_in_every_doc(doc):
 
 
 @pytest.mark.parametrize("rule", [
+    "a report without its result, or without the reason it wasn't checked, is incomplete",
     "that is not a result",
     "go on until one comes back short",
     "Never change who can open a screen to clear a finding",

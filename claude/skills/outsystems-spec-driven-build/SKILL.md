@@ -151,7 +151,7 @@ When the part 2 publish has landed:
 
 - Fetch the runtime URL from the environment's app info, as the main `outsystems` skill describes, and give the user the `url` as a link.
 - **Access per screen:** compare each screen's roles with section 4, using the screens and roles context lookups for the app.
-- **Code quality:** follow the main `outsystems` skill's "Check code quality after a build" workflow on the live revision, and send its fixes as a further turn on the same session.
+- **Code quality (don't skip it):** follow the main `outsystems` skill's "Check code quality after a build" workflow on the live revision, and send its fixes as a further turn on the same session.
 - Release the session once its work is published, as the main `outsystems` skill describes.
 
 ### Step 8: Report to the user (4–6 lines)

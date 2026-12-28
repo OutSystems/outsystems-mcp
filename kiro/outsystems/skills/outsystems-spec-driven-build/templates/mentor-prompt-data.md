@@ -52,8 +52,8 @@ requirement. Treat each rule below as a HARD requirement, not a hint.
    creating a second one. Never create a second Bootstrap<Entity>,
    BootstrapData or BootstrapTimer.
 
-9. **Keep the logic clean.** Give each server action a description and comment
-   the main steps of a long flow. Test for an empty list with List.Empty,
+9. **Keep the logic clean.** Give each server action a description, keep flows
+   under 50 nodes, and comment the main steps from 20 nodes up. Test for an empty list with List.Empty,
    never with a count, except where a rule above asks for a row count. Leave
    nothing unused.
 

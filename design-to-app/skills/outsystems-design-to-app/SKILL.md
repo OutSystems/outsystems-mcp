@@ -319,11 +319,14 @@ ENGINE-LEVEL HARD RULES, for every screen in the spec:
      side panels) use the real OutSystems UI widgets for them.
 (R7) CLEAN LOGIC. No query inside a loop: read the data once before it. One
      query with a join instead of a chain of queries. A record limit on every
-     query that doesn't need all its rows. Test for an empty list with
+     query that doesn't need all its rows: Max. Records on an aggregate, a
+     LIMIT in the statement of a SQL node. Test for an empty list with
      List.Empty, never with a count. Validation and database writes go in
-     server actions, one call per save. Give each server action a
-     description, comment the main steps of a long flow, and leave nothing
-     unused.
+     server actions, one server call per client action. A role a screen
+     checks is checked again in the server logic it calls. Statuses and fixed
+     lists are static entities. Give each server action a description, keep
+     flows under 50 nodes, comment the main steps from 20 nodes up, and
+     leave nothing unused.
 
 THEME CLASSES (design_system.theme_extensions.classes): a class with "part"
 is a rule for that part, named in words, of the block whose ExtendedClass
@@ -404,7 +407,7 @@ Mentor's self-check has repeatedly reported "all items pass" on screens with vis
    - If the session ended while you waited on the user (idle limit), open a new session and reference the same `app_key` in its prompt: it starts from the published app, which is what you screenshotted, so nothing is lost. Upload the files again in the new session: an attachment from the old one fails the turn.
 6. **At most two fix passes.** Whatever is still wrong after that is reported as a remaining Mentor-fidelity gap, not looped on.
 
-### Step 6c: Code quality check
+### Step 6c: Code quality check (MANDATORY)
 
 Once the last publish has landed, follow the main `outsystems` skill's "Check code quality after a build" workflow on the live revision. Send its fixes as one targeted turn on the same session, with the batch prompt's rules, and re-check the look of any screen a fix touched. Screens the design leaves open to everyone stay open.
 

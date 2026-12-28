@@ -215,7 +215,7 @@ For what an `app_refs` answer covers (`indexedKinds`, `origin`, `coverage`), rea
 5. Release the session once the publish has landed, if the surface gives you a way to; releasing discards anything unpublished.
 
 **Check code quality after a build:**
-Do this once the last publish of a new app or a sizeable change has landed, before you report the work as done. An analysis changes nothing in the app, so it needs no confirmation. If the catalog has no Code Quality tools, tell the user code quality wasn't checked.
+Do this once the last publish of a new app or a sizeable change has landed, before you report the work as done. It is part of the work: a report without its result, or without the reason it wasn't checked, is incomplete. An analysis changes nothing in the app, so it needs no confirmation. If the catalog has no Code Quality tools, tell the user code quality wasn't checked.
 1. Start one analysis of the revision that is live, and poll it until `Completed`. A `Pending` analysis shows a score of 0 and no findings: that is not a result. On `Failed` or `Timeout`, start it once more, then stop and say so. When the service answers that the user lacks the permission, pass that on and don't retry.
 2. Read every page of findings before you count or judge: ask for the largest page and go on until one comes back short. The summary counts only the page it came with.
 3. Fix the Critical and High findings in what this task built or changed, then the Medium and Low ones whose fix is small and safe. Look up each pattern once and use the fix it describes. Findings that were already in an existing app are the user's call: list them and offer, don't fix them unasked.

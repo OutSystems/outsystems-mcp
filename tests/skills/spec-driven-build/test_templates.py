@@ -104,7 +104,7 @@ COMMON = [
     "At the end, summarize:** what was created (counts of roles, entities, static entities and "
     "Bootstrap actions), what was skipped (and why), and any manual steps the user needs to take",
     "Use realistic values, and seed any value the spec gives exactly as given",
-    "Keep the logic clean.** Give each server action a description and comment the main steps of a long flow",
+    "Keep the logic clean.** Give each server action a description, keep flows under 50 nodes, and comment the main steps from 20 nodes up",
     "The screens in the next turn are restricted to these roles",
 ])
 def test_each_data_rule_is_present(sentence):
@@ -123,8 +123,9 @@ def test_each_data_rule_is_present(sentence):
     "data part, what was skipped (and why), and any manual steps the user needs to take",
     'If Section 4 says "Manager only", set the screen to require the Manager role',
     "Keep the logic clean.** No query inside a loop: read the data once before it. One query with a join "
-    "instead of a chain of queries. A record limit on every query that doesn't need all its rows. Test for "
-    "an empty list with List.Empty, never with a count. Validation and database writes go in server actions",
+    "instead of a chain of queries. A record limit on every query that doesn't need all its rows: Max. Records on an "
+    "aggregate, a LIMIT in the statement of a SQL node",
+    "A role a screen checks is checked again in the server logic it calls",
 ])
 def test_each_screens_rule_is_present(sentence):
     assert sentence in flat(prompt("screens"))
