@@ -29,11 +29,30 @@ DATA_SUFFIXES = frozenset(
     ".bak .csv .dat .dmp .dump .hprof .jks .json .jsonl .key .keystore .log .ndjson .p12 .pem .pfx"
     " .prn .psv .tsv .unl .xls .xlsx".split()
 )
-CONFIG_SUFFIXES = (".cfg", ".conf", ".env", ".ini", ".properties", ".sh", ".toml", ".yaml", ".yml")
+CONFIG_SUFFIXES = (".cfg", ".cnf", ".conf", ".env", ".ini", ".properties", ".sh", ".tfvars", ".toml", ".yaml", ".yml")
+# Stores of credentials: no extraction needs one, so they are named to be left out.
+CREDENTIAL_NAMES = frozenset(
+    ".boto .dockercfg .git-credentials .htpasswd .netrc .npmrc .pgpass .pypirc .s3cfg _netrc credentials id_dsa"
+    " id_ecdsa id_ed25519 id_rsa".split()
+)
+CONFIG_NAMES = CREDENTIAL_NAMES | frozenset(".bash_profile .bashrc .envrc .profile .zshrc makefile".split())
 # A bigger file is reported as not checked: dumps and logs can be far larger than memory.
 MAX_BYTES = 20_000_000
 _SECRET_NAME = r"(?:password|passwd|pwd|secret|token|api[_-]?key)"
-_NAMED_SECRET = re.compile(_SECRET_NAME + r"[ \t]*[=:][^/]*", re.IGNORECASE)
+# A setting or instruction name that ends in a secret word.
+_SETTING_NAME = (r"(?:password|passwd|pwd|secret|token|api[_.-]?key|secret[_.-]?access[_.-]?key|(?<![A-Za-z])_auth)"
+                 r"\d{0,4}")
+# In a file name: one of these words, and then one of them followed by what could be its value.
+_SECRET_WORD = re.compile(r"passw|pwd|secret|token|api[_.-]?key|credential", re.IGNORECASE)
+_WORD_AND_VALUE = re.compile(
+    r"(?:passw(?:or)?d|passwd|pwd|secret|token|api[_.-]?key|credential)s?[_=: -]+[^._ -]{4,}", re.IGNORECASE
+)
+_SOURCE_SUFFIXES = frozenset(
+    ".ascx .aspx .bas .c .cbl .cls .cob .cpy .cs .cshtml .frm .htm .html .java .jcl .js .jsp .pas .pl1 .py .rpg"
+    " .rpgle .sql .ts .vb .xml".split()
+)
+# Letters and digits mixed: short next to a secret word, long anywhere.
+_MIXED = r"(?<![A-Za-z0-9])(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z0-9]{%d,}"
 # Changing a character of one of these can leave XML, JSON or a URL that no longer parses.
 _ESCAPE = re.compile(r"&(?:#\d+|#[xX][0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]*);|\\(?:u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2}|.)"
                      r"|%[0-9A-Fa-f]{2}")
@@ -73,6 +92,10 @@ def _setting(value: str) -> bool:
     return len(value) >= 4 and not _PLACEHOLDER.match(value)
 
 
+def _quoted_setting(value: str) -> bool:
+    return _setting(value.strip("\"'"))
+
+
 def _any(value: str) -> bool:
     return True
 
@@ -83,17 +106,31 @@ class Rule(NamedTuple):
     accepts: Callable[[str], bool]
 
 
-# Only for configuration files, where the rest of the line is the value, quoted or not.
-# In code the right-hand side is an expression.
+# The rest of a line as a value, quoted or not.
+_REST = r"[\"']?(?P<value>[^\s\"'](?:[^\r\n]*?[^\s\"'])??)[\"']?[ \t\r]*$"
+
+# Only for configuration files: in code the right-hand side is an expression.
 CONFIG_RULE = Rule(
     "secret",
     re.compile(
-        r"^[ \t]*(?:-[ \t]+)?(?:export[ \t]+)?[\"']?[\w.-]{0,60}?"
-        r"(?:password|passwd|pwd|secret|token|api[_.-]?key|secret[_.-]?access[_.-]?key)\d{0,4}"
-        r"[\"']?[ \t]*[=:][ \t]*[\"']?(?P<value>[^\s\"'](?:[^\r\n]*?[^\s\"'])??)[\"']?[ \t\r]*$",
+        r"^[ \t]*(?:-[ \t]+)?(?:export[ \t]+)?(?://[^\s=]{0,200}:)?[\"']?[\w.-]{0,60}?" + _SETTING_NAME
+        + r"[\"']?[ \t]*(?::=|[=:])[ \t]*" + _REST,
         re.IGNORECASE,
     ),
     _setting,
+)
+# A Dockerfile also sets NAME=value in the middle of a line, and "ENV NAME value".
+DOCKER_RULES = (
+    Rule(
+        "secret",
+        re.compile(_SETTING_NAME + r"=(?P<value>\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\s\"']+)", re.IGNORECASE),
+        _quoted_setting,
+    ),
+    Rule(
+        "secret",
+        re.compile(r"^[ \t]*(?:ENV|ARG)[ \t]+[\w.-]{0,60}?" + _SETTING_NAME + r"[ \t]+(?!=)" + _REST, re.IGNORECASE),
+        _setting,
+    ),
 )
 
 # Order decides which kind wins when two matches overlap. Secrets come first: one can
@@ -195,24 +232,36 @@ def _stop(error: OSError) -> None:
 
 
 def files_in(copy: Path) -> List[Tuple[str, Path]]:
+    """Everything in the copy that isn't a real folder, links included."""
     found = []
     # A folder that can't be listed would otherwise be skipped without a word.
-    for folder, _, names in os.walk(copy, onerror=_stop):
-        for name in names:
+    for folder, folders, names in os.walk(copy, onerror=_stop):
+        for name in names + [f for f in folders if os.path.islink(os.path.join(folder, f))]:
             path = Path(folder, name)
-            if path.is_file() and not path.is_symlink():
-                found.append((path.relative_to(copy).as_posix(), path))
+            found.append((path.relative_to(copy).as_posix(), path))
     return sorted(found)
 
 
+def _is_file(path: Path) -> bool:
+    return path.is_file() and not path.is_symlink()
+
+
+def _name(path: str) -> str:
+    return path.rsplit("/", 1)[-1].lower()
+
+
 def is_data_file(path: str) -> bool:
-    name = path.rsplit("/", 1)[-1].lower()
-    return Path(name).suffix in DATA_SUFFIXES or name == "id_rsa" or name.endswith(".env") or name.startswith(".env.")
+    name = _name(path)
+    return (Path(name).suffix in DATA_SUFFIXES or name in CREDENTIAL_NAMES or name.endswith(".env")
+            or name.startswith(".env."))
 
 
 def _rules_for(path: str) -> Tuple[Rule, ...]:
-    name = path.rsplit("/", 1)[-1].lower()
-    return (CONFIG_RULE,) + RULES if name.endswith(CONFIG_SUFFIXES) or name.startswith(".env.") else RULES
+    name = _name(path)
+    if name.startswith(("dockerfile", "containerfile")) or name.endswith(".dockerfile"):
+        return DOCKER_RULES + RULES
+    config = name in CONFIG_NAMES or name.endswith(CONFIG_SUFFIXES) or name.startswith(".env.")
+    return (CONFIG_RULE,) + RULES if config else RULES
 
 
 def hits_in(path: str, text: Text) -> List[Hit]:
@@ -232,12 +281,27 @@ def hits_in(path: str, text: Text) -> List[Hit]:
     return sorted(hits)
 
 
-def shown(path: str) -> str:
-    """A file name can itself hold a value."""
-    for rule in RULES:
-        if rule.kind != "secret":
-            path = rule.pattern.sub(f"<{rule.kind}>", path)
-    return _NAMED_SECRET.sub("<secret>", path)
+def _may_hold_a_value(path: str) -> bool:
+    """Whether a path looks like it carries a secret or a personal value."""
+    for part in path.split("/"):
+        stem, suffix = Path(part).stem, Path(part).suffix.lower()
+        if re.search(_MIXED % 20, part) or (_SECRET_WORD.search(part) and re.search(_MIXED % 6, part)):
+            return True
+        if suffix not in _SOURCE_SUFFIXES and _WORD_AND_VALUE.search(stem):
+            return True
+    return any(rule.accepts(match.group()) for rule in RULES if rule.kind != "secret"
+               for match in rule.pattern.finditer(path))
+
+
+def shown(path: str, place: Optional[int] = None) -> str:
+    """The name to print: the path, or its place in the sorted file list when the name is sensitive."""
+    if not _may_hold_a_value(path):
+        return path
+    return f"file#{place}" if place else "(name hidden)"
+
+
+def _labels(paths: List[str]) -> Dict[str, str]:
+    return {path: shown(path, place) for place, path in enumerate(paths, 1)}
 
 
 def made_up(value: str, kind: str, encoding: str, salt: bytes) -> str:
@@ -275,11 +339,13 @@ def made_up(value: str, kind: str, encoding: str, salt: bytes) -> str:
 
 def scan(copy: Path) -> None:
     data, matches, unchecked = [], [], []
-    for path, file in files_in(copy):
+    files = files_in(copy)
+    label = _labels([path for path, _ in files])
+    for path, file in files:
         if is_data_file(path):
             data.append(path)
         try:
-            text = _load(file)
+            text = _load(file) if _is_file(file) else None
         except OSError:
             text = None
         if text is None:
@@ -287,11 +353,11 @@ def scan(copy: Path) -> None:
         else:
             matches.extend(hits_in(path, text))
     for path in data:
-        print(f"data file: {shown(path)}")
+        print(f"{'credential' if _name(path) in CREDENTIAL_NAMES else 'data'} file: {label[path]}")
     for hit in matches:
-        print(f"match: {shown(hit.path)}:{hit.line}:{hit.first} {hit.kind}")
+        print(f"match: {label[hit.path]}:{hit.line}:{hit.first} {hit.kind}")
     for path in unchecked:
-        print(f"not checked (binary, too large, unreadable or unknown encoding): {shown(path)}")
+        print(f"not checked (link, binary, too large, unreadable or unknown encoding): {label[path]}")
     print(f"{len(data)} data files, {len(matches)} matches, {len(unchecked)} files not checked")
 
 
@@ -348,7 +414,16 @@ def mask(copy: Path, original: Path, picks: List[str], spans: List[str]) -> None
         raise Refused("the copy and the original overlap: work on a separate copy")
     if not source.exists():
         raise Refused("the original doesn't exist")
-    files = dict(files_in(root))
+    listed = files_in(root)
+    label = _labels([path for path, _ in listed])
+    files = {path: file for path, file in listed if _is_file(file)}
+    by_place = {f"file#{place}": path for place, (path, _) in enumerate(listed, 1)}
+
+    def named(value: str) -> str:
+        """Turn a leading file#N back into the path it stands for."""
+        head, colon, rest = value.partition(":")
+        return by_place.get(head, head) + colon + rest
+
     texts: Dict[str, Text] = {}
 
     def text_of(path: str) -> Text:
@@ -365,7 +440,7 @@ def mask(copy: Path, original: Path, picks: List[str], spans: List[str]) -> None
 
     chosen: List[Hit] = []
     found: Dict[str, List[Hit]] = {}
-    for pick in picks:
+    for pick in map(named, picks):
         parts = pick.split(":")
         path = next((":".join(parts[:n]) for n in range(len(parts), 0, -1) if ":".join(parts[:n]) in files), None)
         if path is None:
@@ -376,7 +451,7 @@ def mask(copy: Path, original: Path, picks: List[str], spans: List[str]) -> None
         if not matched:
             raise Refused(f"no match at {shown(pick)}")
         chosen.extend(matched)
-    for hit in map(_parse_span, spans):
+    for hit in (_parse_span(named(span)) for span in spans):
         lines = text_of(hit.path).parts[::2]
         if not (1 <= hit.line <= len(lines) and 1 <= hit.first <= hit.last <= len(lines[hit.line - 1].rstrip("\r"))):
             raise Refused(f"outside the line: {shown(hit.path)}:{hit.line}:{hit.first}-{hit.last}")
@@ -399,7 +474,7 @@ def mask(copy: Path, original: Path, picks: List[str], spans: List[str]) -> None
             raise Refused(f"the length would change: {shown(path)}")
     _write_all(files, changed)
     for hit in done:
-        print(f"changed: {shown(hit.path)}:{hit.line}:{hit.first} {hit.kind}")
+        print(f"changed: {label[hit.path]}:{hit.line}:{hit.first} {hit.kind}")
     print(f"{len(done)} values changed in {len(changed)} files")
 
 

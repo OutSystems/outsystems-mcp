@@ -23,8 +23,8 @@ _DOCS = (
 
 # The app generator ships the same script and instruction and pins the same two
 # digests: a change here needs the same change there.
-_SCRIPT_SHA256 = "c757fd73440c8dd2b41dcaf891f990cb2e357e2900a71b7c97514e07badaf5a1"
-_INSTRUCTION_SHA256 = "7c805b984cb5f9d186ca2696e35761f2683145dd335f4a9457b28888b325c51c"
+_SCRIPT_SHA256 = "a26c38226eb9df2e3666ce64ddfc6486108f5b6e5bfb19f23558679171902704"
+_INSTRUCTION_SHA256 = "5d5d817dc524e7152f0beb1a899ad5fc8a24a8949af0e0f2736bc30d7e7e4670"
 
 _spec = importlib.util.spec_from_file_location("mask_source_copy", _SCRIPT)
 assert _spec and _spec.loader
@@ -309,8 +309,31 @@ def _staged(tmp_path: Path, files: dict) -> tuple:
     ("deploy.sh", "export API_TOKEN="),
     ("prod.env", "AWS_SECRET_ACCESS_KEY="),
     ("app.ini", "api.key = "),
+    (".envrc", "export API_TOKEN="),
+    (".my.cnf", "password="),
+    ("prod.tfvars", "db_password = "),
+    ("Makefile", "DB_PASSWORD := "),
+    ("Dockerfile.prod", "ENV DB_PASSWORD "),
+    (".npmrc", "//registry.example.invalid/:_authToken="),
+    (".npmrc", "//registry.example.invalid/:_auth="),
 ])
 def test_a_setting_in_a_configuration_file_is_masked(name, setting, value, tmp_path):
+    original, copy = _staged(tmp_path, {name: ("utf-8", setting + value + "\n")})
+
+    assert _run("mask", copy, "--original", original, "--pick", name) == 0
+
+    result = (copy / name).read_text(encoding="utf-8")
+    assert result.startswith(setting)
+    assert value.strip('"') not in result
+
+
+@pytest.mark.parametrize("value", [_FAKE_1, '"' + "Zz" + " 99" * 2 + '"'])
+@pytest.mark.parametrize("name, setting", [
+    ("Dockerfile", "ENV DB_PASSWORD="),
+    ("app.dockerfile", "ENV MODE=1 API_TOKEN="),
+    ("Containerfile", "RUN DB_PASSWORD="),
+])
+def test_an_assignment_in_a_dockerfile_is_masked(name, setting, value, tmp_path):
     original, copy = _staged(tmp_path, {name: ("utf-8", setting + value + "\n")})
 
     assert _run("mask", copy, "--original", original, "--pick", name) == 0
@@ -347,7 +370,7 @@ def test_bytes_that_fit_no_encoding_for_certain_are_not_checked(tmp_path, capsys
 
     assert _run("scan", tmp_path) == 0
 
-    assert "not checked (binary, too large, unreadable or unknown encoding): odd.txt" in capsys.readouterr().out
+    assert "not checked (link, binary, too large, unreadable or unknown encoding): odd.txt" in capsys.readouterr().out
 
 
 def test_a_file_that_cannot_be_opened_is_not_checked(tmp_path, capsys, monkeypatch):
@@ -399,6 +422,63 @@ def test_a_secret_in_a_file_name_is_not_printed(tmp_path, capsys):
     assert _run("scan", tmp_path) == 0
 
     assert _FAKE_3 not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", [
+    ".npmrc", ".pypirc", ".netrc", "_netrc", ".htpasswd", ".pgpass", ".git-credentials", ".dockercfg", "credentials",
+])
+def test_a_credential_file_is_named_as_one(name, tmp_path, capsys):
+    _write(tmp_path, {name: ("utf-8", "machine example.invalid\n")})
+
+    assert _run("scan", tmp_path) == 0
+
+    assert f"credential file: {name}" in capsys.readouterr().out
+
+
+def test_a_link_is_listed_as_not_checked(tmp_path, capsys):
+    _write(tmp_path, {"real/a.txt": ("utf-8", "a\n")})
+    copy = tmp_path / "copy"
+    copy.mkdir()
+    (copy / "file-link").symlink_to(tmp_path / "real" / "a.txt")
+    (copy / "folder-link").symlink_to(tmp_path / "real")
+
+    assert _run("scan", copy) == 0
+
+    out = capsys.readouterr().out
+    assert "unknown encoding): file-link" in out
+    assert "unknown encoding): folder-link" in out
+
+
+@pytest.mark.parametrize("name", [
+    "prod-api-key-" + _FAKE_1 + ".key",
+    "password-" + "q" * 9 + ".txt",
+    "token_" + _FAKE_1 + "/a.cbl",
+    "x" * 14 + "7" * 8 + ".txt",
+])
+def test_a_name_that_may_hold_a_secret_is_replaced_by_its_place(name, tmp_path, capsys):
+    original, copy = _staged(tmp_path, {name: ("utf-8", "x@example.org\n")})
+
+    assert _run("scan", copy) == 0
+    out = capsys.readouterr().out
+    assert name.split("/")[0].split(".")[0] not in out
+    assert "match: file#1:1:1 email" in out
+
+    assert _run("mask", copy, "--original", original, "--pick", "file#1:1:1") == 0
+
+    assert name.split("/")[0].split(".")[0] not in capsys.readouterr().out
+    assert "x@example.org" not in (copy / name).read_text(encoding="utf-8")
+
+
+def test_an_ordinary_source_name_is_still_printed(tmp_path, capsys):
+    _write(tmp_path, {"TokenService.java": ("utf-8", "// x@example.org\n"),
+                      "PASSWORD-CHECK.cbl": ("utf-8", "a\n")})
+    (tmp_path / "PASSWORD-CHECK.cbl").write_text("* x@example.org\n", encoding="utf-8")
+
+    assert _run("scan", tmp_path) == 0
+
+    out = capsys.readouterr().out
+    assert "match: TokenService.java:1:" in out
+    assert "match: PASSWORD-CHECK.cbl:1:" in out
 
 
 @pytest.mark.parametrize("name, content", [
@@ -474,12 +554,15 @@ _LONG_LINES = {
     "many-matches": "x@example.org " * 20_000,
     "setting-gap": "password=a" + " " * 200_000 + "b",
     "setting-name": "password." * 20_000,
+    "docker-space": "ENV " + "password " * 20_000,
+    "docker-name": "ENV " + "a " * 100_000,
+    "npmrc": "//" + ":" * 200_000,
 }
 
 
 @pytest.mark.parametrize("line", _LONG_LINES.values(), ids=_LONG_LINES)
 def test_a_very_long_line_is_scanned_in_time(line, tmp_path):
-    _write(tmp_path, {"long.properties": ("utf-8", line + "\n")})
+    _write(tmp_path, {name: ("utf-8", line + "\n") for name in ("long.properties", "Dockerfile")})
 
     # A separate process, so a pattern that hangs fails here instead of stalling the run.
     subprocess.run([sys.executable, str(_SCRIPT), "scan", str(tmp_path)], check=True, capture_output=True, timeout=30)
