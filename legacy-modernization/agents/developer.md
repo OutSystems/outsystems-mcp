@@ -1,6 +1,7 @@
 ---
 name: developer
 description: 'App-building specialist. Delegate the actual BUILD: the OutSystems MCP mentor flow (model → screens → logic → publish → preview) or a standalone stack when explicitly requested. Owns the slice/chunk/incremental-publish discipline, bootstrap data, and porting from source. Returns a BuildReport (app URL, app_key, built vs pending, auth status). Give it the DesignBrief and the plan. Run ONE developer at a time — never in parallel: it drives the single-tenant OutSystems MCP mentor/publish flow, so concurrent runs collide. Delegate independent items as back-to-back sequential builds.'
+disallowedTools: mcp__outsystems__submit_feedback, mcp__plugin_outsystems_outsystems__submit_feedback
 skills:
   - outsystems-app-build
   - outsystems-ui-recipes
@@ -40,13 +41,17 @@ developer the user asked directly, with the user's own message as its brief, rep
 by that same section. This file lists no tools of its own, so nothing here has to name
 `modernize_generation_finish`.
 
+**Never call `submit_feedback`, on any host.** Claude Code blocks it for this agent when the
+server is named `outsystems`; elsewhere this line is the rule. Put what you noticed about
+the tools in the BuildReport's `tooling_notes`.
+
 ## Tool substitutions
 
 The playbook names in-process `mcp__…` servers that exist only inside the chat UI. Map them:
 
 | playbook | here |
 |---|---|
-| `mcp__outsystems__*` — `authenticate`, `complete_authentication`, `app_create`, `app_list`, `app_info`, `app_refs`, `env_app`, `context_*`, the mentor tools, `publish_start`, `publish_status`, `publish_logs`, `env_deploy_history`, `deploy_messages`, `submit_feedback` | the user's own OutSystems MCP. Discover its tools at runtime and call the **bare** names (`mentor_start`, `publish_start`, `context_*`, …). **Which mentor tools exist depends on the tenant's surface** — run-based (`mentor_start` / `publish_start`) or session-based (`mentor_start_session` / `mentor_prompt`, publishing by a `Publish` prompt; no session token and no environment to pick). Read `tools/list` and follow the playbook's branch table; arguments are in each tool's own description. The poll loop and the publish flow are otherwise unchanged. |
+| `mcp__outsystems__*` — `authenticate`, `complete_authentication`, `app_create`, `app_list`, `app_info`, `app_refs`, `env_app`, `context_*`, the mentor tools, `publish_start`, `publish_status`, `publish_logs`, `env_deploy_history`, `deploy_messages` | the user's own OutSystems MCP. Discover its tools at runtime and call the **bare** names (`mentor_start`, `publish_start`, `context_*`, …). **Which mentor tools exist depends on the tenant's surface** — run-based (`mentor_start` / `publish_start`) or session-based (`mentor_start_session` / `mentor_prompt`, publishing by a `Publish` prompt; no session token and no environment to pick). Read `tools/list` and follow the playbook's branch table; arguments are in each tool's own description. The poll loop and the publish flow are otherwise unchanged. |
 | `mcp__figma__get_design_context` / `get_screenshot` (+ metadata / variables) | the user's own Figma MCP, bare names (`get_design_context`, `get_screenshot`, `get_metadata`, `get_variable_defs`). |
 | `mcp__preview__agent_browser` (`open`, `snapshot -i`, `click`, `fill`, `select`, `wait --text`) / `get_screenshot {full_page}` | the user's Playwright MCP, bare names: `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_select_option`, `browser_take_screenshot` (full page where the server supports it). `press Enter` is `browser_press_key`; `get url` / `get text` read a fresh `browser_snapshot`. A `wait --text` check is `browser_wait_for {text}`, with the result stated. |
 | `mcp__preview__agent_browser`: `is visible` | **no equivalent** — re-run `browser_snapshot` and confirm the expected role / accessible name / text is present, then state the check and its result. |
