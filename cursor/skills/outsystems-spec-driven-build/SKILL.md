@@ -151,13 +151,14 @@ When the part 2 publish has landed:
 
 - Fetch the runtime URL from the environment's app info, as the main `outsystems` skill describes, and give the user the `url` as a link.
 - **Access per screen:** compare each screen's roles with section 4, using the screens and roles context lookups for the app.
+- **Code quality:** follow the main `outsystems` skill's "Check code quality after a build" workflow on the live revision, and send its fixes as a further turn on the same session.
 - Release the session once its work is published, as the main `outsystems` skill describes.
 
 ### Step 8: Report to the user (4–6 lines)
 
 - App name, `app_key` and the revision of each publish, with the runtime URL as a link
 - What was built (entity, role and screen counts) and anything Mentor skipped, added or left as a manual step
-- The checks: sample data (Step 5), access per screen (Step 7), and anything still wrong
+- The checks: sample data (Step 5), access per screen and code quality (Step 7), and anything still wrong or not checked
 - **Sample data** (unless the spec skipped it): that the app now contains `BootstrapData` and `BootstrapTimer`, which runs on every publish, deployment and automatic patch in whichever stage the app is in and refills any empty sample-data table. To keep those tables empty, the timer has to be removed first: offer to do it in one Mentor turn on this app, confirmed and published like any other change
 - The working folder and `build-report.md`
 - If something is unpublished: the `sessionId`, and that it must be published before the session goes idle

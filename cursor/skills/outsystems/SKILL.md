@@ -98,6 +98,7 @@ Discover the live catalog from the MCP server's `tools/list`; treat each tool's 
 - **Deployments** — promote builds across environments, roll back, run impact analyses.
 - **External libraries** — upload, publish, inspect, and fetch source for .NET libraries.
 - **Knowledge bases** — create, list, inspect, rename and delete knowledge bases, list their data sources, and upload, list, inspect, retry, delete and get a download link for the files indexed in them (the `kb_*` tools). They work only on rings where the public Knowledge Base API is published; see Caveats.
+- **Code Quality** — analyse one published revision of an app or library, read its findings, and look up what a finding's pattern checks and how to solve it. See the "Check code quality after a build" workflow.
 - **Environments** — enumerate the tenant's environments and the asset portfolios they belong to.
 
 ### Caveats
@@ -212,6 +213,16 @@ For what an `app_refs` answer covers (`indexedKinds`, `origin`, `coverage`), rea
 3. Publish, once the user confirms, by sending the session a mentor turn that asks Mentor to publish, with a publish note in the prompt — the same note ODC Studio's "1-Click Publish with message" sets, capped at 500 UTF-16 code units. There is no separate publish call (see Caveats).
 4. Poll the run to terminal. Its events carry the publish outcome, including a conflict or an automatic merge, and the publication key once the platform accepted the publish (see Mentor session round-trip). A publish that timed out may still land. Where you follow it up through the publication status, **a `failed` carrying `indeterminate: true` is not a confirmed failure** either — the server lost sight of the publish, so it may still be building and may yet succeed. Do NOT re-publish on either (a second publish on the same app while the first is still running is what wedges an app); re-poll the publish status with the publication key, or verify via the environment's app info, and only then decide.
 5. Release the session once the publish has landed, if the surface gives you a way to; releasing discards anything unpublished.
+
+**Check code quality after a build:**
+Do this once the last publish of a new app or a sizeable change has landed, before you report the work as done. An analysis changes nothing in the app, so it needs no confirmation. If the catalog has no Code Quality tools, tell the user code quality wasn't checked.
+1. Start one analysis of the revision that is live, and poll it until `Completed`. A `Pending` analysis shows a score of 0 and no findings: that is not a result. On `Failed` or `Timeout`, start it once more, then stop and say so. When the service answers that the user lacks the permission, pass that on and don't retry.
+2. Read every page of findings before you count or judge: ask for the largest page and go on until one comes back short. The summary counts only the page it came with.
+3. Fix the Critical and High findings in what this task built or changed, then the Medium and Low ones whose fix is small and safe. Look up each pattern once and use the fix it describes. Findings that were already in an existing app are the user's call: list them and offer, don't fix them unasked.
+4. Screens open to everyone raise access findings, some of them Critical. Never change who can open a screen to clear a finding. If the user wants those screens public, report the findings as a result of that choice; if you don't know, ask.
+5. A fix must not change what the app does. Tell Mentor to keep the same rows, order, totals, messages and record locks, and to leave a finding alone, and say why, when its fix would change a result.
+6. Publish the fixes once the user confirms, analyse the new revision the same way, and test the screens and actions the fixes touched: a rewritten query can pass validation and still return wrong data. Stop after two rounds of fixes.
+7. Report the revision you analysed, what you fixed, and what is left by severity and pattern, each with its reason. Don't give a score or a count you didn't read.
 
 **Promote a build across environments:**
 1. Start a deployment with the asset key, the target `env_key`, and `from_env` for the source (or pin with `build_key` + `revision`); it returns an operation key.

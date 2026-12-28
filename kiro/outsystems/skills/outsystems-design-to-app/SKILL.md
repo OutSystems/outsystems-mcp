@@ -317,6 +317,13 @@ ENGINE-LEVEL HARD RULES, for every screen in the spec:
 (R6) ONE SCREEN PER SECTION. Each section of the design is its own screen;
      never hide sections with display:none toggles. Overlays (popups, toasts,
      side panels) use the real OutSystems UI widgets for them.
+(R7) CLEAN LOGIC. No query inside a loop: read the data once before it. One
+     query with a join instead of a chain of queries. A record limit on every
+     query that doesn't need all its rows. Test for an empty list with
+     List.Empty, never with a count. Validation and database writes go in
+     server actions, one call per save. Give each server action a
+     description, comment the main steps of a long flow, and leave nothing
+     unused.
 
 THEME CLASSES (design_system.theme_extensions.classes): a class with "part"
 is a rule for that part, named in words, of the block whose ExtendedClass
@@ -362,7 +369,7 @@ Leave the SHARED CHROME paragraph out unless the batch 2 rule above calls for it
 Screens require login unless the spec marks them anonymous. Do NOT publish the app.
 ```
 
-This is the only prompt block. `references/workflow.md` points here rather than restating it. The rules map to `references/gotchas/` (R1 theme-collisions, R2 svg-icon-baking, R3 tablerecords-seeding, R4 widget-link-slot, R5 duplicate-buttons, R6 spa-section-visibility).
+This is the only prompt block. `references/workflow.md` points here rather than restating it. The rules map to `references/gotchas/` (R1 theme-collisions, R2 svg-icon-baking, R3 tablerecords-seeding, R4 widget-link-slot, R5 duplicate-buttons, R6 spa-section-visibility); R7 is checked in Step 6c.
 
 ### Step 6: Publish
 
@@ -378,7 +385,7 @@ If the user declines a publish, don't publish. Tell them the changes stay in the
 When the final publish has landed:
 - Fetch the runtime URL from the environment's app info, as the main `outsystems` skill describes, and give the user the `url` as a link.
 - Run the spec's `post_publish_checks` yourself: seeding ran (checked after the batch 1 publish, as Step 5 describes: one `Bootstrap<Entity>` log line per non-static entity), KPI values, and a spot-check of the screens with the context lookups. Mentor's own self-check can report success on work that didn't land, so the rendered app and the logs are the real check: **do Step 6b before reporting.**
-- Keep the session open until Step 6b is done, then release it as the main `outsystems` skill describes.
+- Keep the session open until Steps 6b and 6c are done, then release it as the main `outsystems` skill describes.
 
 ### Step 6b: Visual and structure check, and fix pass (MANDATORY)
 
@@ -397,6 +404,10 @@ Mentor's self-check has repeatedly reported "all items pass" on screens with vis
    - If the session ended while you waited on the user (idle limit), open a new session and reference the same `app_key` in its prompt: it starts from the published app, which is what you screenshotted, so nothing is lost. Upload the files again in the new session: an attachment from the old one fails the turn.
 6. **At most two fix passes.** Whatever is still wrong after that is reported as a remaining Mentor-fidelity gap, not looped on.
 
+### Step 6c: Code quality check
+
+Once the last publish has landed, follow the main `outsystems` skill's "Check code quality after a build" workflow on the live revision. Send its fixes as one targeted turn on the same session, with the batch prompt's rules, and re-check the look of any screen a fix touched. Screens the design leaves open to everyone stay open.
+
 ### Step 7: Report to the user (4–6 lines)
 
 - App name + `app_key`
@@ -404,6 +415,7 @@ Mentor's self-check has repeatedly reported "all items pass" on screens with vis
 - Mentor turn count + build duration (from `duration_ms` / publish timestamps)
 - Runtime URL (markdown link)
 - The Step 6b result: screenshot path(s), defects fixed, defects left
+- The Step 6c result: findings fixed, and what is left with the reason, or that code quality wasn't checked
 - The files attached to Mentor, and any that couldn't be attached and why
 - Any block whose official card you couldn't read (Step 3.0): the spec gave its intent only, so Mentor chose its inputs
 - **Sample data:** the bootstrap check's result, and that the app now contains `BootstrapData` and `BootstrapTimer`, which runs on every publish, deployment and automatic patch in whichever stage the app is in and refills any empty sample-data table. To keep those tables empty, the timer has to be removed first: offer to do it in one Mentor turn on this app, confirmed and published like any other change.

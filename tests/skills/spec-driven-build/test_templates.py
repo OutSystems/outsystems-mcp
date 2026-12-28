@@ -104,6 +104,7 @@ COMMON = [
     "At the end, summarize:** what was created (counts of roles, entities, static entities and "
     "Bootstrap actions), what was skipped (and why), and any manual steps the user needs to take",
     "Use realistic values, and seed any value the spec gives exactly as given",
+    "Keep the logic clean.** Give each server action a description and comment the main steps of a long flow",
     "The screens in the next turn are restricted to these roles",
 ])
 def test_each_data_rule_is_present(sentence):
@@ -121,6 +122,9 @@ def test_each_data_rule_is_present(sentence):
     "At the end, summarize:** what was created (counts of screens and actions), anything added to the "
     "data part, what was skipped (and why), and any manual steps the user needs to take",
     'If Section 4 says "Manager only", set the screen to require the Manager role',
+    "Keep the logic clean.** No query inside a loop: read the data once before it. One query with a join "
+    "instead of a chain of queries. A record limit on every query that doesn't need all its rows. Test for "
+    "an empty list with List.Empty, never with a count. Validation and database writes go in server actions",
 ])
 def test_each_screens_rule_is_present(sentence):
     assert sentence in flat(prompt("screens"))
@@ -130,8 +134,8 @@ def test_each_screens_rule_is_present(sentence):
 def test_the_rules_are_numbered_in_order(part):
     rules = prompt(part).split("# CRITICAL CONSTRAINTS — read before building", 1)[1]
     numbers = [int(n) for n in re.findall(r"(?m)^(\d+)\. \*\*", rules)]
-    assert numbers == list(range(1, 11))
-    assert re.search(r"(?m)^10\. \*\*At the end, summarize:\*\* .*\n    \S", rules)
+    assert numbers == list(range(1, 12))
+    assert re.search(r"(?m)^11\. \*\*At the end, summarize:\*\* .*\n    \S", rules)
 
 
 @pytest.mark.parametrize("part", ["data", "screens"])

@@ -1,0 +1,56 @@
+"""The "Check code quality after a build" workflow is the same in the five main skill docs.
+
+The build skills point at it by name instead of repeating it, so it has to be
+there, once, on every harness, and the name they use has to match.
+"""
+import pathlib
+import re
+
+import pytest
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+DOCS = ["SKILL.md", "claude/skills/outsystems/SKILL.md", "copilot/skill.md",
+        "cursor/skills/outsystems/SKILL.md", "kiro/outsystems/skills/outsystems/SKILL.md"]
+BUILD_SKILLS = ["claude/skills/outsystems-spec-driven-build/SKILL.md",
+                "design-to-app/skills/outsystems-app-build/SKILL.md",
+                "design-to-app/skills/outsystems-design-to-app/SKILL.md"]
+TITLE = "Check code quality after a build"
+
+
+def read(path):
+    return (REPO / path).read_text(encoding="utf-8")
+
+
+def workflow(path):
+    found = re.findall(rf"(?ms)^\*\*{TITLE}:\*\*\n.*?(?=^\*\*|^## )", read(path))
+    assert len(found) == 1, f"{path} carries the workflow {len(found)} times"
+    return found[0]
+
+
+def domain(path):
+    return re.findall(r"(?m)^- \*\*Code Quality\*\* .*$", read(path))
+
+
+@pytest.mark.parametrize("doc", DOCS)
+def test_the_workflow_is_identical_in_every_doc(doc):
+    assert workflow(doc) == workflow(DOCS[0])
+    assert len(domain(doc)) == 1 and domain(doc) == domain(DOCS[0])
+
+
+@pytest.mark.parametrize("rule", [
+    "that is not a result",
+    "go on until one comes back short",
+    "Never change who can open a screen to clear a finding",
+    "don't fix them unasked",
+    "keep the same rows, order, totals, messages and record locks",
+    "Publish the fixes once the user confirms",
+    "Stop after two rounds of fixes",
+    "Don't give a score or a count you didn't read",
+])
+def test_the_workflow_keeps_its_rules(rule):
+    assert rule in workflow(DOCS[0])
+
+
+@pytest.mark.parametrize("skill", BUILD_SKILLS)
+def test_the_build_skills_point_at_the_workflow_by_its_name(skill):
+    assert f'"{TITLE}" workflow' in " ".join(read(skill).split())

@@ -52,10 +52,15 @@ requirement. Treat each rule below as a HARD requirement, not a hint.
    creating a second one. Never create a second Bootstrap<Entity>,
    BootstrapData or BootstrapTimer.
 
-9. **Do NOT publish the app in this turn.** Publishing is done separately,
+9. **Keep the logic clean.** Give each server action a description and comment
+   the main steps of a long flow. Test for an empty list with List.Empty,
+   never with a count, except where a rule above asks for a row count. Leave
+   nothing unused.
+
+10. **Do NOT publish the app in this turn.** Publishing is done separately,
    after the user confirms.
 
-10. **At the end, summarize:** what was created (counts of roles, entities,
+11. **At the end, summarize:** what was created (counts of roles, entities,
     static entities and Bootstrap actions), what was skipped (and why), and
     any manual steps the user needs to take.
 
