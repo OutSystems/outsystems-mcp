@@ -4,7 +4,9 @@ What `submit_feedback` sends is read outside the engagement, and a subagent neve
 the user, so no subagent may hold the tool. The main agent sends, after showing the text.
 """
 
+import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -56,3 +58,38 @@ def test_the_main_agent_shows_the_exact_text_before_sending():
     assert "Subagents never do." in section
     assert section.index("Show the user the exact") < section.index("Send exactly what they approved")
     assert "on your own initiative" not in section
+
+
+def test_the_build_command_sends_the_main_agent_to_the_feedback_rule():
+    command = (PLUGIN / "commands/workflow-legacy-app.md").read_text(encoding="utf-8")
+    before_the_run = " ".join(command.split("## Limited availability")[0].split())
+    assert "${CLAUDE_PLUGIN_ROOT}/app/prompts/agent.md" in before_the_run
+    assert '"Feedback to the OutSystems team"' in before_the_run
+    assert "Keep the `tooling_notes` of every `BuildReport`" in before_the_run
+    assert "never call `submit_feedback` during the run" in before_the_run
+
+
+def test_an_error_is_quoted_by_code_in_every_field():
+    section = _section("agent.md", "## Feedback to the OutSystems team")
+    assert "with any error **code** quoted. Not the full message" in section
+    assert "give the error's **code** only, never its full message" in section
+    assert "**verbatim** platform error" not in section
+
+
+@pytest.mark.parametrize("server", SERVERS)
+def test_the_hook_refuses_any_subagent_and_lets_the_main_agent_send(server):
+    # Claude Code's built-in subagents inherit every tool, so no agent file covers them.
+    manifest = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    (hook,) = manifest["hooks"]["PreToolUse"]
+    tool = f"{server}__submit_feedback"
+    assert tool in hook["matcher"].split("|")
+
+    def run(**extra):
+        # A user's own text may mention agent_id: only the call's own field counts.
+        call = {"tool_name": tool, "tool_input": {"agent_context": '{"agent_id": "x"}'}, **extra}
+        return subprocess.run(["sh", "-c", hook["hooks"][0]["command"]], input=json.dumps(call), text=True, capture_output=True)
+
+    assert run().returncode == 0
+    refused = run(agent_id="sub-1", agent_type="general-purpose")
+    assert refused.returncode == 2
+    assert "Only the main agent sends feedback" in refused.stderr

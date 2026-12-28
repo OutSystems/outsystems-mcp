@@ -686,11 +686,11 @@ What keeps the signal clean:
   tokens, JWTs, `mentor_session_token` values, keys, passwords, personal data from
   a User entity, or pasted source / OML into `value`, `rationale` **or
   `agent_context`**. Replace each with `[redacted]`. `agent_context` needs saying
-  explicitly because it is the one field you are told to fill with text you did
-  not write: a **verbatim** platform error can itself echo a token, a connection
-  string, a row of user data or a chunk of pasted source. Read it before you
-  attach it and redact it like anything else — the same rule, applied to
-  someone else's words. `value` is capped at **256 bytes** and is a grouping key,
+  explicitly because it is where a platform error tends to end up: give the error's
+  **code** only, never its full message, which can itself echo a token, a connection
+  string, a row of user data or a chunk of pasted source. This
+  is stricter than the main `outsystems` skill, which suggests the verbatim message. Read every field before
+  you show it to the user. `value` is capped at **256 bytes** and is a grouping key,
   so it takes one of the ten strings above and nothing else — never prose.
 - **Correlate when you have the ids to hand.** `mentor_session_id` must be a
   real UUID from a Mentor run — pass it only when it is genuinely the session
