@@ -3,6 +3,7 @@
 The build skills point at it by name instead of repeating it, so it has to be
 there, once, on every harness, and the name they use has to match.
 """
+import json
 import pathlib
 import re
 
@@ -40,6 +41,8 @@ def test_the_workflow_is_identical_in_every_doc(doc):
 @pytest.mark.parametrize("rule", [
     "a report without its result, or without the reason it wasn't checked, is incomplete",
     "that is not a result",
+    "still `Pending` after about five minutes counts as failed",
+    "if it completes, carry on with its findings",
     "go on until one comes back short",
     "Fix every finding in what this task built or changed, whatever its severity",
     "a finding being Medium or Low, is not a reason",
@@ -57,3 +60,14 @@ def test_the_workflow_keeps_its_rules(rule):
 @pytest.mark.parametrize("skill", BUILD_SKILLS)
 def test_the_build_skills_point_at_the_workflow_by_its_name(skill):
     assert f'"{TITLE}" workflow' in " ".join(read(skill).split())
+
+
+def test_the_status_watchers_can_poll_an_analysis():
+    tool = "code_quality_analysis_request_status"
+    claude = read("claude/agents/status-watcher.md")
+    granted = re.search(r"(?m)^tools: (.*)$", claude).group(1).split(", ")
+    assert {f"mcp__outsystems__{tool}", f"mcp__plugin_outsystems_outsystems__{tool}"} <= set(granted)
+    kiro = json.loads(read("kiro/agents/status-watcher.json"))
+    assert f"@outsystems/{tool}" in kiro["tools"] and f"@outsystems/{tool}" in kiro["allowedTools"]
+    ends = "A Code Quality analysis is terminal when its status is `Completed`, `Failed` or `Timeout`"
+    assert ends in claude and ends in kiro["prompt"]

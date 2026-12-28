@@ -809,7 +809,7 @@ frequent were the first five rows below, and a clean-up afterwards removed two t
 | No query, and no action that queries, inside a loop: read the data once before it | See below: this rewrite is the one that breaks results |
 | One server action per save or per client action, holding the validation and the writes | The form's own checks stay, for the message next to the field |
 | Screen data from aggregates and data actions, not server calls in On Initialize, On Ready, On Render or On After Fetch | Leave a call that must run first, such as one that refreshes statuses the screen then reads |
-| The role a screen checks, checked again in the server action, data action or aggregate filter behind it; `GetUserId()` on the server, never sent from the client | Only where the app enforces roles. Don't add role checks to an app the user wants public |
+| The role a screen checks, checked again in the server action, data action or aggregate filter behind it; `GetUserId()` on the server, never sent from the client | A screen or action the user wants open to everyone stays open. An action meant for one role keeps its server check even when its screen is public (§8) |
 | Statuses and fixed lists in static entities, configuration in settings | Rename nothing that already holds data (§3) |
 | CSS in the Theme, not inline or in a screen's style sheet; images up to 1024 px and 500 KB | - |
 | A REST API consumed through a library that wraps it | A library is a separate asset with its own release: agree it with the user first |
