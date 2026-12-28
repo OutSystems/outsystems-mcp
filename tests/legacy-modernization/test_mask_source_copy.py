@@ -3,12 +3,14 @@
 import codecs
 import hashlib
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
 import sys
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 
@@ -21,8 +23,8 @@ _DOCS = (
 
 # The app generator ships the same script and instruction and pins the same two
 # digests: a change here needs the same change there.
-_SCRIPT_SHA256 = "0972e182b6f166e3d15ee58a1a17e2b480654c46a4b7cb8f25c1af39a63c68fb"
-_INSTRUCTION_SHA256 = "084185002a3e4705826d90f9cbdcc6f763d6db0d43b9f27db6e87fe6d317c491"
+_SCRIPT_SHA256 = "c757fd73440c8dd2b41dcaf891f990cb2e357e2900a71b7c97514e07badaf5a1"
+_INSTRUCTION_SHA256 = "7c805b984cb5f9d186ca2696e35761f2683145dd335f4a9457b28888b325c51c"
 
 _spec = importlib.util.spec_from_file_location("mask_source_copy", _SCRIPT)
 assert _spec and _spec.loader
@@ -293,6 +295,170 @@ def test_a_missing_copy_is_refused(tmp_path):
     assert _run("scan", tmp_path / "absent") == 2
 
 
+def _staged(tmp_path: Path, files: dict) -> tuple:
+    original, copy = tmp_path / "original", tmp_path / "copy"
+    _write(original, files)
+    shutil.copytree(original, copy)
+    return original, copy
+
+
+@pytest.mark.parametrize("value", [_FAKE_1, "q" * 9, "8" * 9, "Zz 9 9#9", '"' + "Zz" + " 99" * 2 + '"'])
+@pytest.mark.parametrize("name, setting", [
+    ("app.properties", "db.password="),
+    ("application.yaml", "  - password: "),
+    ("deploy.sh", "export API_TOKEN="),
+    ("prod.env", "AWS_SECRET_ACCESS_KEY="),
+    ("app.ini", "api.key = "),
+])
+def test_a_setting_in_a_configuration_file_is_masked(name, setting, value, tmp_path):
+    original, copy = _staged(tmp_path, {name: ("utf-8", setting + value + "\n")})
+
+    assert _run("mask", copy, "--original", original, "--pick", name) == 0
+
+    result = (copy / name).read_text(encoding="utf-8")
+    assert result.startswith(setting)
+    assert value.strip('"') not in result
+
+
+def test_code_labels_placeholders_and_limits_are_not_reported(tmp_path, capsys):
+    _write(tmp_path, {
+        "Login.java": ("utf-8", "password = request;\n"),
+        "messages.properties": ("utf-8", "password.label=Password\ntoken.ttl.seconds=3600\n"
+                                "db.password=${DB_PASSWORD}\ndb.token=$(read-it)\n"),
+        "app.yaml": ("utf-8", "password: |\nsecret: !vault ref\ntoken: null\npassword: <change-me>\n"),
+    })
+
+    assert _run("scan", tmp_path) == 0
+
+    assert "match:" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("encoding", [EBCDIC, "utf-8", "utf-8-sig", "latin-1"])
+def test_a_file_with_few_spaces_is_read_in_its_own_encoding(encoding, tmp_path, capsys):
+    _write(tmp_path, {"list.txt": (encoding, "é\nu@b.co\nb@c.de\n")})
+
+    assert _run("scan", tmp_path) == 0
+
+    assert capsys.readouterr().out.count("match: list.txt:") == 2
+
+
+def test_bytes_that_fit_no_encoding_for_certain_are_not_checked(tmp_path, capsys):
+    (tmp_path / "odd.txt").write_bytes(bytes(range(0x80, 0xC0)) + b"\nx")
+
+    assert _run("scan", tmp_path) == 0
+
+    assert "not checked (binary, too large, unreadable or unknown encoding): odd.txt" in capsys.readouterr().out
+
+
+def test_a_file_that_cannot_be_opened_is_not_checked(tmp_path, capsys, monkeypatch):
+    _write(tmp_path, {"locked.txt": ("utf-8", "a\n")})
+
+    def deny(_: Path) -> bytes:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, "read_bytes", deny)
+
+    assert _run("scan", tmp_path) == 0
+
+    assert "unreadable or unknown encoding): locked.txt" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="needs a user that permissions apply to")
+def test_a_folder_that_cannot_be_listed_is_refused(tmp_path):
+    folder = tmp_path / "locked"
+    folder.mkdir()
+    folder.chmod(0)
+    try:
+        assert _run("scan", tmp_path) == 2
+    finally:
+        folder.chmod(0o700)
+
+
+def test_a_password_that_holds_an_email_goes_entirely(tmp_path):
+    content = 'password="' + "user@example.org:" + _FAKE_1 + '!"\n'
+    original, copy = _staged(tmp_path, {"a.txt": ("utf-8", content)})
+
+    assert _run("mask", copy, "--original", original, "--pick", "a.txt") == 0
+
+    result = (copy / "a.txt").read_text(encoding="utf-8")
+    assert _FAKE_1 not in result
+    assert "user@" not in result
+
+
+def test_a_value_that_cannot_be_changed_is_refused(tmp_path):
+    original, copy = _staged(tmp_path, {"a.txt": ("utf-8", 'password="' + "!" * 4 + '"\n')})
+
+    assert _run("mask", copy, "--original", original, "--pick", "a.txt") == 2
+
+    assert _digests(copy) == _digests(original)
+
+
+def test_a_secret_in_a_file_name_is_not_printed(tmp_path, capsys):
+    _write(tmp_path, {"api_key=" + _FAKE_3 + ".key": ("utf-8", "a\n")})
+
+    assert _run("scan", tmp_path) == 0
+
+    assert _FAKE_3 not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name, content", [
+    ("app.xml", '<db password="' + "A&amp;" + _FAKE_1 + '" />\n'),
+    ("app.json", '{"password": "' + "\\" + "u0041" + _FAKE_1 + '"}\n'),
+])
+def test_a_value_with_an_escape_sequence_is_refused(name, content, tmp_path):
+    original, copy = _staged(tmp_path, {name: ("utf-8", content)})
+    inside = content.index("\\" if "\\" in content else "&") + 2
+
+    assert _run("mask", copy, "--original", original, "--pick", name) == 2
+    assert _run("mask", copy, "--original", original, "--span", f"{name}:1:{inside}-{inside + 1}") == 2
+
+    assert _digests(copy) == _digests(original)
+
+
+def test_masked_xml_and_json_still_parse(tmp_path):
+    original, copy = _staged(tmp_path, {
+        "app.xml": ("utf-8", '<db mail="x@example.org" password="' + _FAKE_1 + '" />\n'),
+        "app.json": ("utf-8", '{"mail": "x@example.org", "password": "' + _FAKE_1 + '"}\n'),
+    })
+
+    assert _run("mask", copy, "--original", original, "--pick", "app.xml", "--pick", "app.json") == 0
+
+    assert ElementTree.parse(copy / "app.xml").getroot().get("password") != _FAKE_1
+    assert json.loads((copy / "app.json").read_text(encoding="utf-8"))["password"] != _FAKE_1
+
+
+@pytest.mark.parametrize("failing, said", [((2,), "every file is as it was"), ((2, 3), "delete the copy")])
+def test_a_failed_write_is_undone_or_reported(failing, said, tmp_path, capsys, monkeypatch):
+    original, copy = _staged(tmp_path, {name: ("utf-8", "x@example.org\n") for name in ("a.txt", "b.txt")})
+    replace, calls = os.replace, []
+
+    def flaky(source: str, target: str) -> None:
+        calls.append(target)
+        if len(calls) in failing:
+            raise OSError(28, "No space left on device")
+        replace(source, target)
+
+    monkeypatch.setattr(os, "replace", flaky)
+
+    assert _run("mask", copy, "--original", original, "--pick", "a.txt", "--pick", "b.txt") == 2
+
+    assert said in capsys.readouterr().err
+    assert sorted(path.name for path in copy.iterdir()) == ["a.txt", "b.txt"]
+    if len(failing) == 1:
+        assert _digests(copy) == _digests(original)
+
+
+def test_a_file_too_large_to_read_is_not_checked_or_edited(tmp_path, capsys, monkeypatch):
+    original, copy = _staged(tmp_path, {"bulk.dmp": ("utf-8", "x@example.org\n")})
+    monkeypatch.setattr(mask_source_copy, "MAX_BYTES", 5)
+
+    assert _run("scan", copy) == 0
+    assert "unreadable or unknown encoding): bulk.dmp" in capsys.readouterr().out
+    assert _run("mask", copy, "--original", original, "--pick", "bulk.dmp") == 2
+
+    assert _digests(copy) == _digests(original)
+
+
 # A line that nearly matches a pattern over and over, so backtracking would show.
 _LONG_LINES = {
     "email": "a." * 100_000,
@@ -306,12 +472,14 @@ _LONG_LINES = {
     "secret-value": 'password="' + "a" * 200_000,
     "connection-string": ";" + " " * 200_000,
     "many-matches": "x@example.org " * 20_000,
+    "setting-gap": "password=a" + " " * 200_000 + "b",
+    "setting-name": "password." * 20_000,
 }
 
 
 @pytest.mark.parametrize("line", _LONG_LINES.values(), ids=_LONG_LINES)
 def test_a_very_long_line_is_scanned_in_time(line, tmp_path):
-    _write(tmp_path, {"long.txt": ("utf-8", line + "\n")})
+    _write(tmp_path, {"long.properties": ("utf-8", line + "\n")})
 
     # A separate process, so a pattern that hangs fails here instead of stalling the run.
     subprocess.run([sys.executable, str(_SCRIPT), "scan", str(tmp_path)], check=True, capture_output=True, timeout=30)
@@ -328,6 +496,12 @@ def test_the_command_and_the_skill_give_the_same_instruction():
 
     assert command == skill
     assert hashlib.sha256(command.encode("utf-8")).hexdigest() == _INSTRUCTION_SHA256
+
+
+@pytest.mark.parametrize("doc", _DOCS, ids=["command", "skill"])
+def test_the_fallback_search_finds_the_script(doc):
+    assert "under the parent of the folder that holds these instructions" in " ".join(_instruction(doc).split())
+    assert _SCRIPT in doc.parent.parent.rglob(_SCRIPT.name)
 
 
 def test_the_script_is_the_pinned_copy():

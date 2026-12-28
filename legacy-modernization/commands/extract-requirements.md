@@ -111,10 +111,10 @@ MCP**. Check that MCP's tool list at runtime and call the tools by their bare na
      - Never change code, table or field names, screen or message texts, business constants,
        code-table values, or anything the extraction could read as a rule.
      - Use the plugin's `mask_source_copy.py`. Find it with `Glob` `**/mask_source_copy.py` under
-       `${CLAUDE_PLUGIN_ROOT}` when that is set, otherwise under the folder these instructions came
-       from, never inside the source. `python3 <script> scan <copy>` lists data files, matches as
-       `file:line:column kind`, and files it could not check. It never prints a value. A listed
-       data file is only a candidate: keep configuration and source, such as `package.json`.
+       `${CLAUDE_PLUGIN_ROOT}` when that is set, otherwise under the parent of the folder that holds
+       these instructions, never inside the source. `python3 <script> scan <copy>` lists data files,
+       matches as `file:line:column kind`, and files it could not check. It never prints a value. A
+       listed data file is only a candidate: keep configuration and source, such as `package.json`.
      - Then `python3 <script> mask <copy> --original <source> --pick <match>` for each match you
        confirmed (`file`, `file:line` or `file:line:column`), and `--span file:line:first-last` for
        what patterns can't find (names, addresses, fixed-width fields). It keeps each file's byte

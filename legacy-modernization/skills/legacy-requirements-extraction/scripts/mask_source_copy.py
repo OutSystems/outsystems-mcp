@@ -6,7 +6,7 @@
 
 A replacement keeps the byte length, the lines and the encoding of the file. No command
 prints a value: output names only files, lines, columns and kinds. Standard library only,
-Python 3.8+. Exit code 2 means nothing was changed.
+Python 3.8+. Exit code 2 means nothing was changed, unless the message says otherwise.
 """
 
 from __future__ import annotations
@@ -18,8 +18,10 @@ import hashlib
 import hmac
 import os
 import re
+import shutil
 import string
 import sys
+import tempfile
 from pathlib import Path
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
@@ -27,7 +29,24 @@ DATA_SUFFIXES = frozenset(
     ".bak .csv .dat .dmp .dump .hprof .jks .json .jsonl .key .keystore .log .ndjson .p12 .pem .pfx"
     " .prn .psv .tsv .unl .xls .xlsx".split()
 )
+CONFIG_SUFFIXES = (".cfg", ".conf", ".env", ".ini", ".properties", ".sh", ".toml", ".yaml", ".yml")
+# A bigger file is reported as not checked: dumps and logs can be far larger than memory.
+MAX_BYTES = 20_000_000
 _SECRET_NAME = r"(?:password|passwd|pwd|secret|token|api[_-]?key)"
+_NAMED_SECRET = re.compile(_SECRET_NAME + r"[ \t]*[=:][^/]*", re.IGNORECASE)
+# Changing a character of one of these can leave XML, JSON or a URL that no longer parses.
+_ESCAPE = re.compile(r"&(?:#\d+|#[xX][0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]*);|\\(?:u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2}|.)"
+                     r"|%[0-9A-Fa-f]{2}")
+# A setting that only points elsewhere holds no secret.
+_PLACEHOLDER = re.compile(
+    r"(?:\$\{[^}:]*\}|\$\(.*\)|\$\w+|\{\{.*\}\}|\{cipher\}.*|<.*>|%\w+%|!(?:vault|secret|env)\b.*"
+    r"|true|false|null|none|[|>][0-9+-]*)$",
+    re.IGNORECASE,
+)
+
+
+class Refused(Exception):
+    pass
 
 
 def _luhn(value: str) -> bool:
@@ -50,6 +69,10 @@ def _email(value: str) -> bool:
     return set(value.rsplit(".", 1)[1].lower()) != {"z"}
 
 
+def _setting(value: str) -> bool:
+    return len(value) >= 4 and not _PLACEHOLDER.match(value)
+
+
 def _any(value: str) -> bool:
     return True
 
@@ -60,8 +83,31 @@ class Rule(NamedTuple):
     accepts: Callable[[str], bool]
 
 
-# Order decides which kind wins when two matches overlap.
+# Only for configuration files, where the rest of the line is the value, quoted or not.
+# In code the right-hand side is an expression.
+CONFIG_RULE = Rule(
+    "secret",
+    re.compile(
+        r"^[ \t]*(?:-[ \t]+)?(?:export[ \t]+)?[\"']?[\w.-]{0,60}?"
+        r"(?:password|passwd|pwd|secret|token|api[_.-]?key|secret[_.-]?access[_.-]?key)\d{0,4}"
+        r"[\"']?[ \t]*[=:][ \t]*[\"']?(?P<value>[^\s\"'](?:[^\r\n]*?[^\s\"'])??)[\"']?[ \t\r]*$",
+        re.IGNORECASE,
+    ),
+    _setting,
+)
+
+# Order decides which kind wins when two matches overlap. Secrets come first: one can
+# hold an email or a number, and has to go whole.
 RULES = (
+    Rule(
+        "secret",
+        re.compile(
+            _SECRET_NAME + r"[\w-]{0,40}[\"']?[^=:\"'\n]{0,30}?(?:=|:|\bVALUE\b)\s*[\"'](?P<value>[^\"'\s]{4,})[\"']",
+            re.IGNORECASE,
+        ),
+        _any,
+    ),
+    Rule("secret", re.compile(r";\s*(?:password|pwd)=(?P<value>[^;\"'\s]+)", re.IGNORECASE), _any),
     Rule(
         "email",
         re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"),
@@ -76,20 +122,7 @@ RULES = (
     Rule("card", re.compile(r"(?<![\w.])[2-6](?:[ -]?\d){12,18}(?![\w.])", re.ASCII), _luhn),
     Rule("id-number", re.compile(r"(?<![\w-])\d{3}-\d{2}-\d{4}(?![\w-])", re.ASCII), _any),
     Rule("phone", re.compile(r"(?<![\w+])\+\d{1,3}(?:[ .-]?\(?\d{1,4}\)?){2,5}(?!\w)", re.ASCII), _phone),
-    Rule(
-        "secret",
-        re.compile(
-            _SECRET_NAME + r"[\w-]{0,40}[\"']?[^=:\"'\n]{0,30}?(?:=|:|\bVALUE\b)\s*[\"'](?P<value>[^\"'\s]{4,})[\"']",
-            re.IGNORECASE,
-        ),
-        _any,
-    ),
-    Rule("secret", re.compile(r";\s*(?:password|pwd)=(?P<value>[^;\"'\s]+)", re.IGNORECASE), _any),
 )
-
-
-class Refused(Exception):
-    pass
 
 
 class Text(NamedTuple):
@@ -110,24 +143,39 @@ class Hit(NamedTuple):
         return f"{self.path}:{self.line}:{self.first}"
 
 
+def _guess(body: bytes) -> Optional[str]:
+    """The encoding of a file without a byte order mark, or None when the bytes don't settle it."""
+    try:
+        body.decode("utf-8")
+        return "utf-8"
+    except UnicodeDecodeError:
+        pass
+    high = len(body.translate(None, bytes(range(128))))
+    letters = len(body) - len(body.translate(None, string.ascii_letters.encode("ascii")))
+    # EBCDIC has its letters and digits above 0x7F, and no ASCII space or line feed.
+    if b" " not in body and b"\n" not in body and high >= letters:
+        return "cp037"
+    # latin-1 round-trips every byte, whatever the single-byte code page is.
+    return "latin-1" if letters > high else None
+
+
 def read_text(data: bytes) -> Optional[Text]:
     """Decode so that encoding the result gives the same bytes back, or None for a file it can't."""
     bom = next((b for b in (codecs.BOM_UTF8, codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE) if data.startswith(b)), b"")
     body = data[len(bom):]
+    encoding: Optional[str]
     if bom == codecs.BOM_UTF16_LE:
         encoding = "utf-16-le"
     elif bom == codecs.BOM_UTF16_BE:
         encoding = "utf-16-be"
     elif b"\x00" in body:
         return None
-    elif body.count(0x40) > max(body.count(0x20), len(body) // 10):
-        encoding = "cp037"  # EBCDIC: 0x40 is the space
+    elif bom:
+        encoding = "utf-8"
     else:
-        try:
-            body.decode("utf-8")
-            encoding = "utf-8"
-        except UnicodeDecodeError:
-            encoding = "latin-1"  # every byte round-trips, whatever the single-byte code page is
+        encoding = _guess(body)
+    if encoding is None:
+        return None
     try:
         text = body.decode(encoding)
     except UnicodeDecodeError:
@@ -138,9 +186,18 @@ def read_text(data: bytes) -> Optional[Text]:
     return Text(encoding, bom, re.split(breaks, text))
 
 
+def _load(file: Path) -> Optional[Text]:
+    return None if file.stat().st_size > MAX_BYTES else read_text(file.read_bytes())
+
+
+def _stop(error: OSError) -> None:
+    raise error
+
+
 def files_in(copy: Path) -> List[Tuple[str, Path]]:
     found = []
-    for folder, _, names in os.walk(copy):
+    # A folder that can't be listed would otherwise be skipped without a word.
+    for folder, _, names in os.walk(copy, onerror=_stop):
         for name in names:
             path = Path(folder, name)
             if path.is_file() and not path.is_symlink():
@@ -153,11 +210,17 @@ def is_data_file(path: str) -> bool:
     return Path(name).suffix in DATA_SUFFIXES or name == "id_rsa" or name.endswith(".env") or name.startswith(".env.")
 
 
+def _rules_for(path: str) -> Tuple[Rule, ...]:
+    name = path.rsplit("/", 1)[-1].lower()
+    return (CONFIG_RULE,) + RULES if name.endswith(CONFIG_SUFFIXES) or name.startswith(".env.") else RULES
+
+
 def hits_in(path: str, text: Text) -> List[Hit]:
     hits: List[Hit] = []
+    rules = _rules_for(path)
     for number, line in enumerate(text.parts[::2], 1):
         taken: List[Tuple[int, int]] = []
-        for rule in RULES:
+        for rule in rules:
             for match in rule.pattern.finditer(line):
                 group = "value" if "value" in rule.pattern.groupindex else 0
                 start, end = match.span(group)
@@ -171,9 +234,10 @@ def hits_in(path: str, text: Text) -> List[Hit]:
 
 def shown(path: str) -> str:
     """A file name can itself hold a value."""
-    for rule in RULES[:5]:
-        path = rule.pattern.sub(f"<{rule.kind}>", path)
-    return path
+    for rule in RULES:
+        if rule.kind != "secret":
+            path = rule.pattern.sub(f"<{rule.kind}>", path)
+    return _NAMED_SECRET.sub("<secret>", path)
 
 
 def made_up(value: str, kind: str, encoding: str, salt: bytes) -> str:
@@ -197,12 +261,16 @@ def made_up(value: str, kind: str, encoding: str, salt: bytes) -> str:
     result = "".join(out)
     if kind == "email":
         head, tld = result.rsplit(".", 1)
-        return f"{head}.{'z' * len(tld)}"
-    if kind == "iban":
-        return value[:2] + "00" + result[4:]  # check digits 00 are never valid
-    if kind == "card" and _luhn(result):
-        return result[:-1] + str((int(result[-1]) + 1) % 10)
-    return result
+        result = f"{head}.{'z' * len(tld)}"
+    elif kind == "iban":
+        result = value[:2] + "00" + result[4:]  # check digits 00 are never valid
+    elif kind == "card" and _luhn(result):
+        result = result[:-1] + str((int(result[-1]) + 1) % 10)
+    if result != value:
+        return result
+    if not any(char.isalnum() for char in value):
+        raise Refused("a value has no letter or digit to change")
+    return made_up(value, kind, encoding, hashlib.sha256(salt).digest())
 
 
 def scan(copy: Path) -> None:
@@ -210,7 +278,10 @@ def scan(copy: Path) -> None:
     for path, file in files_in(copy):
         if is_data_file(path):
             data.append(path)
-        text = read_text(file.read_bytes())
+        try:
+            text = _load(file)
+        except OSError:
+            text = None
         if text is None:
             unchecked.append(path)
         else:
@@ -220,7 +291,7 @@ def scan(copy: Path) -> None:
     for hit in matches:
         print(f"match: {shown(hit.path)}:{hit.line}:{hit.first} {hit.kind}")
     for path in unchecked:
-        print(f"not checked (binary or unknown encoding): {shown(path)}")
+        print(f"not checked (binary, too large, unreadable or unknown encoding): {shown(path)}")
     print(f"{len(data)} data files, {len(matches)} matches, {len(unchecked)} files not checked")
 
 
@@ -229,6 +300,46 @@ def _parse_span(value: str) -> Hit:
     if not found:
         raise Refused("--span takes FILE:LINE:FIRST-LAST")
     return Hit(found[1], int(found[2]), int(found[3]), int(found[4]), "span")
+
+
+def _beside(target: Path, data: bytes) -> str:
+    """Write data to a new file next to target, ready to be swapped in."""
+    handle, name = tempfile.mkstemp(dir=target.parent, prefix=".mask-")
+    try:
+        with os.fdopen(handle, "wb") as stream:
+            stream.write(data)
+        shutil.copymode(target, name)
+    except OSError:
+        os.unlink(name)
+        raise
+    return name
+
+
+def _write_all(files: Dict[str, Path], changed: Dict[str, bytes]) -> None:
+    """Replace every file or none."""
+    before = {path: files[path].read_bytes() for path in changed}
+    waiting: Dict[str, str] = {}
+    swapped: List[str] = []
+    try:
+        for path, data in changed.items():
+            waiting[path] = _beside(files[path], data)
+        for path in changed:
+            os.replace(waiting[path], files[path])
+            swapped.append(path)
+    except OSError as error:
+        stuck = []
+        for path in swapped:
+            try:
+                waiting[path] = _beside(files[path], before[path])
+                os.replace(waiting[path], files[path])
+            except OSError:
+                stuck.append(shown(path))
+        state = f"these stayed changed, delete the copy: {', '.join(stuck)}" if stuck else "every file is as it was"
+        raise Refused(f"writing failed ({error.strerror}); {state}") from error
+    finally:
+        for name in waiting.values():
+            if os.path.exists(name):
+                os.unlink(name)
 
 
 def mask(copy: Path, original: Path, picks: List[str], spans: List[str]) -> None:
@@ -246,9 +357,9 @@ def mask(copy: Path, original: Path, picks: List[str], spans: List[str]) -> None
                 raise Refused(f"no such file in the copy: {shown(path)}")
             if files[path].stat().st_nlink > 1:
                 raise Refused(f"hard-linked, so editing it could change the original: {shown(path)}")
-            text = read_text(files[path].read_bytes())
+            text = _load(files[path])
             if text is None:
-                raise Refused(f"can't edit without changing its bytes, leave it out or unchanged: {shown(path)}")
+                raise Refused(f"too large or unsafe to edit, leave it out or unchanged: {shown(path)}")
             texts[path] = text
         return texts[path]
 
@@ -276,6 +387,9 @@ def mask(copy: Path, original: Path, picks: List[str], spans: List[str]) -> None
     for hit in done:
         parts = texts[hit.path].parts
         line = parts[2 * (hit.line - 1)]
+        if any(m.start() < hit.last and m.end() >= hit.first for m in _ESCAPE.finditer(line)):
+            raise Refused("touches an escape sequence, edit it by hand or leave the file out: "
+                          f"{shown(hit.path)}:{hit.line}:{hit.first}")
         value = line[hit.first - 1:hit.last]
         new = made_up(value, hit.kind, texts[hit.path].encoding, salt)
         parts[2 * (hit.line - 1)] = line[:hit.first - 1] + new + line[hit.last:]
@@ -283,8 +397,7 @@ def mask(copy: Path, original: Path, picks: List[str], spans: List[str]) -> None
     for path, data in changed.items():
         if len(data) != files[path].stat().st_size:
             raise Refused(f"the length would change: {shown(path)}")
-    for path, data in changed.items():
-        files[path].write_bytes(data)
+    _write_all(files, changed)
     for hit in done:
         print(f"changed: {shown(hit.path)}:{hit.line}:{hit.first} {hit.kind}")
     print(f"{len(done)} values changed in {len(changed)} files")
