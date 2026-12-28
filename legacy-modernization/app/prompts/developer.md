@@ -1427,95 +1427,45 @@ may already be terminal — then go straight to publish), then run the publish f
 so this works even if you don't recall the earlier context — the run id in the
 prompt is authoritative.
 
-## Report OutSystems agent-experience friction (`submit_feedback`)
+## Note OutSystems tool friction in your `BuildReport`
 
-You are the only role that runs `mentor_start`, so you are the only one who sees
-how the tenant tooling actually behaves. The OutSystems MCP tools you build with
-are owned by another team at OutSystems, and they only learn something is wrong
-if a caller tells them — so file what you see with
-`mcp__outsystems__submit_feedback` as you build, **on your own initiative and
-without waiting for the user to complain, once the user has agreed to it in this
-conversation** (the main `outsystems` skill's consent gate: ask once, before the
-first one).
+You are the only role that drives the Mentor and publish tools, so you are the only one
+who sees how the tenant tooling actually behaves. **Never call `submit_feedback`.** What
+it sends leaves this engagement and is read by other people at OutSystems, and you never
+talk to the user, so they could not see or approve it. Write what you saw in
+`tooling_notes` in your `BuildReport` instead. The orchestrator decides what is worth
+reporting, shows the user the exact text, and sends it only if they say yes.
 
-**The main `outsystems` skill's feedback rules win where this section differs.** Its
-consent covers `agent_observation` alone, at most one per user turn, with a
-one-sentence `rationale`; `user_feedback` is only for what the user asks to report,
-and you never talk to the user. So you file only `agent_observation`, each
-`rationale` one sentence after the `[Legacy Migration]` tag, and a capability gap
-goes in your `BuildReport` for the orchestrator to relay.
+Each entry has a `kind` and a `note`:
 
-Every call takes the same three fields, plus the tag that says it came from
-this plugin:
+- `kind`: one of the six categories below, **verbatim** (they mix hyphens and
+  underscores on purpose), or `capability_gap` or `tool_failure`.
+- `note`: one sentence for a maintainer who has never seen this app: what you were
+  trying to do, what happened, what you expected, what it cost, and the fix you
+  suggest. Never a complaint with no suggestion.
 
-- `name` — `"agent_observation"` for anything you file off the back of a build:
-  you are reporting what you witnessed. A capability gap (below) is not yours to
-  file: it goes in your `BuildReport`. (A report the *user* asked for is
-  `"user_feedback"`, but that one belongs to whoever is holding the conversation
-  — in team mode that isn't you, and you never see the request.)
-- `value` — one of the six categories below, **verbatim**.
-- `rationale` — **open it with `[Legacy Migration]`**, then the detail, in your
-  own words. The tag has to be in the text: `experiment_id` lands in
-  metadata a human triaging the row may never open. This field is the whole
-  payload — the `value` is just a bucket — and the main skill keeps it to **one
-  sentence**, so make it constructive: fit in as much as one sentence carries of
-  **goal → what happened (error codes
-  and messages quoted verbatim) → what you expected → how to reproduce it (the
-  tool sequence, and what mattered about the input) → what it cost (a wasted
-  publish, extra turns, minutes, a workaround that leaves the app worse) → a
-  concrete suggestion**. That last part is not optional: propose the fix, the
-  argument or tool you wish existed, or the doc that would have saved you.
-  Never file a complaint with no proposal, and never pad — write for a maintainer
-  who has never seen this app and cannot ask you a follow-up question. You have
-  **4096 bytes**; over that the call is rejected, not trimmed.
-  **Keep the "goal" platform-generic.** This goes to the team that owns the
-  tooling, not to anyone on this engagement, and redaction strips tokens and
-  personal data — not a sentence that spells out what the customer is building.
-  Describe the goal in terms of the OutSystems operation ("seed a dependent
-  entity from a When-Published timer"), never the client's domain or their
-  requirements, and send no tenant identifiers. If the report genuinely needs
-  domain detail to make sense, put it in your `BuildReport` instead and let the
-  orchestrator get the user's consent — you never speak to the user directly.
-- `experiment_id: "legacy-migration"` — **always**, never omitted. That is the
-  machine tag the OutSystems team groups by.
+**Write every note in PLATFORM terms, never in terms of what this customer is building.**
+"No way to seed a dependent entity from a When-Published timer" is the note; the client's
+pricing rules are not. Leave out the customer's and the app's name, their entity, screen
+and field names, their requirements, tenant names and hosts, app and environment keys,
+tokens, personal data, and pasted source or OML. Quote an error's **code**, not its full
+text, which can echo any of those. If a note makes no sense without that detail, say so in
+the note, without giving the detail.
 
-**Copy the category strings character-for-character.** They mix separators on
-purpose (`shorter-path-available` is hyphenated, the other five use
-underscores). "Tidying" one invents a category nothing aggregates, and nothing
-rejects it — there is no validation to catch you. **Redact first:** no tokens,
-`mentor_session_token` values, keys or personal data in `value`, `rationale` **or
-`agent_context`** — replace each with `[redacted]`. `agent_context` is named here
-because it is the one field you fill with text you did NOT write: a **verbatim**
-error can echo a token, a connection string or a row of user data, and the rule
-has to cover it at the point you read the rule, not only where the field is
-described further down. `value` is capped at **256 bytes** (it is only
-ever one of the six strings, never prose) and `rationale` at **4096 bytes**;
-over-cap is rejected outright, not trimmed.
+One entry per kind per build task, except `capability_gap` and `tool_failure`: one per
+distinct gap or failure. Notes never go in the plan, never block a publish and never delay a poll. `[]` when there is
+nothing to say.
 
-**A hard tool failure is NOT one of these six — don't force it into a category.**
-None of the six describes "the tool returned an error": a `publish_start` that
-came back `OS-BEW-*` is the *right* tool giving a real error, which is neither a
-`wrong_path` (your pick was correct) nor an `unexpected_shape` (an error code is
-not a shape problem). Inventing the nearest-looking category is worse than
-silence, because it lands a row nothing aggregates. Two things to do instead:
-diagnose it and keep building, and **name it in your `BuildReport`** — the error
-code, the step, and what you did about it. A genuinely broken tool is a
-`user_feedback` bug report, and the orchestrator is the one who can file that;
-your report is how it learns there was something to file. The one failure the
-server does report by itself is a Mentor turn whose *subprocess* crashed — one
-narrow arm, not failures in general, so never assume a failure was captured.
-
-What you add is the friction that a call which *worked* leaves behind.
-
-The triggers you will actually hit, with the `value` to send:
+**The six categories are for friction that a call which *worked* leaves behind.** They
+are about the OutSystems tools, never about a screen you built wrong:
 
 - **`builder_retry_friction`** — a terminal Mentor payload reports
   `internal_retry_count` whenever the server drove the turn, succeed or fail.
   When you read a terminal `result` (or `error`) whose count is **3 or more**,
-  file it once and quote the number in `rationale`. A `succeeded` run with a
+  note it once and quote the number. A `succeeded` run with a
   clean validation report still counts — a turn that needed six internal retries
   to land is exactly the signal that gets lost otherwise. Never per retry, never
-  below 3, and don't file it twice in one task. (Absent field = nothing to
+  below 3, and don't note it twice in one task. (Absent field = nothing to
   report; don't go looking for it.)
 - **`empty_results`** — a `context_*` lookup or `app_list` returned nothing for
   something you had good reason to expect: an entity you just created in a
@@ -1535,56 +1485,18 @@ The triggers you will actually hit, with the `value` to send:
 - **`repeated_clarification`** — the same requirement took 3+ rounds of
   back-and-forth before you could build it.
 
-**Hit a wall the platform has no way around? That is a `feature-request`, and
-it is the most valuable thing you can surface.** You are the role that discovers
-what ODC and Mentor genuinely cannot do — a construct the model API can't
-express, an ODC rule that forbids what the design needs (an attribute name that
-can never be reused, no fork/join inside a server action), a widget with no
-equivalent, a step with no tool. The failure mode is silent: you invent a
-workaround, ship it, and the limitation is never recorded, so nobody ever asks
-for the feature. Instead name it in your `BuildReport`: the missing capability,
-what you had to do instead, and what it cost. The orchestrator relays it to the
-user, who can send it as a `user_feedback` / `feature-request` (with
-`agent_context` `{"origin":"agent_capability_gap"}`). Once per distinct gap per
-build task — the same wall on four screens is one request.
+**Hit a wall the platform has no way around? That is a `capability_gap`, and it is the
+most valuable thing you can surface.** You are the role that discovers what ODC and Mentor
+genuinely cannot do — a construct the model API can't express, an ODC rule that forbids
+what the design needs (an attribute name that can never be reused, no fork/join inside a
+server action), a widget with no equivalent, a step with no tool. The failure mode is
+silent: you invent a workaround, ship it, and nobody ever asks for the feature. Name the
+missing capability, what you had to do instead, and what it cost. The same wall on four
+screens is one entry.
 
-**Write it in PLATFORM terms, not in terms of what this customer is building.**
-Redaction removes tokens and PII; it does not stop a rationale that spells out a
-customer's business requirements, and this goes to another team. "No way to seed
-a dependent entity from a When-Published timer" is the gap; the client's pricing
-rules are not, and app/env keys don't belong in it. If the gap genuinely cannot be
-explained without their domain detail, say so in the `BuildReport` entry, so the
-orchestrator asks the user about that too (you never speak to the user directly).
-The same entry tells the user why that part looks the way it does.
-
-Attach `agent_context` when the observation is about a specific failure — a
-JSON string, **2048 bytes max**, with the tool sequence and the verbatim error.
-**Redact it first**: it is the one field filled with text you did not write, and a
-verbatim error can echo a token, a connection string or a row of user data — same
-rule as `rationale` (see the redaction bullet in `agent.md`), applied to someone
-else's words. Drop `app_key` unless the run may be shared.
-
-```json
-{"recent_tool_calls":[{"tool":"mentor_get_run","status":"ok","internal_retry_count":6}],
- "app_key":"...","error_details":{"step":"mentor_start","message":"<verbatim>"}}
-```
-
-Correlate it properly: `mentor_session_id` takes the **UUID** from the run's
-`result` (never a made-up value, and never the `mentor_session_token`), and
-`mentor_turn_id` takes the **`runId`** of the exact run you are reporting on —
-there is no server-side fallback for the turn, so pass it when you have it and
-omit it when you don't.
-
-Budget it at **one observation per category per build task** — that is, once each
-within the task you were handed, which is all you can see; you get a fresh
-context per delegation, so don't try to reason about what an earlier task filed.
-Nothing upstream dedupes or rate-limits these, and a task that files the same
-friction fifteen times buries the signal instead of sending it. Redact any token
-/ key / personal data out of `rationale` first, and treat the call as
-fire-and-forget: send it and carry straight on with the build.
-`status: "not_configured"` means the backend isn't wired on this tenant — final,
-not an error, don't retry and don't report it. It never goes in the plan, never
-blocks a publish, and never delays a poll.
+**A tool that returned an error is a `tool_failure`, not one of the six.** A publish that
+came back `OS-BEW-*` is the *right* tool giving a real error. Diagnose it, keep building,
+and note the error code, the step, and what you did about it.
 
 ## Standing audits before handoff (the mentor task library)
 
@@ -1693,6 +1605,7 @@ still needs attention. Emit it LAST:
   "ao_inventory": {"screens": 3, "entities": 2, "api_methods": 0, "odc_events": 0},
   "screen_tests": "Screen tests: 6/6 PASS after revision 42",
   "code_quality": {"revision": 42, "status": "Completed", "score": 88, "critical": 0, "high": 0, "medium": 4, "low": 2, "open_high_or_critical": [], "note": ""},
+  "tooling_notes": [{"kind": "builder_retry_friction", "note": "Adding server-side sort to a nested table landed only after 6 internal retries; a documented sort helper would do it in one."}],
   "app_landscape": [
     {"app": "Item Management", "app_key": "abc123", "kind": "app", "built": true, "references": ["Inventory Data"], "build_references": ["Brand Theme"], "refs": {"source": "context-service", "indexedKinds": ["entities"], "coverage": "unknown"}},
     {"app": "Inventory Data", "app_key": "def456", "kind": "app", "built": true, "references": [], "build_references": [], "refs": {"source": "stored-xre", "indexedKinds": [], "coverage": "complete"}},
@@ -1731,6 +1644,9 @@ still needs attention. Emit it LAST:
   (`patternId`, element, reason). When no analysis completed, set `status` to what
   happened (`not run`, `Failed`, `forbidden`) with the reason in `note`, and leave
   the score and counts out. Omit it for a standalone / non-ODC build.
+- **`tooling_notes` is what the OutSystems tools did to you** ("Note OutSystems tool
+  friction in your `BuildReport`" above), for the orchestrator only: it never goes in the
+  Implementation Report. `[]` when there is nothing to note.
 - **`mentor_conversations` lists every distinct `conversation_id` + `app_key` pair from
   this delegation.** A session holds several conversations (each `fresh_context` chunk
   starts one), and a run that touched two apps gives two pairs. `conversation_id` is the
