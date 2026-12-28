@@ -41,11 +41,13 @@ def test_the_workflow_is_identical_in_every_doc(doc):
     "a report without its result, or without the reason it wasn't checked, is incomplete",
     "that is not a result",
     "go on until one comes back short",
+    "Fix every finding in what this task built or changed, whatever its severity",
+    "a finding being Medium or Low, is not a reason",
     "Never change who can open a screen to clear a finding",
     "don't fix them unasked",
     "keep the same rows, order, totals, messages and record locks",
     "Publish the fixes once the user confirms",
-    "Stop after two rounds of fixes",
+    "Repeat until every finding left has its reason, and stop when a round clears nothing more",
     "Don't give a score or a count you didn't read",
 ])
 def test_the_workflow_keeps_its_rules(rule):
