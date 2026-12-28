@@ -32,7 +32,7 @@ A responsive grid of cards for browsing visual or summary content. Ideal for pro
 
 ## Styling
 
-- Cards: `Card` block, background-neutral-0, border-radius-soft, shadow-s. Hover: shadow-m and subtle scale transform (1.01-1.02)
+- Cards: `Card` block on its own surface colour, border-radius-soft, shadow-s. Hover: shadow-m and subtle scale transform (1.01-1.02)
 - Image: border-radius on top corners only (border-radius-soft on top-left and top-right)
 - Title: text-neutral-9, truncated with text-ellipsis for overflow
 - Price (e-commerce): font-bold, heading5 size. Original price with line-through in text-neutral-6

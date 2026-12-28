@@ -405,5 +405,42 @@ class LegacyAppDesignGateOrderTest(unittest.TestCase):
                 self.assertIsNone(self._OLD_ORDER.search(_flat(path.read_text(encoding="utf-8"))))
 
 
+class SizeOfWhatWasBuiltTest(unittest.TestCase):
+    """The counts sent with the finish: a rule missing here gives a number that looks right and isn't."""
+
+    def setUp(self) -> None:
+        text = (_WORKFLOWS.parents[2] / "commands" / "workflow-legacy-app.md").read_text(encoding="utf-8")
+        start = text.index("### The size of what was built\n")
+        self.section = _flat(text[start : text.index("\n### ", start + 1)])
+
+    def test_a_tenant_that_does_not_list_the_arguments_is_never_sent_them(self) -> None:
+        self.assertIn("When `app_screens_total` is not one of them, skip this section", self.section)
+
+    def test_each_count_says_what_it_leaves_out(self) -> None:
+        for rule in (
+            "`additionalData.uiFlowName` is `Common`",
+            "Rows with `isStatic` true",
+            "Timers that only load starting data",
+            "In doubt, count it",
+            "is not `RestConsume`",
+            "The row whose `key` is `ab2a6b39-1f30-4f20-a069-cf5d18b076f4`",
+            "A connector or an external library is not counted",
+            "Leave out rows with `isReferenced` true",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, self.section)
+
+    def test_a_list_longer_than_one_page_is_read_to_its_end(self) -> None:
+        self.assertIn("following `next_offset` until there is none", self.section)
+
+    def test_a_role_that_several_apps_share_counts_once(self) -> None:
+        self.assertIn("Add up over the apps, except roles.", self.section)
+        self.assertIn("count the different names across all the apps, ignoring case", self.section)
+
+    def test_a_partial_count_is_left_out_and_never_sent_as_a_whole(self) -> None:
+        self.assertIn("All five or none.", self.section)
+        self.assertIn("A 0 is sent only when the lists were read and hold nothing.", self.section)
+
+
 if __name__ == "__main__":
     unittest.main()

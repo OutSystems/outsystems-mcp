@@ -24,6 +24,8 @@ Layouts live in the **app's own `Layouts` flow** (not in the OutSystemsUI librar
 
 ## Placeholder structure
 
+Official overview of screens, layouts and their placeholders, in plain text: https://outsystems-ui.outsystems.com/llms-platform.txt (its links to success.outsystems.com are pages for people; an agent gets only a "JavaScript is required" shell there). Layout markup is the template's own: place content in the placeholders, never rebuild the layout.
+
 ### `LayoutSideMenu`
 
 | Placeholder | Required content | Notes |
@@ -78,7 +80,7 @@ The screen title goes in the `Title` placeholder using `AdvancedHtml` with `Tag=
 - ❌ **Putting a logo / brand image / user avatar inside the `Header` placeholder.** Edit `Common/ApplicationTitle` and `Common/UserInfo` instead.
 - ❌ **Hand-rolling a brand wordmark as an `AdvancedHtml h1` + styled `Text`** elsewhere in the screen. `Common/ApplicationTitle` already exists with the binding.
 - ❌ **Putting the notification bell / mailbox icon / chrome icons in the `Header` placeholder.** They belong in `Common/UserInfo` (right side of top bar).
-- ❌ **Defaulting to `LayoutBlank`** because the design "looks too custom." A bespoke visual treatment goes via theme variable overrides + `ExtendedClass`, not a custom layout shell.
+- ❌ **Defaulting to `LayoutBlank`** because the design "looks too custom." A bespoke visual treatment goes via the brand colours, design classes and `ExtendedClass`, not a custom layout shell.
 - ❌ **Putting the screen title as plain text in `MainContent`.** Use the `Title` placeholder with `AdvancedHtml Tag="h1"`.
 - ❌ **Skipping empty placeholders in `LayoutTopMenu`** — all 6 must be present in order.
 - ❌ **Using `Container` to mimic a layout** (`Container > Container > Container` to fake the grid). Loses responsive behavior, theme integration, accessibility roles.

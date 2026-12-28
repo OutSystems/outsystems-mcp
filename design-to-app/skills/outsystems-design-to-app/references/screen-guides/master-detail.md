@@ -26,7 +26,7 @@ A split-panel layout showing a selectable list on one side and the selected reco
 ## Styling
 
 - List items: padding-s vertically, border-bottom divider between items
-- Selected item: background-primary with text-neutral-0, or background-neutral-2 for subtle highlight
+- Selected item: background-primary with white text (a design class), or a subtle grey highlight
 - List hover: background-neutral-1 on hover
 - Detail panel: `Card` block or plain background with padding
 - Split gap: minimal (on the `ColumnsSmallLeft` fallback, `GutterSize = Small` or `None`), with a vertical border separator

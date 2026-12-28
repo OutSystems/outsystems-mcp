@@ -12,7 +12,7 @@
 
 **Defect:** a data grid header renders in a default colour regardless of the source. The real source header might be dark (solid brand colour) or light (a faint `rgba(...,0.05)` tint + bottom border).
 
-**Fix:** state the source's header colour explicitly: in the anatomy, put the source's ACTUAL header background and text color on the table-header node's `class=`. A faint-alpha background is a deliberately LIGHT header; honour it. **Contrast:** a light header needs dark text, a dark header needs white text. A faint-alpha bg reads as near-white over the grid, so it needs dark text even though the raw rgba has low luminance.
+**Fix:** state the source's header colour explicitly: in the anatomy, put the source's ACTUAL header background and text colour in a design class on the table with `"part": "the header row"`. A faint-alpha background is a deliberately LIGHT header; honour it. **Contrast:** a light header needs dark text, a dark header needs white text. A faint-alpha bg reads as near-white over the grid, so it needs dark text even though the raw rgba has low luminance.
 
 ## Pattern 3 — Upload widget loses its styled drop-zone
 

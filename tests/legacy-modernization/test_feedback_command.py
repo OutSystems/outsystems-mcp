@@ -1,4 +1,4 @@
-"""The /feedback command sends text and ids only, and only after the user says yes.
+"""The /legacy-modernization:feedback command sends text and ids only, and only after the user says yes.
 
 Run with: python3 -m pytest tests/legacy-modernization
 """
@@ -57,5 +57,5 @@ def test_it_checks_access_with_the_agreed_message(text):
 def test_every_place_that_lists_the_commands_lists_this_one():
     overview = ROOT / "skills" / "legacy-modernization-overview" / "references"
     assert "| `/legacy-modernization:feedback` |" in (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "| `/feedback` |" in (overview / "overview.md").read_text(encoding="utf-8")
-    assert "<code>/feedback</code>" in (overview / "overview.html").read_text(encoding="utf-8")
+    assert "| `/legacy-modernization:feedback` |" in (overview / "overview.md").read_text(encoding="utf-8")
+    assert "<code>/legacy-modernization:feedback</code>" in (overview / "overview.html").read_text(encoding="utf-8")

@@ -35,7 +35,7 @@ A list of messages, alerts, or actionable items with read/unread state managemen
 ## Styling
 
 - Unread items: font-semi-bold title, background-neutral-1, or 3px left border in primary color
-- Read items: regular font weight, background-neutral-0
+- Read items: regular font weight, the list's normal surface colour
 - Timestamps: text-neutral-6, font-size-xs, right-aligned
 - Hover state: background-neutral-1, reveal action icons
 - Badge count: small rounded badge on the nav icon/tab with error or primary background color

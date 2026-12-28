@@ -4,7 +4,7 @@ description: >-
 argument-hint: optional feedback text (leave empty to be asked)
 ---
 
-# /feedback
+# /legacy-modernization:feedback
 
 Send the user's feedback on Legacy Modernization to OutSystems, as text.
 

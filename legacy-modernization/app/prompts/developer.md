@@ -942,8 +942,8 @@ canvas Tests tab.
 
 - **The server's replay is the run.** Each failure gets a second try on its own unless the
   report lists it under "Not retried"; one that then passes is listed as flaky, with its
-  first failure. A flaky test passed: don't re-run the suite for it, but look into one that
-  is flaky again. Fix or report only the `FAIL` lines. Call `mcp__tests__run_screen_tests`
+  first failure. A flaky test is not a pass: fix it as "Every test you save passes" (below)
+  says, without re-running the suite just to see it green. Call `mcp__tests__run_screen_tests`
   yourself only to re-check a few tests while diagnosing a `FAIL`, or for a build with no
   publish.
 - **Write them once, when the screen first publishes, all in ONE call.** Drive the new
