@@ -59,3 +59,11 @@ def test_every_place_that_lists_the_commands_lists_this_one():
     assert "| `/legacy-modernization:feedback` |" in (ROOT / "README.md").read_text(encoding="utf-8")
     assert "| `/legacy-modernization:feedback` |" in (overview / "overview.md").read_text(encoding="utf-8")
     assert "<code>/legacy-modernization:feedback</code>" in (overview / "overview.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("manifest", [".cursor-plugin/marketplace.json", "legacy-modernization/.cursor-plugin/plugin.json"])
+def test_the_cursor_manifests_name_no_feedback_command(manifest):
+    # What Cursor calls a plugin command is unchecked, and `/feedback` may be another one.
+    description = (ROOT.parent / manifest).read_text(encoding="utf-8")
+    assert "feedback to OutSystems" in description
+    assert "feedback)" not in description
