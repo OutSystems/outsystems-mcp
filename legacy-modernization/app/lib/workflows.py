@@ -214,7 +214,7 @@ def _migration_nodes(source: str) -> list[dict]:
             "no soft 'closer to Figma' remold loops. This step owns ALL the work: do your "
             "own smoke checks and fix everything you find BEFORE marking the "
             "step done, including every ODC Code Quality finding, whatever its "
-            "severity, on the revision you hand over (developer playbook, 'Code "
+            "severity, in what this run built or changed (developer playbook, 'Code "
             "Quality before handoff') — the Validator that follows only scores, it never "
             "fixes; anything you leave broken becomes a FAIL at the gate and "
             "loops the whole step back to you. Keep the north-star (macro) plan "

@@ -409,7 +409,7 @@ Mentor's self-check has repeatedly reported "all items pass" on screens with vis
 
 ### Step 6c: Code quality check (MANDATORY)
 
-Once the last publish has landed, follow the main `outsystems` skill's "Check code quality after a build" workflow on the live revision. Send its fixes as one targeted turn on the same session, with the batch prompt's rules, and re-check the look of any screen a fix touched. Screens the design leaves open to everyone stay open.
+Once the last publish has landed, follow the main `outsystems` skill's "Check code quality after a build" workflow on the live revision. Send its fixes as targeted turns on the same session, with the batch prompt's rules, and re-check the look of any screen a fix touched. Screens the design leaves open to everyone stay open.
 
 ### Step 7: Report to the user (4–6 lines)
 

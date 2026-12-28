@@ -1534,8 +1534,10 @@ handoff on an ODC build (each loop of the `agent` step included):
    minutes counts the same way.
    Page through every finding (`limit` 25, then `offset`) before you count anything:
    `summary` counts only the page it returns.
-3. **Fix every finding, whatever its severity**, Critical and High first, in Mentor
-   turns, as you fix a failing check. `mcp__outsystems__code_quality_pattern_info` on a
+3. **Fix every finding in what this run built or changed, whatever its severity**,
+   Critical and High first, in Mentor turns, as you fix a failing check. In an app that
+   existed before the run, findings in what you didn't touch are the user's call: list
+   them in `pending` as an offer, and don't fix them unasked. `mcp__outsystems__code_quality_pattern_info` on a
    finding's `patternId` says what the pattern checks and how to solve it: call it once
    per pattern, not per finding, and use only the fix it describes. Then publish, and analyse the new
    revision the same way to confirm they are gone. Repeat until every finding left has
@@ -1549,7 +1551,7 @@ handoff on an ODC build (each loop of the `agent` step included):
    clear them: that breaks the validator, which drives the app signed out. List them
    under `open_findings` with the reason "screens public until the user
    activates sign-in"; they clear when the user activates it. Any other finding on
-   those screens is still yours to fix.
+   those screens is yours to fix, within the same limit.
 4. **A fix must not change what the app does.** Tell Mentor to keep the same rows,
    order, totals, messages and record locks, and drive the screens and actions the
    fixes touched again: a rewritten query can pass validation and still return wrong

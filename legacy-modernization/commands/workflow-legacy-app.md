@@ -192,7 +192,7 @@ someone else made. A run with nobody to ask stops at the first creation and says
    step owns all fixes: smoke it yourself before marking it done, and that includes ODC
    Code Quality: the `developer` analyses the revision it hands back
    (`code_quality_analysis_submit`, then `code_quality_analysis_request_status`) and fixes
-   every finding, Critical and High first ("Code Quality before handoff" in
+   every finding in what the run built or changed, Critical and High first ("Code Quality before handoff" in
    `app/prompts/developer.md`). **Screens before rules:**
    when the `developer` hands back with every screen published and the rules pending, tell
    the user they can click through every screen and say what's wrong or missing, then

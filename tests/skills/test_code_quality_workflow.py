@@ -76,11 +76,12 @@ def test_the_status_watchers_can_poll_an_analysis():
 def test_the_legacy_modernization_developer_fixes_every_severity():
     plugin = "legacy-modernization/"
     playbook = " ".join(read(plugin + "app/prompts/developer.md").split())
-    assert "**Fix every finding, whatever its severity**" in playbook
+    assert "**Fix every finding in what this run built or changed, whatever its severity**" in playbook
+    assert "don't fix them unasked" in playbook
     assert "or a finding being Medium or Low, is not a reason" in playbook
     assert "stop when a round clears nothing more" in playbook
     for path in ["app/prompts/developer.md", "app/prompts/reporter.md", "app/lib/workflows.py",
-                 "agents/developer.md", "commands/workflow-legacy-app.md"]:
+                 "agents/developer.md", "agents/reporter.md", "commands/workflow-legacy-app.md"]:
         text = " ".join(read(plugin + path).split())
         assert "open_high_or_critical" not in text, path
         assert "every Critical and High finding" not in text, path
