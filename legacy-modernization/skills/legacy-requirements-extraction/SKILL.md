@@ -3,7 +3,7 @@ name: legacy-requirements-extraction
 description: >-
   Extract a requirements spec collection (13 domain slices, manifest.json, requirements.json and a Business Spec) from a legacy application's source code (Lotus Notes .dxl, AB Suite .pmodel, MS Access, AS/400 (DDS, RPG and CL source), AS/400 with CA 2E / Synon model exports, COBOL, Java, .NET or Node.js) through the modernize_* tools on the user's OutSystems MCP. Use whenever the user points at legacy source and asks to extract, generate, derive or write its specs, requirements, business specification, documentation or "what the app does", or to analyse it before a migration, even if they never type /extract-requirements. Not for: building a new app from a brief or a design, with no legacy source -> outsystems-spec-driven-build or outsystems-design-to-app; an already-extracted spec collection to build from -> the /workflow-legacy-app command.
 license: MIT
-compatibility: Any Agent Skills host with an OutSystems MCP whose tenant is enabled for legacy extraction (the modernize_* tools). Needs a shell to zip a source tree and HTTP PUT a presigned upload. No scripts — pure guidance.
+compatibility: Any Agent Skills host with an OutSystems MCP whose tenant is enabled for legacy extraction (the modernize_* tools). Needs a shell to zip a source tree and HTTP PUT a presigned upload. Needs python3 to check the staged copy for personal values and secrets.
 allowed-tools: Read Glob Bash Write Skill TodoWrite mcp__outsystems__auth_status mcp__plugin_outsystems_outsystems__auth_status mcp__outsystems__authenticate mcp__plugin_outsystems_outsystems__authenticate mcp__outsystems__modernize_session_start mcp__plugin_outsystems_outsystems__modernize_session_start mcp__outsystems__modernize_upload_url_create mcp__plugin_outsystems_outsystems__modernize_upload_url_create mcp__outsystems__modernize_source_upload mcp__plugin_outsystems_outsystems__modernize_source_upload mcp__outsystems__modernize_run_start mcp__plugin_outsystems_outsystems__modernize_run_start mcp__outsystems__modernize_run_get mcp__plugin_outsystems_outsystems__modernize_run_get mcp__outsystems__modernize_session_close mcp__plugin_outsystems_outsystems__modernize_session_close
 metadata:
   version: "1.0.0"
@@ -49,7 +49,7 @@ step, so a skills-only install can still run the extraction.
   stop. See [Authorize before you run](../../README.md#authorize-before-you-run).
   Never report an unauthenticated server as a missing feature, a disabled
   tenant or an outage, and never work around it.
-- **Check the installed skills are current.** Plugin version of this copy: `3.9.0`.
+- **Check the installed skills are current.** Plugin version of this copy: `3.11.0`.
   Read the latest released version from the plugin's `.claude-plugin/plugin.json`:
   `gh api repos/OutSystems/outsystems-mcp/contents/legacy-modernization/.claude-plugin/plugin.json --jq .content | base64 --decode`,
   or, without `gh`, `curl -fsSL https://raw.githubusercontent.com/OutSystems/outsystems-mcp/main/legacy-modernization/.claude-plugin/plugin.json`.
@@ -144,7 +144,37 @@ step, so a skills-only install can still run the extraction.
      `.git`, `.venv`, `node_modules`, `__pycache__`, `generated-specs`, `.modernize`,
      `reports`, `agent-spec`, `previews`, `.chat_state`, `.claude` and `.cursor`
      (`.chat_state` can hold sign-in tokens).
-   - A single file that is not a `.dxl` goes as it is.
+   - **Take real data out of the copy.** Do this on the staging copy before zipping it; a single
+     file is first copied into its own staging directory. Never change, move or delete anything in
+     the user's own folder.
+     - Leave out of the copy what the extraction doesn't need: table data exports, database dumps
+       and backups, logs, crash dumps, `.env` files and key files.
+     - These are source, not data exports, so keep them: `.dxl` (redacted), `.pmodel`, Access
+       `SaveAsText` files, CA 2E / Synon model exports, AS/400 catalog exports (spreadsheets too),
+       SQL schema scripts, and lookup or code tables.
+     - In test records, seed data and comments, replace real personal values (names, emails,
+       phones, addresses, account, card and ID numbers) and secrets with made-up ones of the same
+       type and length.
+     - Never change code, table or field names, screen or message texts, business constants,
+       code-table values, or anything the extraction could read as a rule.
+     - Use the plugin's `mask_source_copy.py`. Find it with `Glob` `**/mask_source_copy.py` under
+       `${CLAUDE_PLUGIN_ROOT}` when that is set, otherwise under the folder these instructions came
+       from, never inside the source. `python3 <script> scan <copy>` lists data files, matches as
+       `file:line:column kind`, and files it could not check. It never prints a value. A listed
+       data file is only a candidate: keep configuration and source, such as `package.json`.
+     - Then `python3 <script> mask <copy> --original <source> --pick <match>` for each match you
+       confirmed (`file`, `file:line` or `file:line:column`), and `--span file:line:first-last` for
+       what patterns can't find (names, addresses, fixed-width fields). It keeps each file's byte
+       length, lines and encoding. Don't edit the files any other way.
+     - Find candidates by file name and search. Don't read whole files for this, and never repeat a
+       real value in the conversation. If you aren't sure, ask. If the script can't run, don't
+       upload. If it refuses a file, leave that file unchanged and tell the user.
+     - Before uploading, always list what you left out, changed and couldn't check (file, line,
+       kind, never the value) and wait for the user's OK. The list stays on their machine. Tell
+       them this reduces personal data and doesn't guarantee none is left.
+     - When nobody can answer (a headless or scheduled run), don't upload and don't wait: end the
+       run, keep the copy, and report that the extraction didn't start because nobody confirmed
+       the list.
    - When the session takes presigned uploads, get a URL from
      `modernize_upload_url_create` for the prepared file's exact size in bytes, then
      HTTP `PUT` its raw bytes to that URL with the headers it returns. The URL is signed
