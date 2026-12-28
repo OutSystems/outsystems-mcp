@@ -1534,11 +1534,14 @@ handoff on an ODC build (each loop of the `agent` step included):
    minutes counts the same way.
    Page through every finding (`limit` 25, then `offset`) before you count anything:
    `summary` counts only the page it returns.
-3. **Fix every Critical and High finding** in Mentor turns, as you fix a failing
-   check. `mcp__outsystems__code_quality_pattern_info` on a finding's `patternId`
-   says what the pattern checks and how to solve it: call it once per pattern, not
-   per finding, and use only the fix it describes. Then publish, and analyse the new
-   revision the same way to confirm they are gone.
+3. **Fix every finding in what this run built or changed, whatever its severity**,
+   Critical and High first, in Mentor turns, as you fix a failing check. In an app that
+   existed before the run, findings in what you didn't touch are the user's call: list
+   them in `pending` as an offer, and don't fix them unasked. `mcp__outsystems__code_quality_pattern_info` on a
+   finding's `patternId` says what the pattern checks and how to solve it: call it once
+   per pattern, not per finding, and use only the fix it describes. Then publish, and analyse the new
+   revision the same way to confirm they are gone. Repeat until every finding left has
+   its reason, and stop when a round clears nothing more.
 
    **Except the findings the public screens cause.** While authentication is
    wired-not-activated (see "Authentication: wire it, keep screens public, let the user
@@ -1546,16 +1549,22 @@ handoff on an ODC build (each loop of the `agent` step included):
    each server call those screens make can raise
    `ServerCallExposedOnScreenAccessibleToEveryone` (Critical). Don't close the screens to
    clear them: that breaks the validator, which drives the app signed out. List them
-   under `open_high_or_critical` with the reason "screens public until the user
-   activates sign-in"; they clear when the user activates it. Any other Critical or
-   High finding on those screens is still yours to fix.
-4. **Medium and Low findings** are fixed when the fix is small and safe (an unused
-   variable, a missing record limit, `List.Empty` instead of a count). Leave the rest
-   and list them by pattern.
+   under `open_findings` with the reason "screens public until the user
+   activates sign-in"; they clear when the user activates it. Any other finding on
+   those screens is yours to fix, within the same limit.
+4. **A fix must not change what the app does.** Tell Mentor to keep the same rows,
+   order, totals, messages and record locks, and drive the screens and actions the
+   fixes touched again: a rewritten query can pass validation and still return wrong
+   data. On a SQL node, Max. Records only cuts what is returned, so the record limit is
+   a `LIMIT` in the statement.
+5. **Leave a finding only when its fix would change what the app does or go against
+   what the user or the spec asks for.** A fix being large, or a finding being Medium
+   or Low, is not a reason. List what you leave under `open_findings`, by pattern, with
+   the elements and the reason.
 
-A Critical or High finding you cannot fix goes in `pending` with the pattern, the
-element and why. When the tools are missing, the analysis fails twice, or the service
-answers 403 (`code_quality_forbidden`: the user lacks the `CodeQualityManage`
+A finding you could not fix, or did not reach within your time budget, goes in `pending`
+with the pattern, the element and why, so the next developer continues there. When the
+tools are missing, the analysis fails twice, or the service answers 403 (`code_quality_forbidden`: the user lacks the `CodeQualityManage`
 permission), say so in the `BuildReport` and carry on: never report a score you did
 not read. Mind the limit of 10 submits a minute per organization: one submit per
 revision. A rate-limit answer (a `RateLimitedError`, the service's HTTP 429) is not a
@@ -1604,7 +1613,7 @@ still needs attention. Emit it LAST:
   "auth": "wired-not-activated",
   "ao_inventory": {"screens": 3, "entities": 2, "api_methods": 0, "odc_events": 0},
   "screen_tests": "Screen tests: 6/6 PASS after revision 42",
-  "code_quality": {"revision": 42, "status": "Completed", "score": 88, "critical": 0, "high": 0, "medium": 4, "low": 2, "open_high_or_critical": [], "note": ""},
+  "code_quality": {"revision": 42, "status": "Completed", "score": 88, "critical": 0, "high": 0, "medium": 1, "low": 0, "open_findings": [{"patternId": "LargeImages", "elements": ["Logo"], "reason": "the user asked for this logo file"}], "note": ""},
   "tooling_notes": [{"kind": "builder_retry_friction", "note": "Adding server-side sort to a nested table landed only after 6 internal retries; a documented sort helper would do it in one."}],
   "app_landscape": [
     {"app": "Item Management", "app_key": "abc123", "kind": "app", "built": true, "references": ["Inventory Data"], "build_references": ["Brand Theme"], "refs": {"source": "context-service", "indexedKinds": ["entities"], "coverage": "unknown"}},
@@ -1640,9 +1649,9 @@ still needs attention. Emit it LAST:
   revision it ran on; any `FAIL` still open goes in `pending` too. Omit it for a standalone /
   non-ODC build. `code_quality` is the last Code Quality analysis of `revision`
   (see "Code Quality before handoff"): its status, score and finding counts by
-  severity, counted across every page, and each Critical or High finding still open
-  (`patternId`, element, reason). When no analysis completed, set `status` to what
-  happened (`not run`, `Failed`, `forbidden`) with the reason in `note`, and leave
+  severity, counted across every page, and in `open_findings` every finding still open,
+  grouped by pattern (`patternId`, elements, reason). When no analysis completed, set
+  `status` to what happened (`not run`, `Failed`, `forbidden`) with the reason in `note`, and leave
   the score and counts out. Omit it for a standalone / non-ODC build.
 - **`tooling_notes` is what the OutSystems tools did to you** ("Note OutSystems tool
   friction in your `BuildReport`" above), for the orchestrator only: it never goes in the

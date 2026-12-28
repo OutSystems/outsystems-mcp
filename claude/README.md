@@ -22,6 +22,7 @@ The skills call the tools of your tenant's OutSystems MCP server, which OutSyste
 - **Apps:** `app_list`, `app_info`, `app_refs`, `app_revisions`, `app_revision_release`, `app_revision_set_commit_message`, `app_health`, `app_logs`, `app_traces`
 - **Mentor**, which edits, creates and publishes apps: `mentor_start_session`, `mentor_prompt`, `mentor_get_run`, `mentor_get_event`, `mentor_request_upload`, `mentor_cancel_prompt`, `mentor_close_session`
 - **Builds and publications:** `build_list`, `publish_status`, `publish_logs`
+- **Code Quality:** `code_quality_analysis_submit`, `code_quality_analysis_request_status`, `code_quality_pattern_info`
 - **Context Service**, read-only lookups over the tenant's elements: `context_search`, `context_graph`, `context_entities`, `context_actions`, `context_screens`, `context_structures`, `context_roles`, `context_themes`, `context_connections`, `context_agents`
 - **Deployments:** `deploy_start`, `deploy_status`, `deploy_list`, `deploy_messages`, `deploy_logs`, `deploy_rollback`, `deploy_impact`, `deploy_impact_status`
 - **Environments and portfolios:** `env_list`, `env_info`, `env_health`, `env_apps`, `env_app`, `env_deploy_history`, `portfolio_list`
