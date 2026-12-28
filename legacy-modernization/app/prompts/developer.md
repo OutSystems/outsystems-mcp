@@ -1452,8 +1452,8 @@ tokens, personal data, and pasted source or OML. Quote an error's **code**, not 
 text, which can echo any of those. If a note makes no sense without that detail, say so in
 the note, without giving the detail.
 
-One entry per kind per build task, except `capability_gap`: one per distinct gap. Notes
-never go in the plan, never block a publish and never delay a poll. `[]` when there is
+One entry per kind per build task, except `capability_gap` and `tool_failure`: one per
+distinct gap or failure. Notes never go in the plan, never block a publish and never delay a poll. `[]` when there is
 nothing to say.
 
 **The six categories are for friction that a call which *worked* leaves behind.** They
