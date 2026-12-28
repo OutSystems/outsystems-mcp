@@ -33,7 +33,7 @@ For image-heavy content (products, assets, team members), replace the table with
 
 ## Styling
 
-- Table: striped rows for readability (table-row-stripping). Compact rows (table-row-small) for data-dense views
+- Table: striped rows for readability, compact rows for data-dense views (the table's own options, or a design class with a `part` such as "every other row")
 - Status column: use tag/badge pattern with semantic background color (success for active, warning for pending, error for blocked, neutral for draft)
 - Action links: small buttons or text links. Destructive actions (delete) visually separated or confirmable
 - Filter bar: margin-bottom-base between filter row and table

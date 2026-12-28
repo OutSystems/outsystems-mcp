@@ -1,0 +1,80 @@
+/* The viewer's own screens: the folder picker, its messages, and the header
+   actions. The view itself is styled by style.css (which "Save as HTML"
+   copies into the saved file); this file is not copied. */
+.landing {
+  height: 100vh; overflow-y: auto;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 56px 24px;
+  background: radial-gradient(circle at 50% 0%, rgba(255, 61, 82, 0.06) 0%, transparent 55%), var(--os-bg);
+}
+.landing-card { width: 100%; max-width: 640px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.landing .mark {
+  width: 64px; height: 64px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--os-red) 0%, var(--os-red-dark) 100%);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; color: white; font-size: 28px;
+  box-shadow: 0 10px 40px var(--os-red-glow);
+}
+.landing h1 { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+.landing h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; letter-spacing: -0.01em; }
+.landing p { margin: 0; color: var(--os-text-muted); line-height: 1.55; font-size: 14px; }
+.landing code {
+  background: var(--os-card); padding: 1px 6px; border-radius: 5px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px;
+  border: 1px solid var(--os-border); color: var(--os-text); word-break: break-all;
+}
+.drop-zone {
+  width: 100%; margin-top: 8px; padding: 26px 22px;
+  border: 1.5px dashed var(--os-border-strong); border-radius: 14px; background: var(--os-bg-2);
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  transition: border-color 120ms, background 120ms;
+}
+body.is-dragging .drop-zone { border-color: var(--os-red); background: rgba(255, 61, 82, 0.06); }
+.drop-zone p b { color: var(--os-text); }
+.landing .hint { font-size: 12px; color: var(--os-text-dim); }
+.landing .privacy { font-size: 12px; }
+.landing .privacy b { color: var(--os-text); }
+button.primary, button.secondary {
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 9px; padding: 9px 16px;
+}
+button.primary {
+  background: linear-gradient(135deg, var(--os-red) 0%, var(--os-red-dark) 100%);
+  border: 1px solid var(--os-red); color: white; box-shadow: 0 6px 20px var(--os-red-glow);
+}
+button.primary:hover { filter: brightness(1.08); }
+button.secondary { background: var(--os-card-2); border: 1px solid var(--os-border); color: var(--os-text); }
+button.secondary:hover { border-color: var(--os-red); color: var(--os-red); }
+button:focus-visible { outline: 2px solid var(--os-red); outline-offset: 2px; }
+
+.status {
+  width: 100%; margin-top: 6px; text-align: left;
+  background: var(--os-card); border: 1px solid var(--os-border); border-radius: 12px; padding: 16px 18px;
+}
+.status.is-error { border-color: #7C4A1E; background: #1E140E; }
+.status p { font-size: 13px; margin-bottom: 10px; }
+.status pre {
+  margin: 0 0 12px; padding: 10px 12px; max-height: 320px; overflow: auto;
+  background: var(--os-bg); border: 1px solid var(--os-border); border-radius: 8px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; line-height: 1.5;
+  color: var(--os-text); white-space: pre-wrap; word-break: break-word;
+}
+.status .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.status ul { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.status li {
+  background: var(--os-bg-2); border: 1px solid var(--os-border); border-radius: 8px; padding: 9px 11px;
+  font-size: 12px; color: var(--os-text-muted);
+}
+.status li .name { color: var(--os-text); font-family: 'JetBrains Mono', ui-monospace, monospace; word-break: break-all; }
+.status li .folder { display: block; margin-top: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; word-break: break-all; }
+.status li button.choice {
+  width: 100%; text-align: left; background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 0;
+}
+.status li:hover { border-color: var(--os-border-strong); }
+.status .small { font-size: 11px; padding: 4px 9px; border-radius: 6px; font-weight: 500; }
+
+.header-actions { display: flex; gap: 8px; align-items: center; }
+.header-actions button {
+  background: var(--os-card-2); border: 1px solid var(--os-border); color: var(--os-text);
+  border-radius: 8px; padding: 7px 12px; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap;
+}
+.header-actions button:hover { border-color: var(--os-red); color: var(--os-red); }

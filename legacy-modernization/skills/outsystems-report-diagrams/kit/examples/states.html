@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>states</title>
+<style>body{margin:0;background:#fff}#d svg{display:block}</style>
+<div id="d"></div>
+<script src="../diagram-kit.js"></script>
+<script>
+// Synthetic example (Northwind Traders is a made-up client).
+DiagramKit.render("states", {
+  eyebrow: "Northwind Orders · Workflows", title: "Order lifecycle", subtitle: "Status values on Order and who moves an order between them",
+  states: [{ id: "draft", label: "Draft", app: "Order Desk" }, { id: "await", label: "Awaiting approval", app: "Order Desk" }, { id: "approved", label: "Approved", app: "Order Desk" },
+           { id: "rejected", label: "Rejected", app: "Order Desk" }, { id: "shipped", label: "Shipped", app: "Shipments" }],
+  start: "draft", end: ["shipped", "rejected"],
+  transitions: [
+    { from: "draft", to: "await", label: "Submit", by: "Sales" }, { from: "draft", to: "draft", label: "Save", by: "Sales" },
+    { from: "await", to: "approved", label: "Approve", by: "Approver" }, { from: "await", to: "rejected", label: "Reject", by: "Approver" },
+    { from: "approved", to: "shipped", label: "Ship", by: "Warehouse" }, { from: "await", to: "draft", label: "Return for edit", by: "Approver" },
+    { from: "rejected", to: "shipped", label: "Ship refused", refused: true }
+  ],
+  calledBy: ["Order_Submit", "Approval_Decide", "Shipment_Create"],
+  workflows: [{ name: "Approval routing", trigger: "On Order_Submit above the credit limit", steps: ["Find the region's approver", "Set Awaiting approval", "Notify the approver (UNK-004)"], app: "Order Desk" },
+              { name: "Nightly re-price", trigger: "Timer, 02:00", steps: ["Deferred by the client"], app: "Order Desk" }],
+  source: "Source: Implementation Report · section 6"
+}, document.getElementById("d"));
+</script>

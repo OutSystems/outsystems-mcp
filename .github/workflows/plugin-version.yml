@@ -4,7 +4,8 @@ name: plugin-version
 # a pull request that changes shipped plugin content raises the version.
 # It has no path filter, so it also guards a file that starts to carry the
 # version, and it reports on every pull request, so it can be a required
-# check.
+# check. It also holds the Claude plugin folder within the Claude plugin
+# directory's 500 KiB text limit.
 
 on:
   pull_request:
@@ -24,6 +25,9 @@ jobs:
 
       - name: Check the plugin version in every file that carries it
         run: bash .github/tests/plugin-version-lockstep.test.sh
+
+      - name: Check that claude/ stays within the plugin directory's text limit
+        run: bash .github/tests/claude-plugin-size.test.sh
 
   plugin-version-bump:
     if: github.event_name == 'pull_request'

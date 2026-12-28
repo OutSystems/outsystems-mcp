@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>journeys</title>
+<style>body{margin:0;background:#fff}#d svg{display:block}</style>
+<div id="d"></div>
+<script src="../diagram-kit.js"></script>
+<script>
+// Synthetic example (Northwind Traders is a made-up client).
+DiagramKit.render("journeys", {
+  eyebrow: "Northwind Orders · User journeys", title: "Journeys driven on revision 12", subtitle: "Each journey driven end to end in the browser as the role named",
+  stat: { value: "4/6", label: ["journeys", "passing · 67%"], pct: 67 },
+  groups: [
+    { name: "Sales", journeys: [
+      { id: "J1", title: "Enter an order and save it as a draft", steps: ["Open Orders", "New order, add two lines", "Save"], outcome: "Draft appears in the list", result: "pass", apps: ["Order Desk"] },
+      { id: "J2", title: "Order above the credit limit goes for approval", steps: ["Submit a 9,000 order", "Check its status"], outcome: "Status is Awaiting approval", result: "pass", apps: ["Order Desk", "User Access"] } ] },
+    { name: "Approvers", side: "right", journeys: [
+      { id: "J3", title: "Approve an order", steps: ["Open Approve order", "Approve"], outcome: "Order moves to the warehouse", result: "pass", apps: ["Order Desk"] } ] },
+    { name: "Warehouse", side: "right", journeys: [
+      { id: "J4", title: "Pick, pack and ship", steps: ["Open Shipments", "Pack list", "Ship"], outcome: "Pack list screen missing", result: "fail", apps: ["Shipments"] },
+      { id: "J5", title: "See shipments for my region", steps: ["Open Shipments"], outcome: "Only my region's rows", result: "pass", apps: ["Shipments", "User Access"] } ] },
+    { name: "Admins", side: "right", journeys: [
+      { id: "J6", title: "Add an approver to a region", steps: ["Open Regions", "Add approver"], outcome: "Needs a second admin account", result: "not observable", apps: ["User Access"] } ] }
+  ],
+  coverage: ["Create: 6 of 7 entities", "Update: 5 of 7", "Delete: 3 of 7"],
+  next: ["Build the Pack list screen, then re-drive J4", "Create a second admin account to drive J6"],
+  source: "Source: Implementation Report · section 4.3"
+}, document.getElementById("d"));
+</script>

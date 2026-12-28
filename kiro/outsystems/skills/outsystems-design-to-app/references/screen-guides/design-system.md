@@ -8,15 +8,12 @@ When adding a screen to an existing app, read its theme with the theme context l
 
 ## Brand a new app via `css_variables`
 
-Override OutSystems UI CSS variables in `design_system.theme_extensions.css_variables` (emitted into the theme's `:root`) — this is the correct way to brand a new app. Common overrides:
+Set the brand colours in `design_system.theme_extensions.css_variables` (emitted into the theme's `:root`): every OutSystems UI theme reads them. They are the only OutSystems UI variables the spec names; other app-wide looks are design classes (see [`../outsystems-ui/styles-and-utilities.md`](../outsystems-ui/styles-and-utilities.md), "The brand colours").
 
 | Variable | Purpose | Example |
 |---|---|---|
 | `--color-primary` | Brand primary color | `#2563EB` |
 | `--color-secondary` | Secondary/accent color | `#1E293B` |
-| `--border-radius-soft` | Card/input corner radius | `8px` |
-| `--space-base` | Base spacing unit | `16px` |
-| `--font-size-base` | Base font size | `14px` |
 
 ## Custom classes in `theme_extensions.classes`
 
@@ -37,6 +34,8 @@ For what utility classes and block inputs don't cover, define custom classes in 
 ```
 
 Applied on the anatomy's real blocks (a node's `class=` is its `ExtendedClass`): `<Tag Color=Green Shape=Rounded class="crm-status-active">Active</Tag>` and `<Card class="crm-kpi-card padding-m shadow-s">`. The block supplies the chip or surface; the class carries only what the design adds, and spacing/shadow stay utilities.
+
+When the design source holds its styles as CSS rules, it goes to Mentor with batch 2, so a class takes its values `from` the source's rule instead of repeating them: see [`../design-capture.md`](../design-capture.md), "The theme".
 
 ## Anti-Patterns
 

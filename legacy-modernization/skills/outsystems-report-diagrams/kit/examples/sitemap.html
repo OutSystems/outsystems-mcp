@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>sitemap</title>
+<style>body{margin:0;background:#fff}#d svg{display:block}</style>
+<div id="d"></div>
+<script src="../diagram-kit.js"></script>
+<script>
+// Synthetic example (Northwind Traders is a made-up client).
+DiagramKit.render("sitemap", {
+  eyebrow: "Northwind Orders · Screens", title: "Built site map", subtitle: "20 screens in three apps, against the Notes views they replace",
+  stat: { value: "19/20", label: ["screens", "built · 95%"], pct: 95 },
+  apps: [
+    { name: "Order Desk", note: "11 screens", flows: [{ name: "MainFlow", screens: [
+      { name: "Orders", detail: "訂單 view", status: "implemented, tested", captured: true },
+      { name: "Order detail", detail: "訂單 form", status: "implemented, tested", depth: 1 },
+      { name: "Approve order", detail: "核准視窗", status: "changed", depth: 2, back: ["Orders"] },
+      { name: "Customers", detail: "客戶資料", status: "implemented, not tested" }] }] },
+    { name: "User Access", note: "5 screens", flows: [{ name: "Admin", screens: [
+      { name: "Users", status: "implemented, tested" }, { name: "Regions", detail: "系統設定", status: "implemented, tested", depth: 1, back: ["Users"] }] }] },
+    { name: "Shipments", note: "4 screens", flows: [{ name: "Warehouse", screens: [
+      { name: "Shipments", detail: "出貨 view", status: "partial" }, { name: "Pack list", status: "not built", depth: 1 }] }] }
+  ],
+  signin: { chains: [{ name: "Sign in", steps: ["Any app", "User Access · Login", "Back to the app"] }, { name: "Sign out", steps: ["Header menu", "Logout", "Login"] }], kept: ["InvalidPermissions", "RecoverPassword"] },
+  qa: [{ name: "Round 1", result: "fail", note: "3 findings" }, { name: "Round 2", result: "pass", note: "all fixed" }],
+  gaps: ["Pack list screen not built (no decision recorded)"],
+  source: "Source: Implementation Report · section 4.1"
+}, document.getElementById("d"));
+</script>

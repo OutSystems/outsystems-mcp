@@ -5,9 +5,11 @@ description: Cross-cutting reference for OutSystems UI widgets and blocks — th
 
 # OutSystems UI — Widgets & Blocks Reference
 
-The single cross-cutting reference for OS UI domain knowledge. Use this to pick the right widget / block / pattern and to validate spec composition. For deep block-by-block detail (args + placeholders + events), drop into the matching `patterns/<category>.md`.
+The single cross-cutting reference for OS UI domain knowledge. Use this to pick the right widget / block / pattern and to validate spec composition. For which block fits a requirement and how to compose it, drop into the matching `patterns/<category>.md`; a block's inputs, placeholders and events are on its official card (below).
 
-> Stack note: OutSystems UI uses its own CSS variables on `:root` (`--color-primary`, `--space-base`, …). Customize via theme StyleSheet variable overrides — see [`styles-and-utilities.md`](styles-and-utilities.md).
+> Stack note: OutSystems UI ships more than one theme, and they read different CSS variables. The spec brands the app through `--color-primary` and styles the rest with utility and design classes — see [`styles-and-utilities.md`](styles-and-utilities.md).
+
+> Official block reference: for a block, input or placeholder these references don't cover, read https://outsystems-ui.outsystems.com/llms-blocks.txt (one card per OutSystems UI block: inputs with their defaults and allowed values, placeholders, events). The cards describe OutSystems UI 3; on a classic-theme app, treat a card that doesn't match the app like a card you can't read (state what the block must show and do, and leave the input names to Mentor). Read it as SKILL.md Step 3.0 says. Plain-text overview with the pattern catalogue: https://outsystems-ui.outsystems.com/llms-platform.txt.
 
 ## Semantic widget hierarchy (non-negotiable)
 
@@ -77,9 +79,9 @@ Some elements **must** go through the OS UI block / platform widget. CSS approxi
 
 When you have precise pixel values (widths, hex codes, radii, shadows, gradients) from a Figma file or design spec, **do NOT translate them directly into `Container` + `CustomStyle: "width: 298px; background: linear-gradient(...)"`**. The pixel spec describes the target — the implementation goes through the block + theme + extended class:
 
-- Hex color → theme variable override (`--color-primary` etc.) on the THEME's StyleSheet, applied via the block's normal styling
+- Hex color → the brand colour (`--color-primary`) or a design class in `theme_extensions`, applied via the block's `ExtendedClass`
 - Gradient → a single CSS class defined once on the theme StyleSheet, applied via `ExtendedClass="card-coral"` on the matching `Card` block — never inlined per element via `CustomStyle`
-- Radius / shadow / padding → block default args (`Card.UsePadding`) + utility classes (`border-radius-soft`, `padding-l`) + theme variable; only fall back to `CustomStyle` for the genuinely-bespoke flourish that no block expresses
+- Radius / shadow / padding → block default args (`Card.UsePadding`) + utility classes (`border-radius-soft`, `padding-l`) + a design class; only fall back to `CustomStyle` for the genuinely-bespoke flourish that no block expresses
 - Width / height → block sizing args + responsive utility classes; literal `width: 298px` is rarely justified
 
 Specifically: precise Figma values for a card-shaped, button-shaped, chart-shaped, carousel-shaped, or progress-bar-shaped region map to the corresponding block from the table above — even when the spec is exact down to the pixel.
@@ -92,7 +94,7 @@ Specifically: precise Figma values for a card-shaped, button-shaped, chart-shape
 |---|---|---|
 | `Container` styled with horizontal-scroll CSS, holding cards | `Carousel` block + `Card` blocks | [`patterns/interaction.md#carousel`](patterns/interaction.md#carousel) |
 | Two `Container`s toggled by `IsActiveTab` LocalVariable | `Tabs` + `TabsHeaderItem` + `TabsContentItem` | [`patterns/navigation.md`](patterns/navigation.md) |
-| `Container` with `box-shadow` + `border-radius` + padding mimicking a card | `Card` block | [`patterns/content.md#card`](patterns/content.md#card) |
+| `Container` with `box-shadow` + `border-radius` + padding mimicking a card | `Card` block | [`patterns/content.md#card`](patterns/content.md#card--carditem--cardbackground--cardsectioned) |
 | Hand-rolled list of `Link`/`Container` items, or raw `Link`s, directly in `LayoutSideMenu.Navigation` / `LayoutTopMenu.Header` | `Menu` block (from `Common`) in the placeholder, with `Link` widgets inside `Menu.PageLinks` | [`layouts.md`](layouts.md) |
 | `Style` or `Width` set on the `Menu`'s `PageLinks` container — or a `Container` wrapper between PageLinks and the Links | Add `Link` widgets DIRECTLY to PageLinks; don't style the container | — |
 | `Container` with icon + heading + dismiss × pretending to be a notice | `Alert` (inline) or `Notification` (toast) | [`patterns/content.md#alert`](patterns/content.md#alert) |
@@ -102,8 +104,8 @@ Specifically: precise Figma values for a card-shaped, button-shaped, chart-shape
 | Avatar built as a `Container` / image with `border-radius: 50%` (+ gradient background + initials text) | `UserAvatar` block (`Name`, `Image`, `Size`, `Color`, `Shape`, `ExtendedClass`) | [`patterns/content.md#useravatar`](patterns/content.md#useravatar) |
 | Emoji as an icon (`🏠 Home`, `💳`, `📧`) inside text, or a `Container` with `border-radius: 50%` + colored background as a fake icon stub | `Icon` widget with a Phosphor name (`house`, `credit-card`, `envelope`) and `IconSize=FontSize`; tint via `text-primary` / `text-success` etc. | — |
 | Notification badge as `Container` with `position: absolute; top: -4px; right: -4px; background: red; border-radius: 50%` overlaid on a bell icon | `IconBadge` block from `OutSystemsUI/Numbers` with the icon in the `Icon` placeholder | [`patterns/numbers.md#iconbadge`](patterns/numbers.md#iconbadge) |
-| Custom CSS variable names (`--bg-deep`, `--accent`) scoped to a wrapper class (`.dark-mode { … }`) for theming the app — written on a SCREEN's StyleSheet | Override the EXISTING OS UI variables (`--color-neutral-0`–`-10`, `--color-primary`, `--color-background-body`) at `:root` on the THEME's StyleSheet | [`styles-and-utilities.md#theming-the-app-dark-mode-full-rebrand-palette-swap`](styles-and-utilities.md#theming-the-app-dark-mode-full-rebrand-palette-swap) |
-| `LayoutBlank` + a custom flex shell on the screen StyleSheet (`.app { min-height: 100vh; display: flex }`, `.sidebar { width: 240px; position: sticky }`, `.main { flex: 1; overflow-y: auto }`) for a "highly custom" design | `LayoutSideMenu` (or `LayoutTopMenu`) + theme variable overrides for the visuals. The layout owns the shell, the theme owns the colors. | [`layouts.md#anti-patterns`](layouts.md#anti-patterns) |
+| Custom CSS variable names (`--bg-deep`, `--accent`) scoped to a wrapper class (`.dark-mode { … }`) for theming the app — written on a SCREEN's StyleSheet | The brand colours in `css_variables` and design classes in `theme_extensions`, once, on the THEME's StyleSheet | [`styles-and-utilities.md#the-brand-colours`](styles-and-utilities.md#the-brand-colours) |
+| `LayoutBlank` + a custom flex shell on the screen StyleSheet (`.app { min-height: 100vh; display: flex }`, `.sidebar { width: 240px; position: sticky }`, `.main { flex: 1; overflow-y: auto }`) for a "highly custom" design | `LayoutSideMenu` (or `LayoutTopMenu`) + the brand colours and design classes for the visuals. The layout owns the shell, the theme owns the colors. | [`layouts.md#anti-patterns`](layouts.md#anti-patterns) |
 | **Project-prefix custom class** applied to a `Container` (e.g. `class="hb-stat-card"`, `class="my-app-tile"`, `class="<prefix>-<role>"`) | The underlying `Container` is the wrong widget — spec the matching OS UI block (`Card`, `CardItem`, `Tag`, `UserAvatar`, etc.) and pass one-off visual treatment via the block's `ExtendedClass` | — |
 | **Class name applied without a matching CSS definition** in the theme StyleSheet / screen StyleSheet / block StyleSheet | Either define the class (in the theme if cross-screen, screen StyleSheet if scoped) OR spec a real OS UI block + utility classes. Undefined class references are silent no-ops — visual treatment never appears | — |
 | **Removing a chart block when no real aggregate exists** + replacing with a custom CSS donut / placeholder div | Keep the real chart and give it literal sample data points (Label / Value, colours from the design's tokens) — it keeps all its theme/legend/animation behavior | [`charts.md`](charts.md) |
@@ -161,9 +163,10 @@ A "valid" screen with no polish reads as a wireframe. Bake these gates into the 
 | Task | Load |
 |---|---|
 | Pick the right Layout block + understand its placeholders | [`layouts.md`](layouts.md) |
-| Pick a block by requirement / look up its arguments / placeholders / events | This file's "Need a specific pattern" + matching `patterns/<category>.md` |
-| Pick a utility class (spacing / color / typography / flex / shadow / radius) / look up a CSS variable / theme the app | [`styles-and-utilities.md`](styles-and-utilities.md) |
-| **Theme the app — dark mode, brand recolor, full palette swap** (override OS UI CSS variables on the THEME's StyleSheet, never on a screen's, never with invented variable names) | [`styles-and-utilities.md#theming-the-app-dark-mode-full-rebrand-palette-swap`](styles-and-utilities.md#theming-the-app-dark-mode-full-rebrand-palette-swap) |
+| Pick a block by requirement / how to compose it | This file's "Need a specific pattern" + matching `patterns/<category>.md` |
+| Look up a block's inputs / placeholders / events | Its official card in https://outsystems-ui.outsystems.com/llms-blocks.txt (SKILL.md Step 3.0) |
+| Pick a utility class (spacing / alignment / typography) / brand the app / restyle a block's own parts | [`styles-and-utilities.md`](styles-and-utilities.md) |
+| **Theme the app — brand recolor, dark or custom look** (the brand colours plus design classes on the THEME's StyleSheet, never on a screen's, never with invented variable names) | [`styles-and-utilities.md#the-brand-colours`](styles-and-utilities.md#the-brand-colours) |
 
 ## Need a specific pattern? Load the matching category file
 
@@ -199,6 +202,7 @@ Many blocks ship with placeholder children for the design-time editor. When popu
 | `Tabs` | Three `TabsHeaderItem` + three `TabsContentItem` instances | `Tabs.Header` and `Tabs.Content` |
 | `Wizard` | A few `WizardItem` instances | `Wizard.Content` |
 | `Accordion` | A few `AccordionItem` instances | `Accordion.Content` |
+| `Pagination` | A chevron icon in each | `Pagination.Previous` and `Pagination.Next` |
 | `Button` / `Link` | Default text child | Widget's own children |
 
 Add an acceptance-checklist item per block instance: *"Delete default children from `<Block>.<Placeholder>` before adding new widgets."*
@@ -207,30 +211,7 @@ Add an acceptance-checklist item per block instance: *"Delete default children f
 
 ## Reference entities (enums)
 
-Used as values for many block arguments. Reference as `Entities.<Name>.<Value>`:
-
-| Entity | Values |
-|---|---|
-| `Entities.Color` | `Primary`, `Secondary`, `Transparent`, `Neutral0`–`Neutral10`, `Red`, `Orange`, `Yellow`, `Lime`, `Green`, `Teal`, `Cyan`, `Blue`, `Indigo`, `Violet`, `Grape`, `Pink` |
-| `Entities.Position` | `Center`, `Top`, `Bottom`, `Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight` |
-| `Entities.Orientation` | `Horizontal`, `Vertical` |
-| `Entities.Direction` | `Right`, `Left` |
-| `Entities.Size` | `Small`, `Medium` |
-| `Entities.Shape` | `Rounded`, `Sharp`, `SoftRounded` |
-| `Entities.Space` | `None`, `ExtraSmall`, `Small`, `Base`, `Medium`, `Large`, `ExtraLarge`, `XXLarge` |
-| `Entities.GutterSize` | Same values as `Space`, distinct enum — use for column gaps |
-| `Entities.Trigger` | `OnHover`, `OnClick` (used by the `Tooltip.Trigger` input) |
-| `Entities.BreakColumns` | `None`, `All`, `First` (column collapse behavior per breakpoint) |
-| `Entities.Alert` | `Success`, `Error`, `Info`, `Warning` |
-| `Entities.Speed` | `Slow`, `Normal`, `Fast` |
-| `Entities.AnimationType` | `TopToBottom`, `BottomToTop`, `LeftToRight`, `RightToLeft`, `FadeIn`, `Scale`, `ScaleDown`, `Bounce`, `Spinner` |
-| `Entities.Gradient` | `LinearHorizontal`, `LinearVertical`, `LinearDiagonally`, `Radial` |
-| `Entities.AccordionIconType` | `Caret`, `PlusMinus`, `Custom` |
-| `Entities.AccordionIconPosition` | `Left`, `Right` |
-| `Entities.CarouselNavigation` | `Arrows`, `Dots`, `Both`, `None` |
-| `Entities.StackedOptions` | `Bottom`, `Top`, `None` |
-| `Entities.Steps` | `Past`, `Active`, `Next` (Wizard step status) |
-| `Entities.DatePickerTimeFormat` | `Time24hFormat`, `Time12hFormat`, `Disabled` |
+Block inputs take `Entities.<Name>.<Value>` (for example `Entities.Color.Primary`, `Entities.BreakColumns.All`). The values of every enum, with the inputs each one is used by: https://outsystems-ui.outsystems.com/osui.enums.json. `Entities.GutterSize` (column gaps) is a separate enum from `Entities.Space`, with the same values.
 
 ## Form input widgets (built-in, not blocks)
 
@@ -268,7 +249,7 @@ These are native OutSystems widgets, not OutSystems UI blocks:
 |---|---|
 | FAQ / collapsible | `Accordion` + `AccordionItem` |
 | empty / no-results | `BlankSlate` |
-| toast / notification | `Notification` (auto-dismiss) or `Alert` (inline) |
+| toast / notification | `Notification` (pop-up at a screen position) or `Alert` (inline) |
 | confirmation modal | `Popup` (native widget) |
 | date picker | `DatePicker` / `DatePickerRange` / `MonthPicker` / `TimePicker` |
 | dropdown with search | `DropdownSearch` |

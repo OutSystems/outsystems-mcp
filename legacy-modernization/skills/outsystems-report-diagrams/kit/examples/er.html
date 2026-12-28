@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>Built ER</title>
+<style>body{margin:0;background:#fff}#d svg{display:block}</style>
+<div id="d"></div>
+<script src="../diagram-kit.js"></script>
+<script>
+// Synthetic example (Northwind Traders is a made-up client).
+const L = "Long Int", T = (n) => `Text(${n})`;
+DiagramKit.render("er", {
+  eyebrow: "Northwind Orders · Data model",
+  title: "Built entity model",
+  subtitle: "Nine entities in three apps · cross-app links are Long Integer ids checked through the owner's service actions",
+  stat: { value: "9/9", label: ["entities", "built · 100%"], pct: 100 },
+  chips: ["5 FKs", "2 cross-app refs"],
+  apps: [
+    { name: "Order Desk", note: "4 entities · seed 20 customers, 30 products, 12 orders", cols: 2,
+      entities: [
+        { name: "Customer", col: 0, fields: [{ name: "Id", type: L, key: "PK" }, { name: "Name", type: T(100) }, { name: "CreditLimit", type: "Currency" }, { name: "RegionId", type: "Region Id", key: "ID" }] },
+        { name: "Order", col: 1, fields: [{ name: "Id", type: L, key: "PK" }, { name: "CustomerId", type: "Customer Id", key: "FK" }, { name: "OrderDate", type: "Date" }, { name: "Status", type: T(20) }, { name: "Total", type: "Currency" }] },
+        { name: "Product", col: 0, badge: "static", fields: [{ name: "Id", type: L, key: "PK" }, { name: "Code", type: T(12) }, { name: "UnitPrice", type: "Currency" }] },
+        { name: "OrderLine", col: 1, fields: [{ name: "Id", type: L, key: "PK" }, { name: "OrderId", type: "Order Id", key: "FK" }, { name: "ProductId", type: "Product Id", key: "FK" }, { name: "Quantity", type: "Integer" }] }
+      ],
+      relations: [{ from: "Customer", to: "Order", label: "places" }, { from: "Order", to: "OrderLine", label: "has lines" }, { from: "Product", to: "OrderLine", label: "ordered as" }] },
+    { name: "Shipments", note: "2 entities", cols: 1,
+      entities: [
+        { name: "Carrier", col: 0, badge: "static", fields: [{ name: "Id", type: L, key: "PK" }, { name: "Name", type: T(60) }] },
+        { name: "Shipment", col: 0, fields: [{ name: "Id", type: L, key: "PK" }, { name: "OrderId", type: L, key: "ID" }, { name: "CarrierId", type: "Carrier Id", key: "FK" }, { name: "ShippedOn", type: "Date" }] }
+      ],
+      relations: [{ from: "Carrier", to: "Shipment", label: "carries" }],
+      notes: [{ title: "Cross-app ids are plain Long Integers.", text: "ODC has no foreign keys across apps, so Shipments checks OrderId through an Order Desk service action." }] },
+    { name: "User Access", note: "3 entities", cols: 2,
+      entities: [
+        { name: "Region", col: 0, badge: "static", fields: [{ name: "Id", type: L, key: "PK" }, { name: "Name", type: T(50) }] },
+        { name: "UserAccount", col: 1, fields: [{ name: "Id", type: L, key: "PK" }, { name: "UserName", type: T(100) }, { name: "RegionId", type: "Region Id", key: "FK" }, { name: "OdcUserId", type: "User Id" }] },
+        { name: "ApproverRole", col: 0, badge: "new", fields: [{ name: "Id", type: L, key: "PK" }, { name: "UserAccountId", type: "UserAccount Id", key: "FK" }, { name: "Limit", type: "Currency" }] }
+      ],
+      relations: [{ from: "Region", to: "UserAccount", label: "groups" }, { from: "UserAccount", to: "ApproverRole", label: "can approve" }] }
+  ],
+  crossRefs: [
+    { from: "User Access.Region", to: "Order Desk.Customer", label: "RegionId" },
+    { from: "Order Desk.Order", to: "Shipments.Shipment", label: "OrderId" }
+  ],
+  loadOrder: ["Region, Product, Carrier", "UserAccount, Customer", "ApproverRole, Order", "OrderLine, Shipment"],
+  source: "Source: Implementation Report · section 3.4"
+}, document.getElementById("d"));
+</script>

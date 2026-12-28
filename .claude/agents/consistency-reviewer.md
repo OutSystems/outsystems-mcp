@@ -1,6 +1,6 @@
 ---
 name: consistency-reviewer
-description: Verifies that this repo's agent-facing surface - skill-doc instructions, slash-command frontmatter, and plugin manifests - accurately reflects actual behavior and stays in lockstep across the five parallel skill docs and five manifest files.
+description: Verifies that this repo's agent-facing surface - skill-doc instructions, slash-command frontmatter, and plugin manifests - accurately reflects actual behavior and stays in lockstep across the five parallel skill docs and six manifest files.
 model: inherit
 ---
 
@@ -8,7 +8,7 @@ model: inherit
 
 ## Purpose
 
-Verify that this repo's declarations match what actually happens when an agent follows them. This repo ships no server code - its product IS the text an LLM agent reads: five parallel skill documents (`claude/skills/outsystems/SKILL.md`, `kiro/outsystems/skills/outsystems/SKILL.md`, `copilot/skill.md`, `cursor/skills/outsystems/SKILL.md`, root `SKILL.md`), slash-command definitions under `claude/commands/` (frontmatter `description` / `argument-hint` plus body), and the plugin manifests that declare what ships (`claude/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, their Cursor counterparts under `cursor/`, and the Kiro Power manifest `kiro/outsystems/plugin.json`).
+Verify that this repo's declarations match what actually happens when an agent follows them. This repo ships no server code - its product IS the text an LLM agent reads: five parallel skill documents (`claude/skills/outsystems/SKILL.md`, `kiro/outsystems/skills/outsystems/SKILL.md`, `copilot/skill.md`, `cursor/skills/outsystems/SKILL.md`, root `SKILL.md`), slash-command definitions under `claude/commands/` (frontmatter `description` / `argument-hint` plus body), and the plugin manifests that declare what ships (`claude/.claude-plugin/plugin.json`, `design-to-app/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, their Cursor counterparts under `cursor/`, and the Kiro Power manifest `kiro/outsystems/plugin.json`).
 
 A wrong instruction here is the same defect class as a wrong status code in a service repo, with one difference that raises the stakes: the reader is a machine that will act on the instruction immediately, with no human sanity check between the promise and the action. Treat every skill doc, command file, and manifest field as a contract, not as copy.
 
@@ -46,7 +46,7 @@ From the diff, categorize what's new or changed:
 
 - **Skill-doc instructions**: any of the five skill docs
 - **Slash commands**: `claude/commands/*.md` frontmatter (`description`, `argument-hint`) or body
-- **Plugin manifests**: `claude/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `cursor/.cursor-plugin/plugin.json`, `.cursor-plugin/marketplace.json`, `kiro/outsystems/plugin.json`, the plugin's `claude/.mcp.json` the Claude plugin declares its server in, or any `mcp.json`/config example embedded in a skill doc
+- **Plugin manifests**: `claude/.claude-plugin/plugin.json`, `design-to-app/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `cursor/.cursor-plugin/plugin.json`, `.cursor-plugin/marketplace.json`, `kiro/outsystems/plugin.json`, or any `mcp.json`/config example embedded in a skill doc
 - **Remote-tool-contract assumptions**: an instruction that names a specific MCP tool, argument, or response shape belonging to the remote server
 
 If the diff doesn't touch any of these categories, say so and stop — this PR has nothing for you to review.
@@ -63,8 +63,8 @@ If the diff touches one of the five skill docs:
 
 For each changed manifest:
 
-1. **Required fields**: `name`, `description`, `version` present and non-empty; `skills` / `commands` paths in `plugin.json` actually resolve to a directory that exists; every `${user_config.<key>}` placeholder in `claude/.mcp.json` names a key declared under `userConfig` in `claude/.claude-plugin/plugin.json`, and the install recipes pass that key's value in the shape the URL template expects (a bare hostname for `tenant_hostname`).
-2. **Version lockstep**: per CONTRIBUTING.md's "Versioning and Releases", a version bump must land in every listed file in the same diff: the five manifests and the header values. Read them all and compare; `.github/tests/plugin-version-lockstep.test.sh` in CI checks the same.
+1. **Required fields**: `name`, `description`, `version` present and non-empty; `skills` / `commands` paths in `plugin.json` actually resolve to a directory that exists; the two Claude plugin manifests (`claude/` and `design-to-app/`) declare no `mcpServers` and no `userConfig`, since the Claude plugin directory refuses a server URL built from a plugin option (see AGENTS.md, "The Claude plugin declares no MCP server"), and the install recipes register the server with a bare hostname.
+2. **Version lockstep**: per CONTRIBUTING.md's "Versioning and Releases", a version bump must land in every listed file in the same diff: the six manifests and the header values. Read them all and compare; `.github/tests/plugin-version-lockstep.test.sh` in CI checks the same.
 3. **Config-key accuracy**: any `mcpServers` vs `servers` example, file path, or server key named in a skill doc matches the harness table in `AGENTS.md`.
 
 ### Step 4: Verify Slash-Command Contracts

@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>mapping</title>
+<style>body{margin:0;background:#fff}#d svg{display:block}</style>
+<div id="d"></div>
+<script src="../diagram-kit.js"></script>
+<script>
+// Synthetic example (Northwind Traders is a made-up client).
+DiagramKit.render("mapping", {
+  eyebrow: "Order Desk · Data model", title: "Legacy vs built entities",
+  subtitle: "Order Desk: two Notes forms became three entities; one is new", stat: { value: "2 → 3", label: ["legacy forms", "to built entities"] },
+  apps: [
+    { name: "Order Desk", note: "4 entities", rows: [
+      { legacy: { name: "frmCustomer", fields: [{ name: "CustName", type: "Text" }, { name: "CustLimit", type: "Number" }, { name: "Region", type: "Text" }] },
+        transform: "renamed, typed", built: { name: "Customer", fields: [{ name: "Name", type: "Text(100)" }, { name: "CreditLimit", type: "Currency" }, { name: "RegionId", type: "Region Id", key: "ID" }] },
+        changes: ["Region text → RegionId", "CustLimit → Currency"] },
+      { legacy: { name: "frmOrder", fields: [{ name: "OrderNo", type: "Text" }, { name: "Lines", type: "Rich text" }, { name: "State", type: "Keywords" }] },
+        transform: "split", built: { name: "Order", fields: [{ name: "Id", type: "Long Int", key: "PK" }, { name: "Status", type: "Text(20)" }, { name: "OrderDate", type: "Date" }] },
+        changes: ["Lines rich text → OrderLine rows", "State keywords → Status"] },
+      { legacy: null, transform: "new", built: { name: "OrderLine", badge: "new", fields: [{ name: "OrderId", type: "Order Id", key: "FK" }, { name: "Quantity", type: "Integer" }] }, changes: ["Parsed from frmOrder.Lines"] }
+    ] }
+  ],
+  typeChanges: ["Number → Currency (CustLimit)", "Keywords → Text(20) (State)", "Date/Time → Date (OrderDate)"],
+  source: "Source: Implementation Report · section 3.3"
+}, document.getElementById("d"));
+</script>

@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>App landscape</title>
+<style>body{margin:0;background:#fff}#d svg{display:block}</style>
+<div id="d"></div>
+<script src="../diagram-kit.js"></script>
+<script>
+// Synthetic example (Northwind Traders is a made-up client).
+DiagramKit.render("landscape", {
+  eyebrow: "Northwind Orders · App landscape",
+  title: "Three ODC apps on one shared theme",
+  subtitle: "Migrated from Lotus Notes · built on OutSystems Developer Cloud · 2 Oct 2026",
+  stat: { value: "86/96", label: ["requirements", "implemented · 90%"], pct: 90 },
+  personas: [{ name: "Approvers", uses: ["orders"] }, { name: "Sales and warehouse", uses: ["orders", "shipping"] }],
+  personasNote: "one sign-in, one header across all three apps",
+  waves: [
+    { name: "Wave 1", label: "foundations", apps: ["users", "orders"] },
+    { name: "Wave 2", label: "fulfilment", apps: ["shipping"] }
+  ],
+  apps: [
+    { id: "users", name: "User Access", subtitle: "Users, roles, sign-in", revision: 9, done: 14, total: 15,
+      entities: ["UserAccount", "Region", "ApproverRole"], screens: 5, tests: "18 screen tests pass" },
+    { id: "orders", name: "Order Desk", subtitle: "Customers, orders, approvals", revision: 12, done: 52, total: 58,
+      entities: ["Customer", "Order", "OrderLine", "Product", "Approval"], screens: 11, tests: "31 screen tests pass" },
+    { id: "shipping", name: "Shipments", subtitle: "Picking, packing, shipping", revision: 6, done: 20, total: 23,
+      entities: ["Shipment", "Carrier"], screens: 4, tests: "9 screen tests pass" }
+  ],
+  refs: [
+    { from: "orders", to: "users", label: ["UserAccount", "for the header"] },
+    { from: "shipping", to: "orders", label: ["Order", "ship actions"] },
+    { from: "shipping", to: "users", label: "Region ⇄ Shipment_ListForRegion", weak: true }
+  ],
+  libraries: [{ name: "Northwind Theme", version: "v1.0.3", subtitle: "Shared library · layout shell, header, tokens · used by all three apps",
+    usedBy: ["users", "orders", "shipping"], facts: [["Typeface", "Helvetica"], ["Screens", "20"], ["Blocks", "6"]] }],
+  source: "Source: Implementation Report · section 0 · Order Desk r12 · Shipments r6 · User Access r9"
+}, document.getElementById("d"));
+</script>

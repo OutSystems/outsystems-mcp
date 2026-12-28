@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>drilldown</title>
+<style>body{margin:0;background:#fff}#d svg{display:block}</style>
+<div id="d"></div>
+<script src="../diagram-kit.js"></script>
+<script>
+// Synthetic example (Northwind Traders is a made-up client).
+DiagramKit.render("drilldown", {
+  eyebrow: "Order Desk · App drill-down", title: "Order Desk: screens, logic and data", app: "Order Desk",
+  subtitle: "Customers, orders and approvals · revision 12", stat: { value: "52/58", label: ["requirements", "implemented · 90%"], pct: 90 },
+  screens: { groups: [
+    { audience: "Sales", screens: [{ name: "Orders", detail: "訂單 view", status: "implemented, tested", captured: true }, { name: "Order detail", status: "implemented, tested" }, { name: "Customers", status: "implemented, not tested" }] },
+    { audience: "Approvers", screens: [{ name: "Approve order", status: "changed" }, { name: "Regions", app: "User Access", status: "implemented, tested" }] }
+  ] },
+  logic: { actions: [{ name: "Order_Save", status: "implemented, tested" }, { name: "Order_Submit", status: "implemented, tested" }, { name: "Order_Get", service: true }, { name: "Approval_Decide", status: "changed" }],
+    inset: { title: "Validation checks", items: ["Total above the credit limit goes to the region's approver", "A submitted order can't be edited", "Quantity is at least 1"] } },
+  data: { entities: [
+    { name: "Customer", fields: [{ name: "Id", type: "Long Int", key: "PK" }, { name: "RegionId", type: "Region Id", key: "ID" }] },
+    { name: "Order", fields: [{ name: "Id", type: "Long Int", key: "PK" }, { name: "CustomerId", type: "Customer Id", key: "FK" }, { name: "Status", type: "Text(20)" }] },
+    { name: "OrderLine", badge: "new", fields: [{ name: "OrderId", type: "Order Id", key: "FK" }, { name: "Quantity", type: "Integer" }] }
+  ], relations: [{ from: "Customer", to: "Order", label: "places" }, { from: "Order", to: "OrderLine", label: "has lines" }] },
+  uses: ["User Access · UserAccount", "Northwind Theme"], provides: ["Order_Get → Shipments"],
+  open: ["Approval e-mail is not sent yet (UNK-004)", "Bulk re-pricing deferred by the client"],
+  source: "Source: Implementation Report · section 3.3"
+}, document.getElementById("d"));
+</script>

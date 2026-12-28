@@ -420,20 +420,13 @@ Exe), with its tests in `ContainerTests.cs`.
 
 Example `Dockerfile` for integration tests, at the solution root:
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
-
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-WORKDIR /src
-COPY . .
-RUN dotnet publish MyLibrary.IntegrationTests/MyLibrary.IntegrationTests.csproj -c Release -o /app/publish
-
-FROM base AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
-COPY --from=build /app/publish .
+COPY publish/ .
 ENTRYPOINT ["dotnet", "MyLibrary.IntegrationTests.dll"]
 ```
 
-Add a `.dockerignore` next to it, so the host's build outputs aren't copied into the image:
+Add a `.dockerignore` next to it, so the build context leaves out the host's build folders:
 ```
 **/bin/
 **/obj/
@@ -443,18 +436,19 @@ The runtime image has no SDK, so `dotnet test` and `dotnet vstest` are not avail
 xUnit v3 test project is an executable (`<OutputType>Exe</OutputType>`, as in the unit tests), so
 running its `.dll` runs the tests and exits non-zero when one fails.
 
-The `dotnet publish` in this Dockerfile builds the **integration-test project** for the test container.
+The `dotnet publish` below builds the **integration-test project** for the test container.
 It is not the upload artifact — for that, see [Package](#package).
 
 Run integration tests:
 ```bash
+dotnet publish MyLibrary.IntegrationTests/MyLibrary.IntegrationTests.csproj -c Release -o publish
 docker build --platform linux/amd64 -t mylibrary-integration-tests .
 docker run --rm --platform linux/amd64 --memory=1g --memory-swap=1g mylibrary-integration-tests
 ```
 
 ODC runs linux-x64, so `--platform linux/amd64` runs the tests on that platform, also on an Apple
-Silicon Mac. The build stage stays on the machine's own platform (`--platform=$BUILDPLATFORM`),
-because the SDK build crashes under emulation. `--memory=1g --memory-swap=1g` applies the 1 GB limit.
+Silicon Mac. The tests are published on the machine itself, outside the container, because the SDK
+build crashes under emulation; the image holds only the runtime and the published tests. `--memory=1g --memory-swap=1g` applies the 1 GB limit.
 Docker can't enforce the 512 MB storage or the 95-second limit, so the tests measure those themselves.
 
 **What to validate in integration tests:**
@@ -501,6 +495,7 @@ Before the upload, run `dotnet test` and the container tests, and upload only wh
 - **Uploading and publishing are tenant writes: confirm each one.** Before the upload, look up the tenant's external libraries (a read-only listing) for one with the same `[OSInterface]` `Name`. A name match is only a hint: the library key comes from the interface's namespace plus `Name` (or `OriginalName`). Restate the upload ("upload the external library MyLibrary from MyLibrary.zip") and say whether it looks like a new library or a new revision of the existing one, with that library's key, or that you can't tell; don't guess. Wait for explicit confirmation. After the upload, the status gives the library key: compare it with the existing library's key. Before the publish, restate it ("publish the external library MyLibrary"), say whether it is a new library or a new revision, and wait again. Don't offer to approve them in advance. These two confirmations always apply, even when the user asked for the upload or the publish in the same request.
 - If the user declines the publish, the uploaded library stays unpublished; tell them, with the operation key.
 - To use the library in an app, follow the main skill's "Reference an external library from an app". The app's publish is a tenant write too and gets its own confirmation.
+- ODC Studio lists only released (version-tagged) revisions when a developer adds the library as a dependency, so offer to release the published revision with the main skill's "Release a version of an app or library" flow. A release is a tenant write: confirm it.
 - To move the published library to another stage, use the main skill's promotion flow. An external library has no impact analysis, so tell the user before you ask them to confirm.
 
 ---

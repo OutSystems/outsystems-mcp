@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Contract of the Caveats bullet for a deployment that does not serve the
-# app model graph yet. On such a deployment the server leaves
-# `context_graph` out of `tools/list` and refuses a call by name with
-# `data.code = "tool_unavailable_on_transport"`. The bullet names both
-# signals, forbids a retry there, and routes the agent to the app's
-# references and the per-type context lookups. It also says what
-# `refs_fallback_unavailable` means there. It is byte-identical in the
-# five lockstepped skill docs. The Branch B of the dependency-impact skill
-# carries the same refusal rule, so an agent never reports it as no
-# dependencies.
+# Contract of the Caveats bullet for a deployment or a tenant that does not
+# have the app model graph. The bullet gives the agent the behavior only and
+# quotes no error text or code of the server: the absence of `context_graph`
+# from `tools/list` is the signal. The bullet forbids a call by name and a
+# retry, and tells the agent to say that the graph is not available here,
+# not that the server is broken. It routes the agent to the app's references
+# and the per-type context lookups, and says what `refs_fallback_unavailable`
+# means there. It is byte-identical in the five lockstepped skill docs. The
+# Branch B of the dependency-impact skill carries the same refusal rule, so
+# an agent never reports it as no dependencies.
 
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -21,7 +21,7 @@ DOCS=(
 )
 
 caveat_bullet() { # doc -> the withheld-graph Caveats bullet
-  grep -F -- '- **Not every deployment serves the app model graph.**' "$REPO_ROOT/$1"
+  grep -F -- '- **Not every deployment or tenant has the app model graph.**' "$REPO_ROOT/$1"
 }
 
 section_body() { # doc, heading line -> the lines under it, up to the next heading
@@ -36,11 +36,15 @@ for doc in "${DOCS[@]}"; do
   check "sits the bullet under ### Caveats" \
     "$(section_body "$doc" '### Caveats' | grep -cF -- "$caveat")" 1
   check_match "says the tool is absent from tools/list" \
-    "$caveat" '`context_graph` is absent from `tools/list`'
-  check_match "names the refusal code of a call by name" \
-    "$caveat" 'returns `data.code = "tool_unavailable_on_transport"`'
-  check_match "forbids a retry on that deployment" \
-    "$caveat" 'Do not retry the call on that deployment\.'
+    "$caveat" 'If `context_graph` is not in `tools/list`, this deployment or this tenant does not have the app model graph\.'
+  check_match "forbids a call by name" \
+    "$caveat" 'Do not call `context_graph` by name\.'
+  check_match "forbids a retry of a failed call" \
+    "$caveat" 'If a call to it fails, do not retry the call\.'
+  check_match "forbids telling the user that the server is broken" \
+    "$caveat" 'Do not tell the user that the server is broken\.'
+  check_match "tells the user that the graph is not available" \
+    "$caveat" 'Tell the user that the app model graph is not available here\.'
   check_match "routes dependencies to the app's references" \
     "$caveat" "the app's references for its dependencies"
   check_match "routes elements to the per-type context lookups" \
