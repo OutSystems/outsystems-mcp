@@ -52,7 +52,7 @@ These gotchas inform several stages of the design-to-app pipeline:
 
 - **Step 2 (load OS UI knowledge):** Loaded on-demand alongside the `outsystems-ui/` and `screen-guides/` references when a design contains any of the matching patterns (SVG icons, theme overrides, tables with seed data, etc.).
 - **Step 3 (compose `spec.json`):** The block-mapping pass and the per-screen `anatomy` should reference the relevant gotcha when its trap is detectable in the source (e.g., icons on dark containers → explicit light colour; figma React Lucide source → emit Phosphor names).
-- **Step 5 (Mentor batches):** The one batch prompt's rules R1–R6 enforce the core gotchas (R1 theme-collisions, R2 svg-icon-baking, R3 tablerecords-seeding, R4 widget-link-slot, R5 duplicate-buttons, R6 spa-section-visibility).
+- **Step 5 (Mentor batches):** The one batch prompt's rules R1–R6 enforce the core gotchas (R1 theme-collisions, R2 svg-icon-baking, R3 tablerecords-seeding, R4 widget-link-slot, R5 duplicate-buttons, R6 spa-section-visibility). R7 covers code quality, checked in Step 6c.
 - **Step 3d (acceptance checklist):** Acceptance-checklist items can reference gotchas as named verification points ("checked against `gotchas/svg-icon-baking.md`").
 
 ## Contributing
