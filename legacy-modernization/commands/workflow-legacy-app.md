@@ -22,6 +22,12 @@ here: the time budget on each `developer` and `tester` brief, the user's approva
 forwarded word for word, no secrets in briefs or reports, the early test-account
 request, and what a partial `BuildReport` passes to the next `developer`.
 
+**In the same file, also `Read` the section "Feedback to the OutSystems team"**, and follow
+it instead of the main `outsystems` skill's feedback consent. Keep the `tooling_notes` of
+every `BuildReport`, and never call `submit_feedback` during the run. Once `report` has
+ended, ask the user once, as that section says: show the exact text, and send only what
+they approve. With nothing worth reporting, don't ask.
+
 If `${CLAUDE_PLUGIN_ROOT}` doesn't resolve (Cursor doesn't set it), `Glob` for
 `**/legacy-modernization/app/lib/workflows.py`: first in your cwd, then under the host's plugin
 directory (`~/.cursor/plugins`, `~/.claude/plugins`), since the plugin is usually
