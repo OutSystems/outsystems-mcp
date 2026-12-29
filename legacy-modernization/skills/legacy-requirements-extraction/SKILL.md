@@ -49,7 +49,7 @@ step, so a skills-only install can still run the extraction.
   stop. See [Authorize before you run](../../README.md#authorize-before-you-run).
   Never report an unauthenticated server as a missing feature, a disabled
   tenant or an outage, and never work around it.
-- **Check the installed skills are current.** Plugin version of this copy: `3.12.0`.
+- **Check the installed skills are current.** Plugin version of this copy: `3.13.1`.
   Read the latest released version from the plugin's `.claude-plugin/plugin.json`:
   `gh api repos/OutSystems/outsystems-mcp/contents/legacy-modernization/.claude-plugin/plugin.json --jq .content | base64 --decode`,
   or, without `gh`, `curl -fsSL https://raw.githubusercontent.com/OutSystems/outsystems-mcp/main/legacy-modernization/.claude-plugin/plugin.json`.
@@ -95,6 +95,8 @@ step, so a skills-only install can still run the extraction.
 
 1. Start a session with `modernize_session_start`, and pass the session it
    returns to every later call, per the tools' descriptions.
+   If the answer carries `aws_account` or `warnings`, tell the user which AWS
+   account the run will use, and each warning, before `modernize_run_start`.
 2. **Prepare the source, then upload it.** The upload leaves the machine, so send only
    what the extractor reads:
    - A Notes `.dxl`: strip the stored records first. The extractor reads the design (forms,

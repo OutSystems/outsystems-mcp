@@ -48,6 +48,8 @@ MCP**. Check that MCP's tool list at runtime and call the tools by their bare na
 
 1. Start a session with `modernize_session_start`, and pass the session it returns to every
    later call, per the tools' descriptions.
+   If the answer carries `aws_account` or `warnings`, tell the user which AWS account the run
+   will use, and each warning, before `modernize_run_start`.
 2. **Prepare the source, then upload it.** The upload leaves the machine, so send only
    what the extractor reads:
    - A Notes `.dxl`: strip the stored records first. The extractor reads the design (forms,
