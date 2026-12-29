@@ -96,7 +96,7 @@ step, so a skills-only install can still run the extraction.
 1. Start a session with `modernize_session_start`, and pass the session it
    returns to every later call, per the tools' descriptions.
    If the answer carries `aws_account` or `warnings`, tell the user, before
-   `modernize_run_start`, which AWS account an AWS Transform run would use, and
+   `modernize_run_start`, which AWS account a run with deep analysis would use, and
    each warning.
 2. **Prepare the source, then upload it.** The upload leaves the machine, so send only
    what the extractor reads:
