@@ -23,8 +23,8 @@ _DOCS = (
 
 # The app generator ships the same script and instruction and pins the same two
 # digests: a change here needs the same change there.
-_SCRIPT_SHA256 = "a26c38226eb9df2e3666ce64ddfc6486108f5b6e5bfb19f23558679171902704"
-_INSTRUCTION_SHA256 = "5d5d817dc524e7152f0beb1a899ad5fc8a24a8949af0e0f2736bc30d7e7e4670"
+_SCRIPT_SHA256 = "5295a0737f277d44fdec8816968fab829c28f7ef08991c9aec91967bc7b1c25f"
+_INSTRUCTION_SHA256 = "7cdd39636134e2d580b5c27ea2956b2c810b568aabaee0fc249984894115c27f"
 
 _spec = importlib.util.spec_from_file_location("mask_source_copy", _SCRIPT)
 assert _spec and _spec.loader
@@ -306,10 +306,8 @@ def _staged(tmp_path: Path, files: dict) -> tuple:
 @pytest.mark.parametrize("name, setting", [
     ("app.properties", "db.password="),
     ("application.yaml", "  - password: "),
-    ("deploy.sh", "export API_TOKEN="),
     ("prod.env", "AWS_SECRET_ACCESS_KEY="),
     ("app.ini", "api.key = "),
-    (".envrc", "export API_TOKEN="),
     (".my.cnf", "password="),
     ("prod.tfvars", "db_password = "),
     ("Makefile", "DB_PASSWORD := "),
@@ -566,6 +564,69 @@ def test_a_very_long_line_is_scanned_in_time(line, tmp_path):
 
     # A separate process, so a pattern that hangs fails here instead of stalling the run.
     subprocess.run([sys.executable, str(_SCRIPT), "scan", str(tmp_path)], check=True, capture_output=True, timeout=30)
+
+
+@pytest.mark.parametrize("value", [_FAKE_1, "q" * 9, '"' + "Zz" + " 99" * 2 + '"'])
+@pytest.mark.parametrize("name", ["deploy.sh", ".envrc"])
+def test_a_shell_setting_is_masked(name, value, tmp_path):
+    original, copy = _staged(tmp_path, {name: ("utf-8", "export API_TOKEN=" + value + "\n")})
+
+    assert _run("mask", copy, "--original", original, "--pick", name) == 0
+
+    assert value.strip('"') not in (copy / name).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("name, before", [("run.sh", "export "), (".envrc", ""), ("Dockerfile", "RUN ")])
+@pytest.mark.parametrize("after", ["; exec java -jar app.jar", "&&java", " java -jar app.jar"])
+def test_a_command_after_a_shell_secret_is_never_masked(name, before, after, tmp_path, capsys):
+    setting = before + "API_TOKEN="
+    original, copy = _staged(tmp_path, {name: ("utf-8", setting + _FAKE_1 + after + "\n")})
+    refused = _run("mask", copy, "--original", original, "--pick", name)
+
+    assert (copy / name).read_text(encoding="utf-8").endswith(after + "\n")
+    if refused:
+        assert "--span" in capsys.readouterr().err
+        span = f"{name}:1:{len(setting) + 1}-{len(setting + _FAKE_1)}"
+        assert _run("mask", copy, "--original", original, "--span", span) == 0
+    assert _FAKE_1 not in (copy / name).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("encoding, bom", [("utf-32-le", codecs.BOM_UTF32_LE), ("utf-32-be", codecs.BOM_UTF32_BE)])
+def test_a_utf32_file_is_not_checked(encoding, bom, tmp_path, capsys):
+    (tmp_path / "wide.txt").write_bytes(bom + "x@example.org\n".encode(encoding))
+
+    assert _run("scan", tmp_path) == 0
+
+    assert "unknown encoding): wide.txt" in capsys.readouterr().out
+
+
+def test_a_replaced_number_never_starts_with_zero(tmp_path):
+    for salt in range(200):
+        assert mask_source_copy.made_up("4111111111111111", "card", "utf-8", bytes([salt]))[0] != "0"
+
+    original, copy = _staged(tmp_path, {"a.json": ("utf-8", '{"card": 4111111111111111}\n')})
+    assert _run("mask", copy, "--original", original, "--pick", "a.json") == 0
+    assert json.loads((copy / "a.json").read_text(encoding="utf-8"))["card"] != 4111111111111111
+
+
+def test_a_sensitive_file_name_is_reported_even_when_the_content_is_clean(tmp_path, capsys):
+    _write(tmp_path, {"x@example.org.java": ("utf-8", "class Example {}\n")})
+
+    assert _run("scan", tmp_path) == 0
+
+    out = capsys.readouterr().out
+    assert "sensitive file name: file#1" in out
+    assert "1 sensitive file names" in out
+    assert "x@example.org" not in out
+
+
+def test_many_matches_on_a_very_long_line_are_masked_in_time(tmp_path):
+    original, copy = _staged(tmp_path, {"long.txt": ("utf-8", "x@example.org " * 20_000 + "\n")})
+
+    command = [sys.executable, str(_SCRIPT), "mask", str(copy), "--original", str(original), "--pick", "long.txt"]
+    subprocess.run(command, check=True, capture_output=True, timeout=30)
+
+    assert "x@example.org" not in (copy / "long.txt").read_text(encoding="utf-8")
 
 
 def _instruction(path: Path) -> str:

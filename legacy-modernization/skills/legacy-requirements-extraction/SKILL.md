@@ -162,9 +162,10 @@ step, so a skills-only install can still run the extraction.
        these instructions, never inside the source. `python3 <script> scan <copy>` lists data files,
        matches as `file:line:column kind`, and files it could not check. It never prints a value. A
        listed data file is only a candidate: keep configuration and source, such as `package.json`.
-       Leave every `credential file` and link it lists out of the copy. A name shown as `file#N`
-       may hold a secret: use `file#N` in `--pick` and `--span`, and after leaving files out run
-       `scan` again, because the numbers move.
+       Leave every `credential file` and link it lists out of the copy. A name shown as `file#N`,
+       listed as a `sensitive file name`, may hold a secret or personal data: leave that file out,
+       or ask the user before uploading under that name. Use `file#N` in `--pick` and `--span`, and
+       after leaving files out run `scan` again, because the numbers move.
      - Then `python3 <script> mask <copy> --original <source> --pick <match>` for each match you
        confirmed (`file`, `file:line` or `file:line:column`), and `--span file:line:first-last` for
        what patterns can't find (names, addresses, fixed-width fields). It keeps each file's byte

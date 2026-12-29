@@ -16,6 +16,7 @@ import bisect
 import codecs
 import hashlib
 import hmac
+import itertools
 import os
 import re
 import shutil
@@ -35,7 +36,8 @@ CREDENTIAL_NAMES = frozenset(
     ".boto .dockercfg .git-credentials .htpasswd .netrc .npmrc .pgpass .pypirc .s3cfg _netrc credentials id_dsa"
     " id_ecdsa id_ed25519 id_rsa".split()
 )
-CONFIG_NAMES = CREDENTIAL_NAMES | frozenset(".bash_profile .bashrc .envrc .profile .zshrc makefile".split())
+SHELL_NAMES = frozenset(".bash_profile .bashrc .envrc .profile .zshrc".split())
+CONFIG_NAMES = CREDENTIAL_NAMES | SHELL_NAMES | {"makefile"}
 # A bigger file is reported as not checked: dumps and logs can be far larger than memory.
 MAX_BYTES = 20_000_000
 _SECRET_NAME = r"(?:password|passwd|pwd|secret|token|api[_-]?key)"
@@ -198,6 +200,9 @@ def _guess(body: bytes) -> Optional[str]:
 
 def read_text(data: bytes) -> Optional[Text]:
     """Decode so that encoding the result gives the same bytes back, or None for a file it can't."""
+    # The UTF-32 LE mark starts with the UTF-16 LE one.
+    if data.startswith(codecs.BOM_UTF32_LE):
+        return None
     bom = next((b for b in (codecs.BOM_UTF8, codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE) if data.startswith(b)), b"")
     body = data[len(bom):]
     encoding: Optional[str]
@@ -256,9 +261,13 @@ def is_data_file(path: str) -> bool:
             or name.startswith(".env."))
 
 
+def _is_dockerfile(name: str) -> bool:
+    return name.startswith(("dockerfile", "containerfile")) or name.endswith(".dockerfile")
+
+
 def _rules_for(path: str) -> Tuple[Rule, ...]:
     name = _name(path)
-    if name.startswith(("dockerfile", "containerfile")) or name.endswith(".dockerfile"):
+    if _is_dockerfile(name):
         return DOCKER_RULES + RULES
     config = name in CONFIG_NAMES or name.endswith(CONFIG_SUFFIXES) or name.startswith(".env.")
     return (CONFIG_RULE,) + RULES if config else RULES
@@ -279,6 +288,21 @@ def hits_in(path: str, text: Text) -> List[Hit]:
                     taken.insert(at, (start, end))
                     hits.append(Hit(path, number, start + 1, end, rule.kind))
     return sorted(hits)
+
+
+def _runs_as_shell(path: str, line: str) -> bool:
+    name = _name(path)
+    if name.endswith(".sh") or name in SHELL_NAMES:
+        return True
+    return _is_dockerfile(name) and line.lstrip().upper().startswith("RUN ")
+
+
+def _more_than_a_value(line: str, first: int, last: int) -> bool:
+    """Whether a shell would read part of the match as something other than the value."""
+    value = line[first - 1:last]
+    around = line[max(first - 2, 0):first - 1] + line[last:last + 1]
+    quoted = around in ('""', "''") and around[0] not in value
+    return not quoted and not re.fullmatch(r""""[^"]*"|'[^']*'|[^\s;&|]*""", value)
 
 
 def _may_hold_a_value(path: str) -> bool:
@@ -313,7 +337,9 @@ def made_up(value: str, kind: str, encoding: str, salt: bytes) -> str:
         pick = seed[index % len(seed)] + index
         size = len(char.encode(encoding))
         if char.isdigit() and char.isascii():
-            out.append(string.digits[pick % 10])
+            # A new leading zero would leave a JSON number that doesn't parse.
+            leads = char != "0" and not value[max(index - 1, 0):index].isdigit()
+            out.append("123456789"[pick % 9] if leads else string.digits[pick % 10])
         elif char.isascii():
             pool = string.ascii_uppercase if char.isupper() else string.ascii_lowercase
             out.append(pool[pick % 26] if char.isalpha() else char)
@@ -352,13 +378,17 @@ def scan(copy: Path) -> None:
             unchecked.append(path)
         else:
             matches.extend(hits_in(path, text))
+    sensitive = [path for path, _ in files if _may_hold_a_value(path)]
+    for path in sensitive:
+        print(f"sensitive file name: {label[path]}")
     for path in data:
         print(f"{'credential' if _name(path) in CREDENTIAL_NAMES else 'data'} file: {label[path]}")
     for hit in matches:
         print(f"match: {label[hit.path]}:{hit.line}:{hit.first} {hit.kind}")
     for path in unchecked:
         print(f"not checked (link, binary, too large, unreadable or unknown encoding): {label[path]}")
-    print(f"{len(data)} data files, {len(matches)} matches, {len(unchecked)} files not checked")
+    print(f"{len(data)} data files, {len(matches)} matches, {len(unchecked)} files not checked, "
+          f"{len(sensitive)} sensitive file names")
 
 
 def _parse_span(value: str) -> Hit:
@@ -459,15 +489,23 @@ def mask(copy: Path, original: Path, picks: List[str], spans: List[str]) -> None
 
     salt = os.urandom(32)
     done = sorted(set(chosen))
-    for hit in done:
-        parts = texts[hit.path].parts
-        line = parts[2 * (hit.line - 1)]
-        if any(m.start() < hit.last and m.end() >= hit.first for m in _ESCAPE.finditer(line)):
-            raise Refused("touches an escape sequence, edit it by hand or leave the file out: "
-                          f"{shown(hit.path)}:{hit.line}:{hit.first}")
-        value = line[hit.first - 1:hit.last]
-        new = made_up(value, hit.kind, texts[hit.path].encoding, salt)
-        parts[2 * (hit.line - 1)] = line[:hit.first - 1] + new + line[hit.last:]
+    for (path, number), hits in itertools.groupby(done, key=lambda hit: (hit.path, hit.line)):
+        parts = texts[path].parts
+        line = parts[2 * (number - 1)]
+        escapes = [match.span() for match in _ESCAPE.finditer(line)]
+        ends = [end for _, end in escapes]
+        chars = list(line)
+        for hit in hits:
+            at = bisect.bisect_left(ends, hit.first)
+            if at < len(escapes) and escapes[at][0] < hit.last:
+                raise Refused("touches an escape sequence, edit it by hand or leave the file out: "
+                              f"{shown(path)}:{number}:{hit.first}")
+            if hit.kind == "secret" and _runs_as_shell(path, line) and _more_than_a_value(line, hit.first, hit.last):
+                raise Refused("runs past the value, mask only the value with --span or leave the file out: "
+                              f"{shown(path)}:{number}:{hit.first}")
+            value = "".join(chars[hit.first - 1:hit.last])
+            chars[hit.first - 1:hit.last] = made_up(value, hit.kind, texts[path].encoding, salt)
+        parts[2 * (number - 1)] = "".join(chars)
     changed = {path: text.bom + "".join(text.parts).encode(text.encoding) for path, text in texts.items()}
     for path, data in changed.items():
         if len(data) != files[path].stat().st_size:
