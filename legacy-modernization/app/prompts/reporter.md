@@ -553,8 +553,8 @@ lives in a data app or a screen in another delivered app is not lost.
    partial or absent says so. "Not in source" when the spec carries none.
    Then always a **Code Quality** paragraph from the `BuildReport`'s `code_quality`:
    the ODC Code Quality score of the report's revision and its open findings by
-   severity (Critical, High, Medium, Low), and each Critical or High finding left
-   open with its reason. When no analysis completed, say so and why; never write a
+   severity (Critical, High, Medium, Low), and each pattern left open with its
+   reason. When no analysis completed, say so and why; never write a
    score the `BuildReport` doesn't carry. A score of 0 with no Critical findings is
    possible (the score weighs every finding): give the counts beside it so it reads
    right.

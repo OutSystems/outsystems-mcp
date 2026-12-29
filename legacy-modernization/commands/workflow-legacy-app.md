@@ -22,6 +22,12 @@ here: the time budget on each `developer` and `tester` brief, the user's approva
 forwarded word for word, no secrets in briefs or reports, the early test-account
 request, and what a partial `BuildReport` passes to the next `developer`.
 
+**In the same file, also `Read` the section "Feedback to the OutSystems team"**, and follow
+it instead of the main `outsystems` skill's feedback consent. Keep the `tooling_notes` of
+every `BuildReport`, and never call `submit_feedback` during the run. Once `report` has
+ended, ask the user once, as that section says: show the exact text, and send only what
+they approve. With nothing worth reporting, don't ask.
+
 If `${CLAUDE_PLUGIN_ROOT}` doesn't resolve (Cursor doesn't set it), `Glob` for
 `**/legacy-modernization/app/lib/workflows.py`: first in your cwd, then under the host's plugin
 directory (`~/.cursor/plugins`, `~/.claude/plugins`), since the plugin is usually
@@ -186,7 +192,7 @@ someone else made. A run with nobody to ask stops at the first creation and says
    step owns all fixes: smoke it yourself before marking it done, and that includes ODC
    Code Quality: the `developer` analyses the revision it hands back
    (`code_quality_analysis_submit`, then `code_quality_analysis_request_status`) and fixes
-   every Critical and High finding first ("Code Quality before handoff" in
+   every finding in what the run built or changed, Critical and High first ("Code Quality before handoff" in
    `app/prompts/developer.md`). **Screens before rules:**
    when the `developer` hands back with every screen published and the rules pending, tell
    the user they can click through every screen and say what's wrong or missing, then

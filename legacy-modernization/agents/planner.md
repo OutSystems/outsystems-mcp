@@ -1,6 +1,7 @@
 ---
 name: planner
 description: "Planning specialist. Delegate at the START of any multi-step build to produce the plan (simple or detailed) on the Plan canvas, and again for the final requirements-completeness pass. Returns the plan steps so you can mark progress as you build. Give it the full request."
+disallowedTools: mcp__outsystems__submit_feedback, mcp__plugin_outsystems_outsystems__submit_feedback
 tools: Read, Write, Edit, Glob, Grep, Skill, TodoWrite, mcp__plugin_outsystems_outsystems, mcp__outsystems, mcp__plugin_figma_figma, mcp__figma, mcp__plugin_playwright_playwright, mcp__playwright
 ---
 
