@@ -147,6 +147,7 @@ RULES = (
         _any,
     ),
     Rule("secret", re.compile(r";\s*(?:password|pwd)=(?P<value>[^;\"'\s]+)", re.IGNORECASE), _any),
+    Rule("secret", re.compile(r"://[^\s:/@\"']{1,100}:(?P<value>[^\s@/\"']{4,200})@"), _setting),
     Rule(
         "email",
         re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"),
@@ -160,6 +161,8 @@ RULES = (
     ),
     Rule("card", re.compile(r"(?<![\w.])[2-6](?:[ -]?\d){12,18}(?![\w.])", re.ASCII), _luhn),
     Rule("id-number", re.compile(r"(?<![\w-])\d{3}-\d{2}-\d{4}(?![\w-])", re.ASCII), _any),
+    Rule("phone", re.compile(r"(?<![\w.-])(?:\(\d{2,4}\)[ .-]?|\d{3}[ .-])\d{3,4}[ .-]\d{4}(?![\w-])", re.ASCII),
+         _phone),
     Rule("phone", re.compile(r"(?<![\w+])\+\d{1,3}(?:[ .-]?\(?\d{1,4}\)?){2,5}(?!\w)", re.ASCII), _phone),
 )
 

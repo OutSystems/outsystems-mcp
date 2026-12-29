@@ -23,7 +23,7 @@ _DOCS = (
 
 # The app generator ships the same script and instruction and pins the same two
 # digests: a change here needs the same change there.
-_SCRIPT_SHA256 = "5295a0737f277d44fdec8816968fab829c28f7ef08991c9aec91967bc7b1c25f"
+_SCRIPT_SHA256 = "cff5c2be8419e57d3ee639a5348770db2911409f0e8887c811a6fcdc5f3babce"
 _INSTRUCTION_SHA256 = "7cdd39636134e2d580b5c27ea2956b2c810b568aabaee0fc249984894115c27f"
 
 _spec = importlib.util.spec_from_file_location("mask_source_copy", _SCRIPT)
@@ -555,6 +555,8 @@ _LONG_LINES = {
     "docker-space": "ENV " + "password " * 20_000,
     "docker-name": "ENV " + "a " * 100_000,
     "npmrc": "//" + ":" * 200_000,
+    "url-password": "://a:" * 40_000,
+    "local-phone": "(212) 555 " * 20_000,
 }
 
 
@@ -627,6 +629,38 @@ def test_many_matches_on_a_very_long_line_are_masked_in_time(tmp_path):
     subprocess.run(command, check=True, capture_output=True, timeout=30)
 
     assert "x@example.org" not in (copy / "long.txt").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("url", ["mongodb://root:{}@h:27017", "amqp://app:{}@localhost/q", "postgres://a:{}@db/x"])
+def test_a_password_in_a_connection_url_is_masked_alone(url, tmp_path):
+    content = 'uri = "' + url.format(_FAKE_1) + '"\n'
+    original, copy = _staged(tmp_path, {"a.py": ("utf-8", content)})
+
+    assert _run("mask", copy, "--original", original, "--pick", "a.py") == 0
+
+    result = (copy / "a.py").read_text(encoding="utf-8")
+    assert _FAKE_1 not in result
+    assert result.startswith(content[: content.index(_FAKE_1)])
+    assert result.endswith(content[content.index(_FAKE_1) + len(_FAKE_1) :])
+
+
+@pytest.mark.parametrize("number", ["555-867-5309", "(21) 123-4567", "555.010.0199", "(212)555-0123"])
+def test_a_phone_number_without_a_country_code_is_masked(number, tmp_path, capsys):
+    original, copy = _staged(tmp_path, {"a.txt": ("utf-8", "call " + number + " now\n")})
+
+    assert _run("scan", copy) == 0
+    assert "match: a.txt:1:6 phone" in capsys.readouterr().out
+    assert _run("mask", copy, "--original", original, "--pick", "a.txt") == 0
+
+    assert number not in (copy / "a.txt").read_text(encoding="utf-8")
+
+
+def test_a_url_without_a_password_is_not_reported(tmp_path, capsys):
+    _write(tmp_path, {"a.py": ("utf-8", '"redis://u:${REDIS_PW}@cache:6379" "http://h:8080/a@b" 2026-12-29 1-2-3\n')})
+
+    assert _run("scan", tmp_path) == 0
+
+    assert "match:" not in capsys.readouterr().out
 
 
 def _instruction(path: Path) -> str:
