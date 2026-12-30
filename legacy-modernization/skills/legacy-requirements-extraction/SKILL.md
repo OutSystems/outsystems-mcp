@@ -178,7 +178,8 @@ step, so a skills-only install can still run the extraction.
        upload. If it refuses a file, leave that file unchanged and tell the user.
      - Before uploading, always list what you left out, changed and couldn't check (file, line,
        kind, never the value) and wait for the user's OK. The list stays on their machine. Tell
-       them this reduces personal data and doesn't guarantee none is left.
+       them this reduces personal data and doesn't guarantee none is left. Say too that the scan
+       doesn't find names, postal addresses or fixed-width fields, and how you looked for them.
      - When nobody can answer (a headless or scheduled run), don't upload and don't wait: end the
        run, keep the copy, and report that the extraction didn't start because nobody confirmed
        the list.

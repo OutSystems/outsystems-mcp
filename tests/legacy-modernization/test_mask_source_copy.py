@@ -24,7 +24,7 @@ _DOCS = (
 # The app generator ships the same script and instruction and pins the same two
 # digests: a change here needs the same change there.
 _SCRIPT_SHA256 = "5b23a779c0935bccc0e59cf40d540e6ecdf0b7a492045f0dcfd10eb377df89c7"
-_INSTRUCTION_SHA256 = "7cdd39636134e2d580b5c27ea2956b2c810b568aabaee0fc249984894115c27f"
+_INSTRUCTION_SHA256 = "f6272c3e64abdf28cb10c8f9f779093f8c767497240b7b25156af45e1296187e"
 
 _spec = importlib.util.spec_from_file_location("mask_source_copy", _SCRIPT)
 assert _spec and _spec.loader
