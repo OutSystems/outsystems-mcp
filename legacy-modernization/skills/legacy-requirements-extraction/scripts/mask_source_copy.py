@@ -82,7 +82,9 @@ def _iban(value: str) -> bool:
 
 
 def _phone(value: str) -> bool:
-    return 8 <= sum(c.isdigit() for c in value) <= 15
+    digits = [c for c in value if c.isdigit()]
+    # All one digit is a picture, such as COBOL's +99999999.99.
+    return 8 <= len(digits) <= 15 and len(set(digits)) > 1
 
 
 def _email(value: str) -> bool:
@@ -161,8 +163,9 @@ RULES = (
     ),
     Rule("card", re.compile(r"(?<![\w.])[2-6](?:[ -]?\d){12,18}(?![\w.])", re.ASCII), _luhn),
     Rule("id-number", re.compile(r"(?<![\w-])\d{3}-\d{2}-\d{4}(?![\w-])", re.ASCII), _any),
-    Rule("phone", re.compile(r"(?<![\w.-])(?:\(\d{2,4}\)[ .-]?|\d{3}[ .-])\d{3,4}[ .-]\d{4}(?![\w-])", re.ASCII),
-         _phone),
+    # Spaces alone also separate columns of numbers, so they count only after brackets.
+    Rule("phone", re.compile(r"(?<![\w.-])(?:\(\d{2,4}\)[ .-]?\d{3,4}[ .-]|\d{3}[.-]\d{3,4}[.-])\d{4}(?![\w-])",
+                             re.ASCII), _phone),
     Rule("phone", re.compile(r"(?<![\w+])\+\d{1,3}(?:[ .-]?\(?\d{1,4}\)?){2,5}(?!\w)", re.ASCII), _phone),
 )
 

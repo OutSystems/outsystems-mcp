@@ -23,7 +23,7 @@ _DOCS = (
 
 # The app generator ships the same script and instruction and pins the same two
 # digests: a change here needs the same change there.
-_SCRIPT_SHA256 = "cff5c2be8419e57d3ee639a5348770db2911409f0e8887c811a6fcdc5f3babce"
+_SCRIPT_SHA256 = "20963ff47bed1eb2b501c2c7fa5bc80d9a20bfe5c9f26b255f9a430e09fe7369"
 _INSTRUCTION_SHA256 = "7cdd39636134e2d580b5c27ea2956b2c810b568aabaee0fc249984894115c27f"
 
 _spec = importlib.util.spec_from_file_location("mask_source_copy", _SCRIPT)
@@ -653,6 +653,24 @@ def test_a_phone_number_without_a_country_code_is_masked(number, tmp_path, capsy
     assert _run("mask", copy, "--original", original, "--pick", "a.txt") == 0
 
     assert number not in (copy / "a.txt").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "05 WS-AMOUNT PIC +99999999.99.",
+        "05 WS-RATE PIC +000000000.00.",
+        "STEP01  005 000 1058",
+        "555 010 1234",
+    ],
+    ids=["edited-picture", "picture-of-zeros", "number-columns", "digit-groups-with-spaces"],
+)
+def test_code_that_looks_like_a_phone_number_is_not_reported(line, tmp_path, capsys):
+    _write(tmp_path, {"a.cbl": ("utf-8", line + "\n")})
+
+    assert _run("scan", tmp_path) == 0
+
+    assert "match:" not in capsys.readouterr().out
 
 
 def test_a_url_without_a_password_is_not_reported(tmp_path, capsys):
