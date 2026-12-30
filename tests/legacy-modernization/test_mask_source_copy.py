@@ -23,7 +23,7 @@ _DOCS = (
 
 # The app generator ships the same script and instruction and pins the same two
 # digests: a change here needs the same change there.
-_SCRIPT_SHA256 = "20963ff47bed1eb2b501c2c7fa5bc80d9a20bfe5c9f26b255f9a430e09fe7369"
+_SCRIPT_SHA256 = "5b23a779c0935bccc0e59cf40d540e6ecdf0b7a492045f0dcfd10eb377df89c7"
 _INSTRUCTION_SHA256 = "7cdd39636134e2d580b5c27ea2956b2c810b568aabaee0fc249984894115c27f"
 
 _spec = importlib.util.spec_from_file_location("mask_source_copy", _SCRIPT)
@@ -629,6 +629,38 @@ def test_many_matches_on_a_very_long_line_are_masked_in_time(tmp_path):
     subprocess.run(command, check=True, capture_output=True, timeout=30)
 
     assert "x@example.org" not in (copy / "long.txt").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("name", "before", "after"),
+    [
+        ("Db.cs", 'var c = "Password=', ';Server=db01;User Id=sa";'),
+        ("web.config", '<add connectionString="Password=', ';Data Source=db01" />'),
+        ("Db.java", 'String c = "Pwd=', ';Uid=u";'),
+        ("Url.java", 'String u = "jdbc:mysql://db01/app?user=app&password=', '&ssl=true";'),
+        ("Url.py", 'u = "https://h/login?pwd=', '&next=home"'),
+    ],
+    ids=["first-key", "web-config", "pwd-first", "query-after-ampersand", "query-first"],
+)
+def test_a_password_no_semicolon_precedes_is_masked_alone(name, before, after, tmp_path):
+    original, copy = _staged(tmp_path, {name: ("utf-8", before + _FAKE_1 + after + "\n")})
+
+    assert _run("mask", copy, "--original", original, "--pick", name) == 0
+
+    result = (copy / name).read_text(encoding="utf-8")
+    assert _FAKE_1 not in result
+    assert result.startswith(before)
+    assert result.endswith(after + "\n")
+
+
+def test_an_ampersand_in_a_connection_string_password_is_masked_with_it(tmp_path):
+    original, copy = _staged(tmp_path, {"Db.cs": ("utf-8", 'c = "Password=' + _FAKE_1 + "&" + _FAKE_2 + '!;"\n')})
+
+    assert _run("mask", copy, "--original", original, "--pick", "Db.cs") == 0
+
+    result = (copy / "Db.cs").read_text(encoding="utf-8")
+    assert _FAKE_1 not in result
+    assert _FAKE_2 not in result
 
 
 @pytest.mark.parametrize("url", ["mongodb://root:{}@h:27017", "amqp://app:{}@localhost/q", "postgres://a:{}@db/x"])

@@ -148,7 +148,9 @@ RULES = (
         ),
         _any,
     ),
-    Rule("secret", re.compile(r";\s*(?:password|pwd)=(?P<value>[^;\"'\s]+)", re.IGNORECASE), _any),
+    # In a connection string "&" can be part of the password; in a URL's query it ends it.
+    Rule("secret", re.compile(r"(?:;\s*|[\"'])(?:password|pwd)=(?P<value>[^;\"'\s]+)", re.IGNORECASE), _any),
+    Rule("secret", re.compile(r"[?&](?:password|pwd)=(?P<value>[^&;\"'\s]+)", re.IGNORECASE), _any),
     Rule("secret", re.compile(r"://[^\s:/@\"']{1,100}:(?P<value>[^\s@/\"']{4,200})@"), _setting),
     Rule(
         "email",
