@@ -1,4 +1,8 @@
-"""The "Never pin the OAuth callback port" Rules bullet: identical in five docs, `REQUIRED` in, `FORBIDDEN` out."""
+"""Two Rules bullets that are identical in the five skill docs.
+
+"Never pin the OAuth callback port": `REQUIRED` in, `FORBIDDEN` out.
+"Never publish past errors": `PUBLISH_RULE`, word for word.
+"""
 
 import pathlib
 import re
@@ -28,6 +32,13 @@ REQUIRED = [
 # claude/ this overlaps test_claude_server_setup.py's patterns on purpose:
 # that test scans claude/ only, so this is the one check on the other four docs.
 FORBIDDEN = re.compile(r"mcp-remote|\bnpx\b|\bproxy\b|\bargs\b|\barguments?\b|\bappend a\b", re.IGNORECASE)
+
+PUBLISH_RULE = (
+    "- **Never publish past errors.** When a publish or validation reports errors, fix them or report them; "
+    "never suggest publishing anyway or any force option to get past them. "
+    "A newer revision someone else published is not such an error: whether to publish over it is the user's choice, "
+    "as described under Mentor session round-trip."
+)
 
 
 def rel(path: pathlib.Path) -> str:
@@ -79,3 +90,15 @@ def test_bullet_edits_only_an_entry_with_a_direct_url(path):
     # Assert
     assert missing == [], f"{rel(path)}: the callback-port bullet lost: {missing}"
     assert forbidden == [], f"{rel(path)}: the callback-port bullet names a local proxy or its arguments: {forbidden}"
+
+
+@pytest.mark.parametrize("path", DOCS, ids=rel)
+def test_publish_rule_is_in_the_rules_section_word_for_word(path):
+    # Arrange
+    text = path.read_text(encoding="utf-8")
+
+    # Act
+    rules = text.split("\n## Rules\n")[1].split("\n## ")[0].splitlines()
+
+    # Assert
+    assert rules.count(PUBLISH_RULE) == 1, f"{rel(path)}: the Rules section lost or reworded the publish-errors bullet"
