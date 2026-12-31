@@ -94,9 +94,9 @@ def matching_lines(pattern, folder=CLAUDE):
 
 
 def section(text, heading):
-    assert heading in text, f"heading not found: {heading!r}"
-    start = text.index(heading)
-    rest = text[start + len(heading):]
+    found = re.search(rf"^{re.escape(heading)}$", text, re.MULTILINE)
+    assert found, f"heading not found: {heading!r}"
+    rest = text[found.end():]
     end = re.search(r"^#{1,3} ", rest, re.MULTILINE)
     return rest[: end.start()] if end else rest
 
@@ -344,7 +344,7 @@ def test_skill_sends_each_setup_md_section_there(heading):
     assert f"\n{heading}\n" in setup, f"setup.md has no {heading!r} section for SKILL.md to point at"
 
 
-def test_mid_session_sign_in_follows_the_setup_md_steps():
+def test_mid_session_auth_error_reads_setup_md_again():
     # Arrange
     auth = section(SKILL.read_text(encoding="utf-8"), "## Authenticating")
 
@@ -353,15 +353,21 @@ def test_mid_session_sign_in_follows_the_setup_md_steps():
 
     # Assert
     assert len(reactive) == 1, "SKILL.md's Authenticating section lost its Reactive paragraph"
-    assert "signs in again by the Lazy steps of that `setup.md` section" in reactive[0], (
-        "a mid-session AuthError no longer leads to setup.md's Lazy sign-in steps"
-    )
-    lazy = [p for p in SETUP.read_text(encoding="utf-8").split("\n\n") if p.startswith("**Lazy.**")]
-    assert len(lazy) == 1, "setup.md lost its Lazy paragraph"
     assert (
-        'Do the same whenever a call returns `data.category: "AuthError"` mid-session, '
-        "even in a session that authenticated earlier."
-    ) in lazy[0], "setup.md's Lazy step no longer says a mid-session AuthError signs in again despite an earlier sign-in"
+        'reads the "Authenticating" section of `setup.md` again and signs in by its Lazy steps '
+        "(`mcp__outsystems__authenticate`)"
+    ) in reactive[0], "a mid-session AuthError no longer sends the agent back to setup.md's Lazy sign-in steps"
+
+
+def test_setup_md_signs_in_again_on_a_mid_session_auth_error():
+    # Act
+    lazy = [p for p in SETUP.read_text(encoding="utf-8").split("\n\n") if p.startswith("**Lazy.**")]
+
+    # Assert
+    assert len(lazy) == 1, "setup.md lost its Lazy paragraph"
+    assert '`data.category: "AuthError"` mid-session, even in a session that authenticated earlier' in lazy[0], (
+        "setup.md's Lazy step no longer says a mid-session AuthError signs in again despite an earlier sign-in"
+    )
 
 
 def test_claude_desktop_never_repeats_a_start_call_that_failed():
@@ -374,6 +380,7 @@ def test_claude_desktop_never_repeats_a_start_call_that_failed():
     # Assert
     assert len(found) == 1, "setup.md lost its Claude Desktop 'Anything else that errors' bullet"
     for phrase in (
+        "creating a knowledge base or uploading a file to one",
         'is the exception unless it was rejected with `data.category: "AuthError"`',
         "it may have started, so never call it again, here or in the retries below",
     ):

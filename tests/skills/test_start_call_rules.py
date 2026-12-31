@@ -1,8 +1,4 @@
-"""The two Rules bullets that keep a start call from being repeated as a status check: identical in five docs.
-
-On 15 December 2026 an agent called a deployment's start tool five times to
-check progress, and four Production deployments ran.
-"""
+"""The text that keeps a start call from being repeated as a status check: identical in five docs."""
 
 import pathlib
 import re
@@ -21,11 +17,20 @@ BULLETS = {
     "Long-running tools return an id": [
         "Every start call can start a new operation, even with the same arguments",
         "never repeat it to check progress",
+        "poll only the matching status surface, with the id it returned",
         "A start call that times out, or fails with `UpstreamError` or `InternalError`, may still have started: don't repeat it",
-        "load the status tool in the same step as the start tool",
+        "look for it with a read-only list or status call, or ask the user",
+        "Where your harness loads tools on demand, load the status tool in the same step as the start tool",
     ],
-    "Wait on a long-running operation from a fresh context": ["never the start call"],
+    "Wait on a long-running operation from a fresh context": ["by making that status call, never the start call"],
+    "On a mentor timeout, retry the SAME app in the SAME session": [
+        "if the call that started the turn timed out instead, the turn may still be running, so don't retry it",
+    ],
 }
+REACTIVE_SCOPE = (
+    "That retry is only for an `AuthError` rejection, which started nothing; "
+    "a start call that timed out or failed otherwise is never retried, see Rules."
+)
 
 
 def rel(path: pathlib.Path) -> str:
@@ -50,10 +55,21 @@ def test_bullet_is_byte_identical_in_all_five_docs(title):
     assert differing == [], f"the {title!r} bullet differs from {rel(DOCS[0])} in: " + ", ".join(differing)
 
 
+@pytest.mark.parametrize("path", DOCS, ids=rel)
 @pytest.mark.parametrize("title", BULLETS)
-def test_bullet_forbids_repeating_a_start_call(title):
+def test_bullet_forbids_repeating_a_start_call(title, path):
     # Act
-    missing = [phrase for phrase in BULLETS[title] if phrase not in bullet(DOCS[0], title)]
+    missing = [phrase for phrase in BULLETS[title] if phrase not in bullet(path, title)]
 
     # Assert
-    assert missing == [], f"{rel(DOCS[0])}: the {title!r} bullet lost: {missing}"
+    assert missing == [], f"{rel(path)}: the {title!r} bullet lost: {missing}"
+
+
+@pytest.mark.parametrize("path", DOCS, ids=rel)
+def test_reactive_retry_is_only_for_an_auth_error_rejection(path):
+    # Act
+    reactive = re.findall(r"^\*\*Reactive\.\*\*.*$", path.read_text(encoding="utf-8"), re.MULTILINE)
+
+    # Assert
+    assert len(reactive) == 1, f"{rel(path)}: expected one Reactive paragraph, found {len(reactive)}"
+    assert REACTIVE_SCOPE in reactive[0], f"{rel(path)}: the Reactive retry is no longer limited to an AuthError rejection"
