@@ -526,7 +526,7 @@ test('a Claude Code content-block saved file is unwrapped', () => {
   assert.ok(B.isErrorResult(B.unwrapToolResult({ isError: true, content: [{ type: 'text', text: 'boom' }] })));
 });
 
-for (const assetType of ['AIModelConnection', 'AINativeConnection', 'KnowledgeBase', 'MCPConnection', 'Workflow']) {
+for (const assetType of ['AIModelConnection', 'AINativeConnection', 'AgentSkill', 'KnowledgeBase', 'MCPConnection', 'Workflow']) {
   test(`untracked type ${assetType} is never "not deployed"`, () => {
     const dep = B.buildDeployments(ENVS, { d: envApps([]), t: envApps([]), p: envApps([]) },
       APP, 3, '2026-09-29T10:00:00Z', assetType);

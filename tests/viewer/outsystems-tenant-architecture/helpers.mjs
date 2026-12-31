@@ -30,7 +30,7 @@ export const REAL_TYPES = new Set([
   'AgentDefinition', 'KnowledgeBase', 'WebApplication', 'MobileLibrary',
   'AIModelConnection', 'LowCodeLibrary', 'ExternalConnection', 'ExternalLibrary',
   'Agent', 'MobileApplication', 'ExtensionLibrary', 'Workflow',
-  'SearchServiceConnection', 'MCPConnection', 'A2AConnection', 'WidgetLibrary'
+  'SearchServiceConnection', 'MCPConnection', 'A2AConnection', 'WidgetLibrary', 'AgentSkill'
 ]);
 
 export const KEY = {  // asset keys used by the fixtures

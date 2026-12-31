@@ -1,6 +1,6 @@
 {
- "_provenance": "Illustrative app_list {limit: 500} page: 29 of a 515-asset tenant (one row per assetType, plus every key the other fixtures reference), envelope rewritten to a complete single page. Names and keys are invented.",
- "displayed": 29,
+ "_provenance": "Illustrative app_list {limit: 500} page: 30 of a 515-asset tenant (one row per assetType, plus every key the other fixtures reference), envelope rewritten to a complete single page. Names and keys are invented.",
+ "displayed": 30,
  "next_offset": null,
  "results": [
   {
@@ -132,6 +132,14 @@
    "revisionDateTime": "2026-08-21T11:29:29.028683Z"
   },
   {
+   "assetKey": "a0000135-0000-4000-8000-000000000135",
+   "assetType": "AgentSkill",
+   "isExternal": false,
+   "name": "Refund Policy Skill",
+   "revision": 1,
+   "revisionDateTime": "2026-08-20T09:15:42.118204Z"
+  },
+  {
    "assetKey": "a0000035-0000-4000-8000-000000000035",
    "assetType": "WebApplication",
    "isExternal": false,
@@ -236,6 +244,6 @@
    "revisionDateTime": "2026-08-21T10:23:18.041656Z"
   }
  ],
- "total": 29,
+ "total": 30,
  "truncated": false
 }

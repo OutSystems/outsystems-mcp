@@ -41,7 +41,7 @@ test("build.js's type hubs mirror the view", () => {
 test('AI and integration types land in sensible hubs', () => {
   const types = viewTypes();
   const hub = h => new Set(Object.entries(types).filter(([, x]) => x === h).map(([t]) => t));
-  assert.deepEqual(hub('AI'), new Set(['Agent', 'AgentDefinition', 'AIModelConnection', 'KnowledgeBase', 'AINativeConnection']));
+  assert.deepEqual(hub('AI'), new Set(['Agent', 'AgentDefinition', 'AIModelConnection', 'KnowledgeBase', 'AINativeConnection', 'AgentSkill']));
   assert.deepEqual(hub('Integrations'), new Set(['ExternalConnection', 'MCPConnection', 'SearchServiceConnection', 'A2AConnection']));
 });
 
@@ -58,6 +58,18 @@ test('an unknown type falls back to Other, not Integrations', () => {
   const r = run({}, { apps: [page(p)] });
   assert.equal(r.code, 0);
   assert.ok(r.out.includes('Other 1') && r.out.includes('FutureThing 1'));
+});
+
+test('AgentSkill counts as an AI resource, not as an unknown type', () => {
+  const r = run();
+  assert.equal(r.code, 0);
+  const ai = r.bundle.assets.filter(a => B.ASSET_TYPE_HUBS[a.t] === 'AI');
+  assert.ok(ai.some(a => a.t === 'AgentSkill'));
+  assert.ok(r.out.includes(`AI ${ai.length} `));
+  assert.ok(!r.out.includes('unknown types') && !r.out.includes('Other'));
+  const src = viewerText('render.js');
+  assert.match(src, /AgentSkill:.*tile: "ai"/);
+  assert.match(src, /AI_UNCOVERED_TYPES = new Set\(\[.*'AgentSkill'/);
 });
 
 test('AINativeConnection is in both type tables', () => {
@@ -116,10 +128,10 @@ test('a repeated env_apps page is a bad page', () => {
 
 test('incomplete lines are reported together', () => {
   // app_list truncated AND an env_apps next page: one run names both.
-  const p = load('apps-page.json'); Object.assign(p, { truncated: true, next_offset: 29, total: 40 });
+  const p = load('apps-page.json'); Object.assign(p, { truncated: true, next_offset: 30, total: 40 });
   const r = run({ deployments: { [TEST]: [fx('env-apps-test-p1.json')] } }, { apps: [page(p)] });
   assert.equal(r.code, 3);
-  assert.ok(r.err.includes('app_list returned 29 of 40') && r.err.includes('offset: 29'));
+  assert.ok(r.err.includes('app_list returned 30 of 40') && r.err.includes('offset: 30'));
   assert.ok(r.err.includes('env_apps for environment acme-test'));
   assert.equal(r.err.split('\n').length, 2);
 });
