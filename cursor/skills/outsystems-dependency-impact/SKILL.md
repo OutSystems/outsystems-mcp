@@ -365,8 +365,10 @@ says the analysis is not available for that type.
 
 **Launch failures.** `analysis_launch_rejected`: record it, do not retry
 unchanged. `analysis_launch_unavailable`: retry that target once in a
-later batch (the launch has no idempotency key, so a retry after an
-ambiguous failure may start a second, harmless analysis). After 5
+later batch. This is a deliberate exception to the `outsystems` skill's
+rule against repeating a start call: the launch has no idempotency key,
+so a retry after an ambiguous failure may start a second analysis,
+which only reads and is harmless. After 5
 consecutive `unavailable` launches, stop: report the partial map (it
 resumes on a re-run the same day) rather than pushing on.
 
