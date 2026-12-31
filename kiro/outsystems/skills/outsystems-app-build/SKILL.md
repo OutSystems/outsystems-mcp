@@ -39,7 +39,7 @@ read-only discovery -> the `context_*` lookups.
 name the tenant you are about to change and, unless it is obviously the one the user
 meant, get their confirmation before the first `mentor_prompt`.
 
-## Two rules every turn follows
+## Three rules every turn follows
 
 - **OutSystems UI first.** Use OutSystems UI widgets and patterns (native widgets,
   OutSystems UI blocks, the documented utility classes) wherever one fits; custom markup
@@ -54,8 +54,11 @@ meant, get their confirmation before the first `mentor_prompt`.
   client variables; no new Theme, stylesheet, block or screen unless the request needs
   it. For you: no working files, notes or scratch copies unless the task needs them;
   prefer editing one existing file over adding another.
+- **Code quality from the first prompt.** ODC Code Quality analyses every app, and most
+  of what it finds is cheap to avoid while building and risky to clean up later. Ask for
+  it in each prompt, and check the revision you hand back (§15).
 
-Every Mentor prompt states both (the standing line in §10).
+Every Mentor prompt states all three (the standing line in §10).
 
 **Overlap the waiting with other work.** While a turn builds, write the next prompt,
 plan the next screens, or test a screen already published. Another app, or a design
@@ -527,6 +530,15 @@ confirmed publish -> re-test -> the error gone in the browser and in a fresh `ap
 > or CSS only to style an OutSystems UI element where none does. Change what already
 > exists (Theme, stylesheet, blocks, screens, actions, entities, structures, client
 > variables) before creating anything, and add only what this request needs.
+> Keep it clean for ODC Code Quality: aggregates rather than SQL where one can do it; no
+> query inside a loop; one query with a join instead of a chain where each needs the one
+> before; a record limit on every query that doesn't need all its rows (Max. Records on
+> an aggregate, LIMIT in the statement of a SQL node); List.Empty to test for an empty
+> list, never a count; validation and database writes in server actions, one server call
+> per client action; the role a screen checks is checked again in the server logic it
+> calls, with the user read on the server; statuses and fixed lists in static entities;
+> CSS in the Theme; a description on each server action; flows under 50 nodes, with
+> comments on the main steps from 20 up; nothing left unused.
 
 **Add filters to a list screen (single aggregate):**
 > On <Screen>, add dropdown filters [<Attr1>, <Attr2>, ...] and keep the text search.
@@ -761,6 +773,8 @@ Propose them when you plan; leave one out only when the user rules it out.
 
 ### Handing the app over
 - What was built and what wasn't (with reasons), and what was tested versus not.
+- **Code quality** (§15): the revision analysed, what was fixed and what is left with the
+  reason, or why it wasn't checked. Without this line the hand-over is incomplete.
 - **Size in Application Objects (AOs)**: currently each screen, entity and API method is
   1 AO (ODC also counts custom Events; blocks, actions, roles, timers and processes
   don't). The definition changes, so verify it:
@@ -774,3 +788,53 @@ Propose them when you plan; leave one out only when the user rules it out.
   in. Without one, say so and give the developer routes: which timer seeded each entity,
   how to clear samples, ODC Studio Bootstrap from Excel (§4), the app's forms or an API,
   and disabling the seed timers. Never describe an import route the app doesn't have.
+
+---
+
+## 15. Code quality: ask for it up front, check it before handing over
+
+The main skill's "Check code quality after a build" workflow owns the analysis: when to
+run it, how to read it, what to fix and what to report. Field-proven: six apps built
+without these rules had 313 findings besides the ones their public screens cause. The most
+frequent were the first five rows below, and a clean-up afterwards removed two thirds.
+
+### What to ask for, and where to be careful
+
+| Ask Mentor for | Careful |
+|---|---|
+| `List.Empty` to test for an empty list, not `Count` | A count the user sees stays a count |
+| Comments on the main steps of a flow of 20 to 50 nodes; a split into smaller actions above 50, where comments no longer clear the finding | A split must stay in the same transaction. Say why a step is there, not what the node is |
+| One query with a join instead of a chain of queries | Keep a left join where the related record can be missing. Separate checks with their own messages stay separate |
+| A record limit: Max. Records on an aggregate, a `LIMIT` in the statement of a SQL node | On a SQL node Max. Records only cuts what is returned: the database still reads every row, and the finding stays. A limited SQL query needs its own count query for paging. No limit where all rows are needed: totals, exports, a comparison of counts |
+| No query, and no action that queries, inside a loop: read the data once before it | See below: this rewrite is the one that breaks results |
+| One server action per save or per client action, holding the validation and the writes | The form's own checks stay, for the message next to the field |
+| Screen data from aggregates and data actions, not server calls in On Initialize, On Ready, On Render or On After Fetch | Leave a call that must run first, such as one that refreshes statuses the screen then reads |
+| The role a screen checks, checked again in the server action, data action or aggregate filter behind it; `GetUserId()` on the server, never sent from the client | A screen or action the user wants open to everyone stays open. An action meant for one role keeps its server check even when its screen is public (§8) |
+| Statuses and fixed lists in static entities, configuration in settings | Rename nothing that already holds data (§3) |
+| CSS in the Theme, not inline or in a screen's style sheet; images up to 1024 px and 500 KB | - |
+| A REST API consumed through a library that wraps it | A library is a separate asset with its own release: agree it with the user first |
+
+The full list, with the fix for each finding, is in the ODC documentation:
+<https://success.outsystems.com/documentation/outsystems_developer_cloud/monitoring_and_troubleshooting_apps/manage_technical_debt_in_odc/>.
+
+### Rewrites that pass validation and still go wrong
+
+Validation can't see these. Name them in the prompt, and test the numbers afterwards:
+
+- **Two lists walked side by side.** After "remove the query from the loop", Mentor may
+  read parents and children as two lists and match them by position. One parent missing
+  from either list blocks the walk, and every later row reads as empty (paid invoices
+  became unpaid). Ask for **one** query with a left join, sorted by the parent's Id.
+- **A lost lock.** A counter read with `Get<Entity>ForUpdate` inside a loop must still be
+  locked, once, before the loop, or two runs can hand out the same number.
+- **A limit on a query that feeds a total.** The page looks right and the total is short.
+- **A grouped aggregate ignores a dynamic sort.** The header icon changes and the rows
+  don't. Use a plain aggregate for the list, and a second one for the grouped value.
+- **A paged list whose sort isn't unique** repeats some rows and never shows others. End
+  every sort with the record's Id.
+- **`LIKE` in a SQL node** fails at runtime on text attributes. The column needs its
+  collation set inside the function: `caseaccent_normalize({Entity}.[Attr] collate
+  "default") LIKE caseaccent_normalize(@Pattern)`. An aggregate filter needs none of this.
+
+After a clean-up turn, compare before and after: the same rows, order and totals on each
+screen that reads a changed query, and one real run of each changed action.

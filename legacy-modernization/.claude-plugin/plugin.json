@@ -1,8 +1,8 @@
 {
   "name": "legacy-modernization",
   "displayName": "OutSystems Legacy Modernization",
-  "version": "3.7.0",
-  "description": "[Limited availability] Modernize legacy applications onto OutSystems on a live ODC tenant: extract the requirements from legacy sources (/extract-requirements), design the replacement app (/generate-design-options), build and verify it (/workflow-legacy-app), the migration close-out documents, the test evidence pack, an overview (/how-it-works), and the planner, designer, developer, reviewer, tester and reporter roles. Uses the outsystems plugin's MCP server and the Mentor build skills of the outsystems-design-to-app plugin.",
+  "version": "3.13.0",
+  "description": "[Limited availability] Modernize legacy applications onto OutSystems on a live ODC tenant: extract the requirements from legacy sources (/extract-requirements), design the replacement app (/generate-design-options), build and verify it (/workflow-legacy-app), the migration close-out documents, the test evidence pack, an overview (/how-it-works), feedback to OutSystems (/legacy-modernization:feedback), and the planner, designer, developer, reviewer, tester and reporter roles. Uses the outsystems plugin's MCP server and the Mentor build skills of the outsystems-design-to-app plugin.",
   "author": {
     "name": "OutSystems"
   },
@@ -19,5 +19,18 @@
   ],
   "dependencies": ["outsystems", "outsystems-design-to-app"],
   "skills": "./skills/",
-  "commands": "./commands/"
+  "commands": "./commands/",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__outsystems__submit_feedback|mcp__plugin_outsystems_outsystems__submit_feedback",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if grep -q '\"agent_id\"'; then echo 'Only the main agent sends feedback, after the user has read and approved the exact text. Report what you noticed about the tools in your final message instead.' >&2; exit 2; fi"
+          }
+        ]
+      }
+    ]
+  }
 }

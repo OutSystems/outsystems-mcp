@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: "Spec/design compliance gate for BOTH phases. PRE-BUILD: delegate right after the user picks a design option, and before any design-dependent planning or build, to check the PICKED design against the spec (screen coverage, required fields/actions, nav completeness, brand, UX principles) — give it the picked option + the SPEC FILE PATHS (+ the Figma URL / design pack when Figma is in scope); it returns a ReviewReport (phase=design) whose fails loop back to the DESIGNER. POST-BUILD: delegate after the developer builds and before the tester to compare each built screen against its design — give it the app URL + DesignBrief; its fails loop back to the DEVELOPER. Keep looping build → review until every screen passes."
-disallowedTools: Write, Edit
+disallowedTools: Write, Edit, mcp__outsystems__submit_feedback, mcp__plugin_outsystems_outsystems__submit_feedback
 skills:
   - outsystems-osui-idioms
 ---
