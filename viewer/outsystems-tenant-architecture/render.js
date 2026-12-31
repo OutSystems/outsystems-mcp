@@ -110,6 +110,7 @@ function TenantViewFactory() {
       AIModelConnection:       { label: "AI Model Connection",      color: "#E94EAB", hub: "AI", tile: "ai" },
       KnowledgeBase:           { label: "Knowledge Base",           color: "#F0ABFC", hub: "AI", tile: "ai" },
       AINativeConnection:      { label: "AI-Native Connection",     color: "#818CF8", hub: "AI", tile: "ai" },
+      AgentSkill:              { label: "Agent Skill",              color: "#DDD6FE", hub: "AI", tile: "ai" },
       LowCodeLibrary:          { label: "Low-Code Library",         color: "#3B82F6", hub: "Libraries", tile: "libs" },
       ExtensionLibrary:        { label: "Extension Library",        color: "#22D3EE", hub: "Libraries", tile: "libs" },
       MobileLibrary:           { label: "Mobile Library",           color: "#14B8A6", hub: "Libraries", tile: "libs" },
@@ -167,7 +168,7 @@ function TenantViewFactory() {
       AI.connections.forEach(r => { aiByKey[r.k] = Object.assign({ kind: 'connection' }, r); });
     }
     const aiOf = k => aiByKey[k] || null;
-    const AI_UNCOVERED_TYPES = new Set(['AgentDefinition', 'KnowledgeBase', 'AINativeConnection', 'MCPConnection', 'SearchServiceConnection', 'A2AConnection']);
+    const AI_UNCOVERED_TYPES = new Set(['AgentDefinition', 'AgentSkill', 'KnowledgeBase', 'AINativeConnection', 'MCPConnection', 'SearchServiceConnection', 'A2AConnection']);
     const aiCoveredTypes = new Set((AI && AI.coveredTypes) || []);
     const isAiType = t => aiCoveredTypes.has(t) || AI_UNCOVERED_TYPES.has(t);
 
@@ -418,10 +419,10 @@ function TenantViewFactory() {
       rows.push({ value: 'public', label: 'Agent marked public', color: '#60A5FA', count: onAsset(r => r.kind === 'agent' && r.pub) });
       rows.push({ value: 'uncovered', label: 'AI asset not reported by the source', color: '#353548',
         count: ASSETS.filter(a => isAiType(a.t) && !aiOf(a.k)).length,
-        title: 'Agent definitions, knowledge bases and non-model connections are not covered by context_agents / context_connections' });
+        title: 'Agent definitions, agent skills, knowledge bases and non-model connections are not covered by context_agents / context_connections' });
       radioRows(aiList, rows, aiFilter, v => { aiFilter = v; applyFilters(); });
       aiNote.innerHTML = `${st.totalAgents} agents and ${st.totalConnections} AI model connections from context_agents / context_connections. ` +
-        `These cover <b>Agent</b> apps and <b>AI model connections</b> only: agent definitions, knowledge bases and MCP / search / A2A connections are not reported by this source.` +
+        `These cover <b>Agent</b> apps and <b>AI model connections</b> only: agent definitions, agent skills, knowledge bases and MCP / search / A2A connections are not reported by this source.` +
         (AI.unlisted && AI.unlisted.length ? ` <b>${AI.unlisted.length}</b> indexed row(s) are not in the asset list (see the AI governance view).` : '');
     }
 
@@ -533,7 +534,7 @@ function TenantViewFactory() {
         <table class="asset-table"><thead><tr><th>Name</th><th>Flags</th><th>Updated</th></tr></thead>
           <tbody>${AI.agents.map(a => `<tr data-key="${esc(a.k)}"><td>${esc(a.n)}${listed(a)}</td><td>${[a.pub ? 'public' : '', a.testDemo ? 'test/demo name' : '', a.stale ? `stale ${st.staleDays}+ days` : ''].filter(Boolean).map(f => `<span class="flag">${esc(f)}</span>`).join('')}</td><td class="dim">${esc(a.date || '—')}</td></tr>`).join('')}</tbody></table>
         <div class="panel-note" style="margin:12px 0 0">Source: context_agents (asset type AIAgent) and context_connections (AI model connections), fetched ${esc(fmtTs(AI.fetched_at))}.
-          Agent definitions, knowledge bases and MCP / search / A2A connections are not covered by this source; they appear in the graph and table as "not reported".
+          Agent definitions, agent skills, knowledge bases and MCP / search / A2A connections are not covered by this source; they appear in the graph and table as "not reported".
           "Not in asset list" rows are indexed by the Context Service but absent from app_list (for example deleted assets).
           The test/demo flag is a name heuristic, not a verdict.</div>`;
       aiView.querySelectorAll('tbody tr').forEach(tr => {

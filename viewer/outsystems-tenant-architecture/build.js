@@ -90,6 +90,7 @@
     AIModelConnection: 'AI',
     KnowledgeBase: 'AI',
     AINativeConnection: 'AI',
+    AgentSkill: 'AI',
     LowCodeLibrary: 'Libraries',
     ExtensionLibrary: 'Libraries',
     MobileLibrary: 'Libraries',
@@ -105,8 +106,9 @@
   // Asset types observed in real env_apps rows. Only these can be called
   // "not deployed anywhere": libraries never get a deployment record (they
   // ship inside their consumers), env_apps drops Workflow rows server-side,
-  // and connection / knowledge-base types have never been seen in the
-  // listing. Any other type that shows up in a deployment row is added.
+  // and connection / knowledge-base / agent-skill types have never been
+  // seen in the listing. Any other type that shows up in a deployment row is
+  // added.
   const DEPLOYMENT_LISTED_TYPES = ['WebApplication', 'MobileApplication', 'Agent', 'AgentDefinition'];
 
   // Higher rank = further along the pipeline. Drift is measured against the

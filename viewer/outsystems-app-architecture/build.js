@@ -813,15 +813,15 @@
   /**
    * Why env_apps can say nothing about this asset type, or null. The server
    * drops Workflow rows from env_apps, so a workflow's absence is no evidence;
-   * libraries have no deployment of their own; connections and knowledge
-   * bases have never been seen there.
+   * libraries have no deployment of their own; connections, knowledge
+   * bases and agent skills have never been seen there.
    */
   function notListedReason(appType) {
     const t = truthy(appType) ? appType : '';
     if (!isStr(t)) throw new ShapeError(`'${pyType(t)}' object has no attribute 'endswith'`);
     if (t === 'Workflow') return ['unknown', 'env_apps does not list workflows'];
     if (t.endsWith('Library')) return ['n/a', 'libraries are not deployed on their own'];
-    if (t.endsWith('Connection') || t === 'KnowledgeBase') return ['unknown', 'env_apps does not list this asset type'];
+    if (t.endsWith('Connection') || t === 'KnowledgeBase' || t === 'AgentSkill') return ['unknown', 'env_apps does not list this asset type'];
     return null;
   }
 

@@ -176,9 +176,10 @@ you each environment's `key`, `name` and `purpose` (`Development`,
   view), each with `owned_only: false`, `limit: 100` (`25` on a
   truncating harness) and `offset: 0`. Tenant-wide, so no `app`. They
   report provider, entitlement (Trial / Customer) and dates for **Agent
-  apps** and **AI model connections only**: agent definitions, knowledge
-  bases and MCP / search-service / A2A / AI-native connections are not
-  covered by these tools and show as "not reported" in the view.
+  apps** and **AI model connections only**: agent definitions, agent
+  skills, knowledge bases and MCP / search-service / A2A / AI-native
+  connections are not covered by these tools and show as "not reported"
+  in the view.
 
 Why a 168-hour window: this is an inventory view, so the questions are
 "which apps had no traffic this week" and "which had errors this week".
@@ -428,17 +429,17 @@ are kept and marked as not in the asset list. The test/demo flag is a name
 heuristic: one of test, tmp, temp, demo, untitled, xxx, 123, sample,
 scratch or wip as a whole word of either name, where a change of case or a
 digit also breaks words ("AgenticRegressionTest" counts, "Latest" does
-not). "Stale" means no update in 180+ days. Agent definitions, knowledge
-bases and non-model connections are shown as "not reported by the
-governance source", never hidden. A provider or entitlement a row does
-not carry is "not reported", never a guess.
+not). "Stale" means no update in 180+ days. Agent definitions, agent
+skills, knowledge bases and non-model connections are shown as "not
+reported by the governance source", never hidden. A provider or
+entitlement a row does not carry is "not reported", never a guess.
 
 Known asset types (each colored distinctly):
 
 | Hub | Types |
 |---|---|
 | Applications | `WebApplication`, `MobileApplication`, `Workflow` |
-| AI | `Agent`, `AgentDefinition`, `AIModelConnection`, `KnowledgeBase`, `AINativeConnection` |
+| AI | `Agent`, `AgentDefinition`, `AIModelConnection`, `KnowledgeBase`, `AINativeConnection`, `AgentSkill` |
 | Libraries | `LowCodeLibrary`, `ExtensionLibrary`, `MobileLibrary`, `ExternalLibrary`, `WidgetLibrary` |
 | Integrations | `ExternalConnection`, `MCPConnection`, `SearchServiceConnection`, `A2AConnection` |
 
