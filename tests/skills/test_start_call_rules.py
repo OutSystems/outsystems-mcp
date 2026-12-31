@@ -20,6 +20,11 @@ BULLETS = {
         "poll only the matching status surface, with the id it returned",
         "A start call that times out, or fails with `UpstreamError` or `InternalError`, may still have started: don't repeat it",
         "look for it with a read-only list or status call, or ask the user",
+        'A deployment or rollback rejected with `data.code = "deployment_already_running"` started nothing',
+        "if it is the one the user asked for, report its outcome",
+        "make a deployment call once more after it ends; a rollback picks the build it puts back from what ran, "
+        "so report what ran and roll back again only if the user asks",
+        "Older servers send no such code, so the rule above holds for them",
         "Where your harness loads tools on demand, load the status tool in the same step as the start tool",
     ],
     "Wait on a long-running operation from a fresh context": ["by making that status call, never the start call"],
@@ -29,7 +34,8 @@ BULLETS = {
 }
 REACTIVE_SCOPE = (
     "That retry is only for an `AuthError` rejection, which started nothing; "
-    "a start call that timed out or failed otherwise is never retried, see Rules."
+    "a start call that timed out or failed with `UpstreamError` or `InternalError` may have started, "
+    "so it is never retried, see Rules."
 )
 
 

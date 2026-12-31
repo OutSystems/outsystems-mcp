@@ -331,7 +331,16 @@ def test_claude_desktop_section_sets_nothing_up_and_points_at_no_setup():
     assert writes_config is None, f"the Desktop section writes a server entry again: {writes_config.group(0)!r}"
 
 
-@pytest.mark.parametrize("heading", ["## First use / setup", "## Authenticating"])
+SETUP_TRIGGERS = {
+    "## First use / setup": "Read `setup.md` too before pointing the server at another tenant",
+    "## Authenticating": (
+        "Read it again when sign-in itself errors, when a call fails on Claude Desktop, "
+        "or when the OAuth callback port is already in use."
+    ),
+}
+
+
+@pytest.mark.parametrize("heading", SETUP_TRIGGERS)
 def test_skill_sends_each_setup_md_section_there(heading):
     # Arrange
     skill = SKILL.read_text(encoding="utf-8")
@@ -340,6 +349,9 @@ def test_skill_sends_each_setup_md_section_there(heading):
     # Assert
     assert "`setup.md` in this skill's folder" in section(skill, heading), (
         f"SKILL.md's {heading!r} no longer points at setup.md in the skill's folder"
+    )
+    assert SETUP_TRIGGERS[heading] in section(skill, heading), (
+        f"SKILL.md's {heading!r} lost a case that sends the agent to setup.md: {SETUP_TRIGGERS[heading]!r}"
     )
     assert f"\n{heading}\n" in setup, f"setup.md has no {heading!r} section for SKILL.md to point at"
 
@@ -380,11 +392,14 @@ def test_claude_desktop_never_repeats_a_start_call_that_failed():
     # Assert
     assert len(found) == 1, "setup.md lost its Claude Desktop 'Anything else that errors' bullet"
     for phrase in (
-        "creating a knowledge base or uploading a file to one",
-        'is the exception unless it was rejected with `data.category: "AuthError"`',
+        "A start call (a deployment or rollback, an external-library upload or publish, creating a knowledge base "
+        "or uploading a file to one, a mentor turn) that hangs, hits a transport/connect failure, or fails with "
+        "`data.category` `UpstreamError` or `InternalError` is the exception",
         "it may have started, so never call it again, here or in the retries below",
+        "A rejection the Rules or Caveats say to retry, such as `server_busy`, or to wait out, such as "
+        "`deployment_already_running`, follows them instead.",
     ):
-        assert phrase in found[0], f"setup.md's Claude Desktop retry bullet no longer bars repeating a start call: {phrase!r}"
+        assert phrase in found[0], f"setup.md's Claude Desktop retry bullet lost: {phrase!r}"
 
 
 def test_readme_lists_every_tool_the_plugin_names():
