@@ -22,6 +22,12 @@ here: the time budget on each `developer` and `tester` brief, the user's approva
 forwarded word for word, no secrets in briefs or reports, the early test-account
 request, and what a partial `BuildReport` passes to the next `developer`.
 
+**In the same file, also `Read` the section "Feedback to the OutSystems team"**, and follow
+it instead of the main `outsystems` skill's feedback consent. Keep the `tooling_notes` of
+every `BuildReport`, and never call `submit_feedback` during the run. Once `report` has
+ended, ask the user once, as that section says: show the exact text, and send only what
+they approve. With nothing worth reporting, don't ask.
+
 If `${CLAUDE_PLUGIN_ROOT}` doesn't resolve (Cursor doesn't set it), `Glob` for
 `**/legacy-modernization/app/lib/workflows.py`: first in your cwd, then under the host's plugin
 directory (`~/.cursor/plugins`, `~/.claude/plugins`), since the plugin is usually
@@ -186,7 +192,7 @@ someone else made. A run with nobody to ask stops at the first creation and says
    step owns all fixes: smoke it yourself before marking it done, and that includes ODC
    Code Quality: the `developer` analyses the revision it hands back
    (`code_quality_analysis_submit`, then `code_quality_analysis_request_status`) and fixes
-   every Critical and High finding first ("Code Quality before handoff" in
+   every finding in what the run built or changed, Critical and High first ("Code Quality before handoff" in
    `app/prompts/developer.md`). **Screens before rules:**
    when the `developer` hands back with every screen published and the rules pending, tell
    the user they can click through every screen and say what's wrong or missing, then
@@ -302,7 +308,7 @@ outcome in its `mentor_conversations` (`link`). It lets a migration be traced en
 When `report` is `done` or `failed`, call **`modernize_generation_finish`** **once** for
 the whole run, bare name. It records how the generation went, next to the link: when it
 started and ended, how many of the spec's requirements were built, and how long Mentor
-ran. No source, spec text or prompt is sent. A run that failed early still ends here,
+ran. No source, spec text, prompt, name or cost is sent. A run that failed early still ends here,
 since the victory lap and the report always run; a report step that could not produce
 the report is `failed` on the checklist and ends here too. A run with nothing to verify,
 which stops without them, has no link and makes no call, but still closes the log
@@ -320,6 +326,7 @@ tenant that does not serve it yet does not list it, and the call is skipped.
 | `requirements_total`, `requirements_implemented` | `N` and `X` from the **final** report's `REQS IMPLEMENTED AND TESTED X of N (P%)` line. `X` counts requirements implemented in full and tested PASS; a partly implemented one, or one that was not observed passing, does not count. No `requirements.json`, so no such line: leave both out. |
 | `mentor_calls_total` | The count the add-up command (below) prints for the logs on the checklist's `mentor_log` line. |
 | `mentor_execution_time_in_secs` | The seconds that same command prints. |
+| `app_screens_total`, `app_tables_total`, `app_batch_processes_total`, `app_integrations_total`, `app_roles_total` | What was built, counted as "The size of what was built" (below) says. |
 
 - **Every value except the three ids is optional.** Leave out what you do not know.
   Never guess one, and never send 0 for a value you do not know.
@@ -338,6 +345,39 @@ tenant that does not serve it yet does not list it, and the call is skipped.
   repeated. Note the outcome in `finish`, `recorded` or `skipped` with the reason, and
   the run is still done.
 - **Skip** when no `extraction_id` was pinned, or the app has no `conversation_id`.
+
+### The size of what was built
+
+Five counts, over **every** app the run built, so the result can be read against the
+size of the legacy application. Only the counts are sent, never a name.
+
+- **Only when the tool takes them.** Look at the arguments `modernize_generation_finish`
+  lists on this tenant. When `app_screens_total` is not one of them, skip this section:
+  a tenant that does not know an argument refuses the whole call.
+- **Count from the tenant's lists, not from memory** or from the plan. Per app, with
+  `app` set to its key and `limit` 100, following `next_offset` until there is none:
+
+| Count | Call | Leave out |
+|---|---|---|
+| Screens | `context_screens` | Rows whose `additionalData.uiFlowName` is `Common`: the app template's login, password recovery and profile |
+| Tables | `context_entities` | Rows with `isStatic` true |
+| Batch processes | `context_search`, `query` `*`, `search_type` `full-text`, `objects` `["timers"]` | Timers that only load starting data when the app is published, such as `BootstrapOrders` or `SeedStatusesOnPublish`. In doubt, count it |
+| Integrations | `context_search`, the same with `objects` `["restIntegrations"]` | Rows whose `additionalData.restIntegrationTypeStr` is not `RestConsume` |
+| Roles | `context_search`, the same with `objects` `["roles"]` | The row whose `key` is `ab2a6b39-1f30-4f20-a069-cf5d18b076f4`: the app template's role, the same key in every app, named `Template_WebApp` or after the app |
+
+- **Leave out rows with `isReferenced` true** in all five: they belong to a library. A REST
+  row does not carry the field; count it.
+- **Integrations are consumed REST APIs only.** A connector or an external library is not
+  counted, so 0 does not mean the app has no integrations.
+- **Write the names you count, numbered, before you give a total**, or count with a
+  command when the host saved a long result to a file. Do not estimate.
+- **Add up over the apps, except roles.** An app is one entry, however many conversations
+  built it. For roles, count the different names across all the apps, ignoring case: an
+  `Admin` role in three apps is one.
+- **All five or none.** When a list fails, stops part way, or an app you published comes
+  back with no screens and no tables (its lists are not ready yet), leave all five out
+  and say so in `finish`. A 0 is sent only when the lists were read and hold nothing.
+- One attempt, once, after the report. It never holds up the call or fails the run.
 
 ### The Mentor log
 
